@@ -1,0 +1,55 @@
+import { Injectable } from '@nestjs/common';
+import type { OrganizationStatus } from '@crm/db';
+import { PrismaService } from './prisma.service';
+
+export interface ClaimedEvent {
+  id: string;
+  occurredAt: Date;
+  organizationId: string;
+  eventType: string;
+}
+
+/**
+ * Acceso de sistema entre organizaciones. Sólo a través de funciones SECURITY DEFINER acotadas
+ * (dueño `crm_system`) y de tablas de sistema sin datos de negocio. Nunca lee datos de negocio.
+ */
+@Injectable()
+export class SystemDb {
+  constructor(private readonly prisma: PrismaService) {}
+
+  get platformEventReceipts() {
+    return this.prisma.client.platformEventReceipt;
+  }
+
+  async resolveOrganization(
+    platformOrgId: string,
+  ): Promise<{ id: string; status: OrganizationStatus } | null> {
+    const rows = await this.prisma.client.$queryRaw<{ id: string; status: OrganizationStatus }[]>`
+      SELECT id, status FROM app_resolve_organization(${platformOrgId})`;
+    return rows[0] ?? null;
+  }
+
+  async listOrganizations(): Promise<
+    { id: string; platformOrgId: string; status: OrganizationStatus }[]
+  > {
+    return this.prisma.client.$queryRaw`
+      SELECT id, platform_org_id AS "platformOrgId", status FROM app_list_organizations()`;
+  }
+
+  async claimOutbox(limit: number, leaseSeconds: number): Promise<ClaimedEvent[]> {
+    return this.prisma.client.$queryRaw`
+      SELECT id, occurred_at AS "occurredAt", organization_id AS "organizationId", event_type AS "eventType"
+        FROM app_outbox_claim(${limit}::int, ${leaseSeconds}::int)`;
+  }
+
+  async markDispatched(ids: string[]): Promise<number> {
+    if (ids.length === 0) return 0;
+    const rows = await this.prisma.client.$queryRaw<{ n: number }[]>`
+      SELECT app_outbox_mark_dispatched(${ids}::uuid[]) AS n`;
+    return rows[0]?.n ?? 0;
+  }
+
+  async ping(): Promise<void> {
+    await this.prisma.client.$queryRaw`SELECT 1`;
+  }
+}

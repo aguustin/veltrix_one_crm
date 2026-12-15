@@ -1,0 +1,21 @@
+{
+  "name": "@crm/dev-platform",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Plataforma Veltrix SIMULADA para desarrollo: OIDC (C01), directorio (C02–C05), eventos firmados (C08) y revocación (C06). No es el contrato real.",
+  "main": "src/server.js",
+  "scripts": {
+    "dev": "node src/server.js",
+    "start": "node src/server.js",
+    "lint": "eslint src"
+  },
+  "dependencies": {
+    "dotenv": "^16.6.1",
+    "express": "^4.21.2",
+    "oidc-provider": "^8.8.1"
+  },
+  "devDependencies": {
+    "@crm/config": "workspace:*"
+  }
+}

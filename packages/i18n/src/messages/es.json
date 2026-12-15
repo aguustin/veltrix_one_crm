@@ -1,0 +1,483 @@
+{
+  "app": {
+    "productName": "Veltrix One · CRM",
+    "shortName": "Veltrix One CRM",
+    "loading": "Cargando…"
+  },
+  "ui": {
+    "close": "Cerrar",
+    "cancel": "Cancelar",
+    "clear": "Quitar selección",
+    "remove": "Quitar",
+    "search": "Buscar",
+    "noResults": "Sin resultados",
+    "loading": "Cargando…",
+    "loadMore": "Cargar más",
+    "selectAll": "Seleccionar todo",
+    "selectRow": "Seleccionar fila",
+    "selected": "{count, plural, one {# seleccionado} other {# seleccionados}}",
+    "columns": "Columnas",
+    "required": "Obligatorio",
+    "select": "Elegir…",
+    "discardTitle": "¿Descartar los cambios?",
+    "discardBody": "Los cambios sin guardar se pierden.",
+    "discard": "Descartar cambios",
+    "keepEditing": "Seguir editando",
+    "addFilter": "Filtro",
+    "apply": "Aplicar",
+    "notifications": "Avisos"
+  },
+  "common": {
+    "save": "Guardar cambios",
+    "saved": "Cambios guardados",
+    "edit": "Editar",
+    "delete": "Eliminar",
+    "actions": "Acciones",
+    "moreActions": "Más acciones de {name}",
+    "none": "Ninguno",
+    "active": "Activo",
+    "inactive": "Inactivo",
+    "name": "Nombre",
+    "nameEs": "Nombre en español",
+    "nameEn": "Nombre en inglés",
+    "nameEnHint": "Si lo dejas vacío se usa el nombre en español",
+    "description": "Descripción",
+    "status": "Estado",
+    "never": "Nunca"
+  },
+  "nav": {
+    "main": "Principal",
+    "toggle": "Contraer o expandir la navegación",
+    "more": "Más",
+    "skip": "Ir al contenido",
+    "groups": {
+      "commercial": "Comercial",
+      "work": "Trabajo",
+      "analysis": "Análisis"
+    },
+    "home": "Inicio",
+    "customers": "Clientes y contactos",
+    "leads": "Leads",
+    "opportunities": "Oportunidades",
+    "proposals": "Propuestas",
+    "activities": "Actividades y agenda",
+    "reports": "Reportes",
+    "catalog": "Catálogo",
+    "settings": "Configuración",
+    "short": {
+      "customers": "Clientes",
+      "opportunities": "Ventas",
+      "activities": "Agenda"
+    }
+  },
+  "header": {
+    "search": "Buscar o ejecutar…",
+    "searchLabel": "Buscar o ejecutar",
+    "goTo": "Ir a",
+    "commands": "Acciones",
+    "create": "Crear",
+    "createTeam": "Crear equipo",
+    "createRole": "Crear rol",
+    "useLight": "Usar tema claro",
+    "useDark": "Usar tema oscuro",
+    "useSystem": "Usar tema automático",
+    "notifications": "Notificaciones",
+    "notificationsEmpty": "No tienes notificaciones",
+    "notificationsEmptyBody": "Aquí verás lo que necesite tu atención.",
+    "help": "Atajos de teclado"
+  },
+  "shortcuts": {
+    "palette": "Buscar o ejecutar",
+    "create": "Crear",
+    "localSearch": "Buscar en la vista",
+    "help": "Ver los atajos",
+    "goTo": "Ir a {place}"
+  },
+  "home": {
+    "title": "Inicio",
+    "greeting": "Hola, {name}",
+    "organization": "Organización: {organization}",
+    "emptyTitle": "Aún no hay datos comerciales",
+    "emptyBody": "Tu resumen aparecerá aquí cuando estén disponibles los módulos comerciales.",
+    "setupTitle": "Configuración del CRM"
+  },
+  "module": {
+    "emptyTitle": "Este módulo aún no está disponible",
+    "emptyBody": "Se habilitará en una próxima versión del CRM.",
+    "backHome": "Ir a Inicio"
+  },
+  "preferences": {
+    "title": "Preferencias",
+    "description": "Sólo cambian tu experiencia en el CRM.",
+    "theme": "Tema",
+    "themeLight": "Claro",
+    "themeDark": "Oscuro",
+    "themeSystem": "Automático",
+    "density": "Densidad de las tablas",
+    "densityComfortable": "Cómoda",
+    "densityCompact": "Compacta",
+    "language": "Idioma",
+    "languageEs": "Español",
+    "languageEn": "English",
+    "default": "Predeterminado ({value})",
+    "timezone": "Zona horaria",
+    "saved": "Preferencias guardadas"
+  },
+  "user": {
+    "menu": "Menú de usuario",
+    "logout": "Cerrar sesión"
+  },
+  "auth": {
+    "signIn": "Iniciar sesión",
+    "signedOut": "Cerraste sesión.",
+    "signInAgain": "Volver a iniciar sesión"
+  },
+  "access": {
+    "title": "No puedes acceder al CRM",
+    "contactAdmin": "Consulta con un administrador de tu organización.",
+    "productNotEnabled": "Tu organización no tiene habilitado Veltrix One · CRM.",
+    "organizationSuspended": "La organización está suspendida.",
+    "organizationUnavailable": "La organización no está disponible.",
+    "crmAccessRequired": "Tu usuario no tiene acceso al CRM.",
+    "generic": "No tienes acceso a este recurso.",
+    "pendingTitle": "Tu acceso está casi listo",
+    "pendingBody": "Ya perteneces a {organization} en el CRM, pero todavía no tienes un rol. Un administrador del CRM debe asignártelo.",
+    "recoverBody": "El CRM no tiene un administrador activo. Como administrador de la organización puedes asumir ese rol. El cambio queda registrado en la auditoría.",
+    "recoverAction": "Asumir como administrador del CRM",
+    "recoverConfirm": "¿Asumir como administrador del CRM?",
+    "recoverConfirmBody": "Reemplaza tu rol actual y te da acceso a todos los datos y la configuración del CRM.",
+    "noPermissionTitle": "No tienes permiso para ver esta página",
+    "noPermissionBody": "Si la necesitas para tu trabajo, pídele acceso a un administrador del CRM."
+  },
+  "errors": {
+    "title": "Algo salió mal",
+    "generic": "Ocurrió un error inesperado.",
+    "retry": "Reintentar",
+    "reference": "Código de referencia: {requestId}",
+    "platformUnavailable": "No pudimos comunicarnos con la plataforma Veltrix. Inténtalo en unos minutos.",
+    "notFoundTitle": "No encontramos esta página",
+    "notFoundBody": "Puede que se haya movido o eliminado."
+  },
+  "problems": {
+    "validation_failed": "Revisa los datos e inténtalo de nuevo.",
+    "not_found": "Ya no existe. Actualiza la página.",
+    "conflict": "El estado actual no permite este cambio. Actualiza la página y revisa los datos.",
+    "version_conflict": "Otra persona lo modificó mientras lo editabas. Actualiza la página para ver la última versión.",
+    "rate_limited": "Demasiadas solicitudes seguidas. Espera un momento.",
+    "forbidden": "No tienes permiso para hacer esto.",
+    "role_required": "Necesitas un rol del CRM para hacer esto.",
+    "feature_not_available": "Tu plan no incluye esta función.",
+    "permission_escalation": "No puedes otorgar ni quitar permisos que tú no tienes.",
+    "last_admin": "Es el único administrador activo del CRM. Asigna ese rol a otra persona primero.",
+    "role_locked": "El rol de administrador no se puede modificar.",
+    "role_in_use": "Hay usuarios con este rol. Asígnales otro antes de eliminarlo.",
+    "network": "No hay conexión con el servidor. Revisa tu conexión e inténtalo de nuevo."
+  },
+  "validation": {
+    "required": "Completa este campo",
+    "invalid": "Revisa este valor",
+    "duplicated": "Ya existe uno con ese nombre",
+    "base_currency_locked": "No se puede cambiar porque ya hay tasas de cambio cargadas",
+    "future_date": "La fecha no puede ser futura",
+    "rate": "Escribe un número mayor que cero, con hasta 10 decimales"
+  },
+  "scopes": {
+    "none": "Ninguno",
+    "own": "Propios",
+    "team": "Equipo",
+    "org": "Organización",
+    "granted": "Sí",
+    "denied": "No"
+  },
+  "permissions": {
+    "resources": {
+      "customers": "Clientes y contactos",
+      "leads": "Leads",
+      "opportunities": "Oportunidades",
+      "proposals": "Propuestas",
+      "activities": "Actividades",
+      "services": "Servicios y renovaciones",
+      "catalog": "Catálogo",
+      "goals": "Objetivos",
+      "reports": "Reportes",
+      "communication": "Comunicación",
+      "automations": "Automatizaciones"
+    },
+    "actions": {
+      "view": "Ver",
+      "create": "Crear",
+      "edit": "Editar",
+      "delete": "Eliminar",
+      "export": "Exportar",
+      "import": "Importar",
+      "assign": "Asignar"
+    },
+    "special": {
+      "customers": {
+        "merge": "Fusionar clientes duplicados"
+      },
+      "opportunities": {
+        "edit_probability": "Editar la probabilidad de cierre",
+        "reopen": "Reabrir oportunidades cerradas"
+      },
+      "proposals": {
+        "edit_prices": "Editar precios en propuestas",
+        "exceed_discount": "Superar el descuento máximo",
+        "approve": "Aprobar propuestas"
+      },
+      "reports": {
+        "view_team_performance": "Ver el rendimiento de vendedores y equipos"
+      },
+      "communication": {
+        "send": "Enviar correos"
+      },
+      "automations": {
+        "manage": "Gestionar automatizaciones"
+      },
+      "fields": {
+        "sensitive": {
+          "view": "Ver campos sensibles"
+        }
+      },
+      "exports": {
+        "large": "Hacer exportaciones grandes"
+      },
+      "audit": {
+        "view": "Ver la auditoría"
+      },
+      "users_teams": {
+        "manage": "Gestionar usuarios y equipos"
+      },
+      "roles": {
+        "manage": "Gestionar roles y excepciones"
+      },
+      "settings": {
+        "organization": {
+          "manage": "Configurar la organización"
+        },
+        "lists": {
+          "manage": "Configurar listas"
+        },
+        "currencies": {
+          "manage": "Configurar monedas y tasas"
+        },
+        "pipelines": {
+          "manage": "Configurar pipelines"
+        },
+        "fields": {
+          "manage": "Configurar campos personalizados"
+        }
+      }
+    }
+  },
+  "settings": {
+    "title": "Configuración",
+    "section": "Sección de configuración",
+    "groups": {
+      "personal": "Personal",
+      "general": "General",
+      "people": "Usuarios y equipos",
+      "access": "Roles y permisos",
+      "data": "Datos"
+    },
+    "me": "Preferencias",
+    "organization": "Organización",
+    "users": "Usuarios del CRM",
+    "teams": "Equipos",
+    "roles": "Roles",
+    "overrides": "Excepciones por usuario",
+    "lists": "Listas",
+    "currencies": "Monedas y tasas"
+  },
+  "organization": {
+    "description": "Valores por defecto para todo el CRM.",
+    "nameHint": "Se cambia en la plataforma Veltrix One",
+    "baseCurrency": "Moneda base",
+    "baseCurrencyHint": "Los totales y reportes se expresan en esta moneda. Después de cargar tasas de cambio ya no se puede cambiar.",
+    "defaultLocale": "Idioma predeterminado",
+    "timezone": "Zona horaria",
+    "fiscalYearStartMonth": "Inicio del año fiscal",
+    "weekStart": "La semana empieza el"
+  },
+  "users": {
+    "description": "El rol del CRM define a qué datos accede cada persona. Para invitar o dar de baja usuarios, usa la plataforma Veltrix One.",
+    "search": "Buscar por nombre o correo",
+    "filter": "Mostrar",
+    "filterAll": "Todos",
+    "filterActive": "Activos",
+    "filterPending": "Pendientes de rol",
+    "filterNoAccess": "Sin acceso",
+    "user": "Usuario",
+    "role": "Rol del CRM",
+    "teams": "Equipos",
+    "platformRole": "Rol en la plataforma",
+    "lastSeen": "Último acceso",
+    "pending": "Pendiente de rol",
+    "statusActive": "Activo",
+    "statusNoAccess": "Sin acceso",
+    "assignRole": "Asignar rol",
+    "assignRoleTo": "Rol de {name}",
+    "roleAssigned": "Rol asignado a {name}",
+    "viewPermissions": "Ver permisos",
+    "empty": "No hay usuarios que coincidan",
+    "emptyBody": "Prueba con otro nombre o cambia el filtro.",
+    "supervisor": "{team} (supervisa)"
+  },
+  "teams": {
+    "description": "Los equipos definen qué ve cada persona cuando su rol tiene alcance de equipo.",
+    "create": "Crear equipo",
+    "created": "Equipo creado",
+    "supervisors": "Supervisores",
+    "members": "Miembros",
+    "empty": "Todavía no hay equipos",
+    "emptyBody": "Crea uno para que sus supervisores vean el trabajo de sus miembros.",
+    "activeHint": "Un equipo inactivo deja de dar acceso a sus miembros",
+    "addMember": "Agregar persona",
+    "noMembers": "Este equipo no tiene miembros.",
+    "teamRole": "Función de {name} en el equipo",
+    "roleMember": "Miembro",
+    "roleSupervisor": "Supervisor",
+    "removeMember": "Quitar a {name}"
+  },
+  "roles": {
+    "description": "Cada usuario tiene un rol. El rol define qué puede hacer y sobre qué registros.",
+    "create": "Crear rol",
+    "created": "Rol creado",
+    "duplicate": "Duplicar",
+    "copyOf": "Copia de {name}",
+    "users": "Usuarios",
+    "type": "Tipo",
+    "typeTemplate": "Inicial",
+    "typeCustom": "Propio",
+    "lockedNotice": "El administrador del CRM tiene siempre todos los permisos. Este rol no se edita ni se elimina.",
+    "readOnlyNotice": "Puedes ver este rol, pero no modificarlo.",
+    "matrix": "Permisos por módulo",
+    "matrixHint": "Propios: registros a su cargo. Equipo: los de sus equipos. Organización: todos. Ninguna acción puede superar el alcance de Ver.",
+    "module": "Módulo",
+    "special": "Permisos especiales",
+    "admin": "Administración",
+    "affects": "{count, plural, =0 {Ningún usuario tiene este rol} one {Afecta a # usuario} other {Afecta a # usuarios}}",
+    "deleteTitle": "¿Eliminar el rol {name}?",
+    "deleteBody": "Esta acción no se puede deshacer.",
+    "deleteAction": "Eliminar rol",
+    "deleted": "Rol eliminado"
+  },
+  "overrides": {
+    "description": "Concede o limita permisos puntuales a una persona, y consulta qué puede hacer.",
+    "member": "Usuario",
+    "pickTitle": "Elige un usuario",
+    "pickBody": "Verás sus excepciones y el resultado final de sus permisos.",
+    "tabOverrides": "Excepciones",
+    "tabEffective": "Permisos efectivos",
+    "add": "Agregar excepción",
+    "added": "Excepción agregada",
+    "removed": "Excepción quitada",
+    "permission": "Permiso",
+    "effect": "Efecto",
+    "grant": "Concede",
+    "restrict": "Limita",
+    "scope": "Alcance",
+    "expires": "Vence",
+    "expiresHint": "Déjalo vacío para que no venza",
+    "expired": "Vencida",
+    "reason": "Motivo",
+    "empty": "Sin excepciones",
+    "emptyBody": "Sus permisos son los de su rol.",
+    "needsRole": "Esta persona no tiene un rol del CRM. Asígnale uno antes de agregar excepciones.",
+    "lockedRole": "El administrador del CRM tiene todos los permisos: no admite excepciones.",
+    "removeTitle": "¿Quitar esta excepción?",
+    "removeBody": "{permission} volverá a ser lo que define su rol.",
+    "result": "Resultado",
+    "fromRole": "Según su rol",
+    "why": "Por qué cambia",
+    "limited": {
+      "override": "Excepción",
+      "requires": "Limitado por otro permiso",
+      "plan": "Fuera del plan"
+    }
+  },
+  "lists": {
+    "description": "Opciones que se eligen en los formularios del CRM.",
+    "list": "Lista",
+    "groups": {
+      "customers": "Clientes y contactos",
+      "sales": "Ventas",
+      "activities": "Actividades",
+      "catalog": "Catálogo",
+      "services": "Servicios"
+    },
+    "names": {
+      "industry": "Sectores",
+      "segment": "Segmentos",
+      "company_size": "Tamaños de empresa",
+      "contact_role": "Roles de contacto",
+      "payment_terms": "Condiciones de pago",
+      "lead_source": "Fuentes de leads",
+      "disqualify_reason": "Motivos de descarte",
+      "lost_reason": "Motivos de pérdida",
+      "opportunity_contact_role": "Roles en la oportunidad",
+      "proposal_decline_reason": "Motivos de rechazo de propuestas",
+      "activity_category": "Categorías de actividad",
+      "call_outcome": "Resultados de llamada",
+      "meeting_outcome": "Resultados de reunión",
+      "unit": "Unidades",
+      "service_not_renewed_reason": "Motivos de no renovación",
+      "service_cancel_reason": "Motivos de cancelación"
+    },
+    "add": "Agregar valor",
+    "added": "Valor agregado",
+    "editTitle": "Editar valor",
+    "color": "Color",
+    "noColor": "Sin color",
+    "colors": {
+      "blue": "Azul",
+      "violet": "Violeta",
+      "cyan": "Cian",
+      "teal": "Verde azulado",
+      "olive": "Oliva",
+      "orange": "Naranja",
+      "pink": "Rosa",
+      "gray": "Gris"
+    },
+    "system": "Del sistema",
+    "order": "Orden",
+    "moveUp": "Subir {name}",
+    "moveDown": "Bajar {name}",
+    "toggle": "{name} activo",
+    "empty": "Esta lista no tiene valores",
+    "emptyBody": "Agrega los que use tu equipo.",
+    "deleteTitle": "¿Eliminar {name}?",
+    "deleteBody": "Esta acción no se puede deshacer. Si sólo quieres que deje de ofrecerse, desactívalo.",
+    "deleted": "Valor eliminado"
+  },
+  "currencies": {
+    "description": "Las tasas convierten los importes a la moneda base con la última tasa cargada hasta cada fecha.",
+    "base": "Moneda base: {currency}",
+    "noBase": "Define primero la moneda base",
+    "noBaseBody": "Las tasas de cambio se cargan contra la moneda base de la organización.",
+    "goToOrganization": "Ir a Organización",
+    "askAdmin": "Pídele a un administrador que la defina en Organización.",
+    "currency": "Moneda",
+    "latest": "Última tasa",
+    "latestDate": "Fecha",
+    "noRate": "Sin tasa",
+    "add": "Habilitar moneda",
+    "added": "Moneda habilitada",
+    "empty": "Sólo usas la moneda base",
+    "emptyBody": "Habilita otras monedas para registrar importes en ellas.",
+    "rates": "Tasas de {currency}",
+    "manageRates": "Tasas",
+    "rate": "1 {currency} en {base}",
+    "saveRate": "Guardar tasa",
+    "rateSaved": "Tasa guardada",
+    "rateHint": "Si ya hay una tasa para esa fecha, se reemplaza",
+    "deleteRate": "Eliminar la tasa del {date}",
+    "deleteRateTitle": "¿Eliminar la tasa del {date}?",
+    "deleteRateBody": "Los importes de ese período pasarán a usar la tasa anterior.",
+    "noRates": "Todavía no hay tasas cargadas.",
+    "disable": "Deshabilitar",
+    "disableTitle": "¿Deshabilitar {currency}?",
+    "disableBody": "Deja de ofrecerse en los formularios. Se conservan sus tasas y los importes ya registrados.",
+    "disabled": "Moneda deshabilitada"
+  }
+}

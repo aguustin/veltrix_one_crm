@@ -1,0 +1,25 @@
+import type { UiLabels } from '../provider';
+
+export const labels: UiLabels = {
+  close: 'Cerrar',
+  cancel: 'Cancelar',
+  clear: 'Quitar selección',
+  remove: 'Quitar',
+  search: 'Buscar',
+  noResults: 'Sin resultados',
+  loading: 'Cargando…',
+  loadMore: 'Cargar más',
+  selectAll: 'Seleccionar todo',
+  selectRow: 'Seleccionar fila',
+  selected: (n) => `${n} seleccionados`,
+  columns: 'Columnas',
+  required: 'Obligatorio',
+  select: 'Elegir…',
+  discardTitle: '¿Descartar los cambios?',
+  discardBody: 'Los cambios sin guardar se pierden.',
+  discard: 'Descartar cambios',
+  keepEditing: 'Seguir editando',
+  addFilter: 'Filtro',
+  apply: 'Aplicar',
+  notifications: 'Avisos',
+};

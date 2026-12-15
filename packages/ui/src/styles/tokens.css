@@ -1,0 +1,68 @@
+/*
+ * Tokens del CRM (docs/ux-ui.md §4). Paleta aprobada: índigo eléctrico sobre neutros Grafito (D02).
+ * Cada color define su valor claro y oscuro; el tema lo decide `color-scheme`:
+ * sin atributo sigue al sistema, y `data-theme` lo fija.
+ */
+:root {
+  color-scheme: light dark;
+
+  --surface: light-dark(#ffffff, #16191f);
+  --surface-sunken: light-dark(#fafafb, #0e1015);
+  --surface-muted: light-dark(#f4f5f7, #22262f);
+  --surface-raised: light-dark(#ffffff, #22262f);
+  --surface-raised-hover: light-dark(#f4f5f7, #343a46);
+  /* Opción elegida de un control segmentado: siempre más clara que su fondo. */
+  --surface-selected: light-dark(#ffffff, #39404d);
+  --overlay: light-dark(#16191f66, #00000099);
+
+  --line: light-dark(#ecedf1, #262b35);
+  --line-strong: light-dark(#dfe1e7, #39404d);
+  /* Borde de controles: 3:1 contra la superficie (WCAG 1.4.11). */
+  --line-control: light-dark(#8a91a0, #6b7280);
+
+  --ink: light-dark(#16191f, #ecedf1);
+  --ink-2: light-dark(#4b5262, #c6cad3);
+  --ink-3: light-dark(#636a79, #9aa0ae);
+
+  --accent: light-dark(#4f5bff, #7c86ff);
+  --accent-hover: light-dark(#3f48e6, #97a0ff);
+  --accent-subtle: light-dark(#eef0ff, #7c86ff29);
+  --accent-ink: light-dark(#3238b8, #a9b0ff);
+  --on-accent: light-dark(#ffffff, #0e1015);
+
+  --ok: light-dark(#15803d, #4ade80);
+  --ok-subtle: light-dark(#e8f6ed, #4ade8020);
+  --warn: light-dark(#a84a06, #fbbf24);
+  --warn-subtle: light-dark(#fdf2e0, #fbbf2420);
+  --danger: light-dark(#b91c1c, #f87171);
+  --danger-subtle: light-dark(#fdecec, #f8717121);
+  --danger-hover: light-dark(#991b1b, #fca5a5);
+  --on-danger: light-dark(#ffffff, #0e1015);
+
+  /* Categorías (etapas, etiquetas, listas). Nunca comunican estado. */
+  --cat-blue: light-dark(#4c78a8, #7fa6d1);
+  --cat-violet: light-dark(#8268b0, #ac96d6);
+  --cat-cyan: light-dark(#3d8fa3, #6fbcce);
+  --cat-teal: light-dark(#4a8f7b, #78bba6);
+  --cat-olive: light-dark(#7a8540, #aeb971);
+  --cat-orange: light-dark(#b8733a, #dca06e);
+  --cat-pink: light-dark(#b0628c, #d696b9);
+  --cat-gray: light-dark(#6b7280, #9aa0ae);
+
+  --shadow-1: 0 1px 2px light-dark(#16191f14, #00000066);
+  --shadow-2: 0 4px 16px light-dark(#16191f1f, #00000080);
+  --shadow-3: 0 16px 48px light-dark(#16191f33, #000000a6);
+
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --row-height: 40px;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+:root[data-density='compact'] {
+  --row-height: 32px;
+}

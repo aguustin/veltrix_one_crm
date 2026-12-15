@@ -1,0 +1,25 @@
+packages:
+  - apps/*
+  - packages/*
+  - tools/*
+
+# Protección de cadena de suministro: no instalar versiones publicadas hace menos de 14 días.
+minimumReleaseAge: 20160
+
+onlyBuiltDependencies:
+  - '@prisma/client'
+  - '@prisma/engines'
+  - '@swc/core'
+  - esbuild
+  - prisma
+  - sharp
+  - cpu-features
+  - ssh2
+
+# path-to-regexp 9 es sólo ESM y requiere Node >= 20.19 para require(esm). Mientras el runtime
+# local sea Node 20.17 (.nvmrc), @fastify/middie usa la 8.x (misma API: parse/pathToRegexp).
+# magic-string 1 tampoco se puede cargar con require(): Tailwind usa la 0.30 (misma API).
+# Quitar ambos al actualizar Node.
+overrides:
+  '@fastify/middie>path-to-regexp': 8.4.2
+  '@tailwindcss/node>magic-string': ^0.30.21

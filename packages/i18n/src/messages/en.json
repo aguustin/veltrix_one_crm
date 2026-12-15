@@ -1,0 +1,483 @@
+{
+  "app": {
+    "productName": "Veltrix One · CRM",
+    "shortName": "Veltrix One CRM",
+    "loading": "Loading…"
+  },
+  "ui": {
+    "close": "Close",
+    "cancel": "Cancel",
+    "clear": "Clear selection",
+    "remove": "Remove",
+    "search": "Search",
+    "noResults": "No results",
+    "loading": "Loading…",
+    "loadMore": "Load more",
+    "selectAll": "Select all",
+    "selectRow": "Select row",
+    "selected": "{count} selected",
+    "columns": "Columns",
+    "required": "Required",
+    "select": "Select…",
+    "discardTitle": "Discard changes?",
+    "discardBody": "Unsaved changes will be lost.",
+    "discard": "Discard changes",
+    "keepEditing": "Keep editing",
+    "addFilter": "Filter",
+    "apply": "Apply",
+    "notifications": "Alerts"
+  },
+  "common": {
+    "save": "Save changes",
+    "saved": "Changes saved",
+    "edit": "Edit",
+    "delete": "Delete",
+    "actions": "Actions",
+    "moreActions": "More actions for {name}",
+    "none": "None",
+    "active": "Active",
+    "inactive": "Inactive",
+    "name": "Name",
+    "nameEs": "Name in Spanish",
+    "nameEn": "Name in English",
+    "nameEnHint": "If empty, the Spanish name is used",
+    "description": "Description",
+    "status": "Status",
+    "never": "Never"
+  },
+  "nav": {
+    "main": "Main",
+    "toggle": "Collapse or expand navigation",
+    "more": "More",
+    "skip": "Skip to content",
+    "groups": {
+      "commercial": "Sales",
+      "work": "Work",
+      "analysis": "Insights"
+    },
+    "home": "Home",
+    "customers": "Customers",
+    "leads": "Leads",
+    "opportunities": "Opportunities",
+    "proposals": "Proposals",
+    "activities": "Activities and calendar",
+    "reports": "Reports",
+    "catalog": "Catalog",
+    "settings": "Settings",
+    "short": {
+      "customers": "Customers",
+      "opportunities": "Deals",
+      "activities": "Calendar"
+    }
+  },
+  "header": {
+    "search": "Search or run…",
+    "searchLabel": "Search or run",
+    "goTo": "Go to",
+    "commands": "Actions",
+    "create": "Create",
+    "createTeam": "Create team",
+    "createRole": "Create role",
+    "useLight": "Use light theme",
+    "useDark": "Use dark theme",
+    "useSystem": "Use system theme",
+    "notifications": "Notifications",
+    "notificationsEmpty": "You have no notifications",
+    "notificationsEmptyBody": "Anything that needs your attention will show up here.",
+    "help": "Keyboard shortcuts"
+  },
+  "shortcuts": {
+    "palette": "Search or run",
+    "create": "Create",
+    "localSearch": "Search this view",
+    "help": "Show shortcuts",
+    "goTo": "Go to {place}"
+  },
+  "home": {
+    "title": "Home",
+    "greeting": "Hi, {name}",
+    "organization": "Organization: {organization}",
+    "emptyTitle": "There is no sales data yet",
+    "emptyBody": "Your overview will appear here once the sales modules are available.",
+    "setupTitle": "CRM setup"
+  },
+  "module": {
+    "emptyTitle": "This module is not available yet",
+    "emptyBody": "It will be enabled in an upcoming CRM release.",
+    "backHome": "Go to Home"
+  },
+  "preferences": {
+    "title": "Preferences",
+    "description": "These only change your own CRM experience.",
+    "theme": "Theme",
+    "themeLight": "Light",
+    "themeDark": "Dark",
+    "themeSystem": "System",
+    "density": "Table density",
+    "densityComfortable": "Comfortable",
+    "densityCompact": "Compact",
+    "language": "Language",
+    "languageEs": "Español",
+    "languageEn": "English",
+    "default": "Default ({value})",
+    "timezone": "Time zone",
+    "saved": "Preferences saved"
+  },
+  "user": {
+    "menu": "User menu",
+    "logout": "Sign out"
+  },
+  "auth": {
+    "signIn": "Sign in",
+    "signedOut": "You signed out.",
+    "signInAgain": "Sign in again"
+  },
+  "access": {
+    "title": "You can't access the CRM",
+    "contactAdmin": "Contact an administrator of your organization.",
+    "productNotEnabled": "Veltrix One · CRM isn't enabled for your organization.",
+    "organizationSuspended": "The organization is suspended.",
+    "organizationUnavailable": "The organization is unavailable.",
+    "crmAccessRequired": "Your user doesn't have access to the CRM.",
+    "generic": "You don't have access to this resource.",
+    "pendingTitle": "Your access is almost ready",
+    "pendingBody": "You're already part of {organization} in the CRM, but you don't have a role yet. A CRM administrator needs to assign you one.",
+    "recoverBody": "The CRM has no active administrator. As an administrator of the organization you can take on that role. The change is recorded in the audit log.",
+    "recoverAction": "Become CRM administrator",
+    "recoverConfirm": "Become CRM administrator?",
+    "recoverConfirmBody": "This replaces your current role and gives you access to all CRM data and settings.",
+    "noPermissionTitle": "You don't have permission to view this page",
+    "noPermissionBody": "If you need it for your work, ask a CRM administrator for access."
+  },
+  "errors": {
+    "title": "Something went wrong",
+    "generic": "An unexpected error occurred.",
+    "retry": "Try again",
+    "reference": "Reference code: {requestId}",
+    "platformUnavailable": "We couldn't reach the Veltrix platform. Try again in a few minutes.",
+    "notFoundTitle": "We couldn't find this page",
+    "notFoundBody": "It may have been moved or deleted."
+  },
+  "problems": {
+    "validation_failed": "Check the data and try again.",
+    "not_found": "It no longer exists. Refresh the page.",
+    "conflict": "The current state doesn't allow this change. Refresh the page and check the data.",
+    "version_conflict": "Someone else changed it while you were editing. Refresh the page to see the latest version.",
+    "rate_limited": "Too many requests. Wait a moment.",
+    "forbidden": "You don't have permission to do this.",
+    "role_required": "You need a CRM role to do this.",
+    "feature_not_available": "Your plan doesn't include this feature.",
+    "permission_escalation": "You can't grant or remove permissions that you don't have yourself.",
+    "last_admin": "This is the only active CRM administrator. Assign that role to someone else first.",
+    "role_locked": "The administrator role can't be changed.",
+    "role_in_use": "Some users have this role. Assign them another one before deleting it.",
+    "network": "Can't reach the server. Check your connection and try again."
+  },
+  "validation": {
+    "required": "Fill in this field",
+    "invalid": "Check this value",
+    "duplicated": "There is already one with that name",
+    "base_currency_locked": "It can't be changed because exchange rates already exist",
+    "future_date": "The date can't be in the future",
+    "rate": "Enter a number greater than zero, with up to 10 decimals"
+  },
+  "scopes": {
+    "none": "None",
+    "own": "Own",
+    "team": "Team",
+    "org": "Organization",
+    "granted": "Yes",
+    "denied": "No"
+  },
+  "permissions": {
+    "resources": {
+      "customers": "Customers and contacts",
+      "leads": "Leads",
+      "opportunities": "Opportunities",
+      "proposals": "Proposals",
+      "activities": "Activities",
+      "services": "Services and renewals",
+      "catalog": "Catalog",
+      "goals": "Goals",
+      "reports": "Reports",
+      "communication": "Communication",
+      "automations": "Automations"
+    },
+    "actions": {
+      "view": "View",
+      "create": "Create",
+      "edit": "Edit",
+      "delete": "Delete",
+      "export": "Export",
+      "import": "Import",
+      "assign": "Assign"
+    },
+    "special": {
+      "customers": {
+        "merge": "Merge duplicate customers"
+      },
+      "opportunities": {
+        "edit_probability": "Edit the closing probability",
+        "reopen": "Reopen closed opportunities"
+      },
+      "proposals": {
+        "edit_prices": "Edit prices in proposals",
+        "exceed_discount": "Exceed the maximum discount",
+        "approve": "Approve proposals"
+      },
+      "reports": {
+        "view_team_performance": "View rep and team performance"
+      },
+      "communication": {
+        "send": "Send emails"
+      },
+      "automations": {
+        "manage": "Manage automations"
+      },
+      "fields": {
+        "sensitive": {
+          "view": "View sensitive fields"
+        }
+      },
+      "exports": {
+        "large": "Run large exports"
+      },
+      "audit": {
+        "view": "View the audit log"
+      },
+      "users_teams": {
+        "manage": "Manage users and teams"
+      },
+      "roles": {
+        "manage": "Manage roles and exceptions"
+      },
+      "settings": {
+        "organization": {
+          "manage": "Configure the organization"
+        },
+        "lists": {
+          "manage": "Configure lists"
+        },
+        "currencies": {
+          "manage": "Configure currencies and rates"
+        },
+        "pipelines": {
+          "manage": "Configure pipelines"
+        },
+        "fields": {
+          "manage": "Configure custom fields"
+        }
+      }
+    }
+  },
+  "settings": {
+    "title": "Settings",
+    "section": "Settings section",
+    "groups": {
+      "personal": "Personal",
+      "general": "General",
+      "people": "Users and teams",
+      "access": "Roles and permissions",
+      "data": "Data"
+    },
+    "me": "Preferences",
+    "organization": "Organization",
+    "users": "CRM users",
+    "teams": "Teams",
+    "roles": "Roles",
+    "overrides": "User exceptions",
+    "lists": "Lists",
+    "currencies": "Currencies and rates"
+  },
+  "organization": {
+    "description": "Defaults for the whole CRM.",
+    "nameHint": "Changed in the Veltrix One platform",
+    "baseCurrency": "Base currency",
+    "baseCurrencyHint": "Totals and reports use this currency. Once exchange rates exist it can't be changed.",
+    "defaultLocale": "Default language",
+    "timezone": "Time zone",
+    "fiscalYearStartMonth": "Fiscal year start",
+    "weekStart": "Week starts on"
+  },
+  "users": {
+    "description": "The CRM role defines what data each person can access. To invite or remove users, use the Veltrix One platform.",
+    "search": "Search by name or email",
+    "filter": "Show",
+    "filterAll": "All",
+    "filterActive": "Active",
+    "filterPending": "Pending role",
+    "filterNoAccess": "No access",
+    "user": "User",
+    "role": "CRM role",
+    "teams": "Teams",
+    "platformRole": "Platform role",
+    "lastSeen": "Last seen",
+    "pending": "Pending role",
+    "statusActive": "Active",
+    "statusNoAccess": "No access",
+    "assignRole": "Assign role",
+    "assignRoleTo": "Role for {name}",
+    "roleAssigned": "Role assigned to {name}",
+    "viewPermissions": "View permissions",
+    "empty": "No matching users",
+    "emptyBody": "Try another name or change the filter.",
+    "supervisor": "{team} (supervisor)"
+  },
+  "teams": {
+    "description": "Teams define what each person sees when their role has team scope.",
+    "create": "Create team",
+    "created": "Team created",
+    "supervisors": "Supervisors",
+    "members": "Members",
+    "empty": "There are no teams yet",
+    "emptyBody": "Create one so its supervisors can see their members' work.",
+    "activeHint": "An inactive team stops giving access to its members",
+    "addMember": "Add person",
+    "noMembers": "This team has no members.",
+    "teamRole": "{name}'s role in the team",
+    "roleMember": "Member",
+    "roleSupervisor": "Supervisor",
+    "removeMember": "Remove {name}"
+  },
+  "roles": {
+    "description": "Each user has one role. The role defines what they can do and on which records.",
+    "create": "Create role",
+    "created": "Role created",
+    "duplicate": "Duplicate",
+    "copyOf": "Copy of {name}",
+    "users": "Users",
+    "type": "Type",
+    "typeTemplate": "Built-in",
+    "typeCustom": "Custom",
+    "lockedNotice": "The CRM administrator always has every permission. This role can't be edited or deleted.",
+    "readOnlyNotice": "You can view this role but not change it.",
+    "matrix": "Permissions by module",
+    "matrixHint": "Own: records assigned to them. Team: those of their teams. Organization: all. No action can exceed the View scope.",
+    "module": "Module",
+    "special": "Special permissions",
+    "admin": "Administration",
+    "affects": "{count, plural, =0 {No users have this role} one {Affects # user} other {Affects # users}}",
+    "deleteTitle": "Delete the {name} role?",
+    "deleteBody": "This action can't be undone.",
+    "deleteAction": "Delete role",
+    "deleted": "Role deleted"
+  },
+  "overrides": {
+    "description": "Grant or limit specific permissions for one person, and check what they can do.",
+    "member": "User",
+    "pickTitle": "Choose a user",
+    "pickBody": "You'll see their exceptions and their resulting permissions.",
+    "tabOverrides": "Exceptions",
+    "tabEffective": "Effective permissions",
+    "add": "Add exception",
+    "added": "Exception added",
+    "removed": "Exception removed",
+    "permission": "Permission",
+    "effect": "Effect",
+    "grant": "Grants",
+    "restrict": "Limits",
+    "scope": "Scope",
+    "expires": "Expires",
+    "expiresHint": "Leave empty for no expiry",
+    "expired": "Expired",
+    "reason": "Reason",
+    "empty": "No exceptions",
+    "emptyBody": "Their permissions are those of their role.",
+    "needsRole": "This person doesn't have a CRM role. Assign one before adding exceptions.",
+    "lockedRole": "The CRM administrator has every permission, so exceptions don't apply.",
+    "removeTitle": "Remove this exception?",
+    "removeBody": "{permission} will go back to what their role defines.",
+    "result": "Result",
+    "fromRole": "From their role",
+    "why": "Why it changes",
+    "limited": {
+      "override": "Exception",
+      "requires": "Limited by another permission",
+      "plan": "Not in plan"
+    }
+  },
+  "lists": {
+    "description": "Options people choose from in CRM forms.",
+    "list": "List",
+    "groups": {
+      "customers": "Customers and contacts",
+      "sales": "Sales",
+      "activities": "Activities",
+      "catalog": "Catalog",
+      "services": "Services"
+    },
+    "names": {
+      "industry": "Industries",
+      "segment": "Segments",
+      "company_size": "Company sizes",
+      "contact_role": "Contact roles",
+      "payment_terms": "Payment terms",
+      "lead_source": "Lead sources",
+      "disqualify_reason": "Disqualification reasons",
+      "lost_reason": "Loss reasons",
+      "opportunity_contact_role": "Opportunity roles",
+      "proposal_decline_reason": "Proposal decline reasons",
+      "activity_category": "Activity categories",
+      "call_outcome": "Call outcomes",
+      "meeting_outcome": "Meeting outcomes",
+      "unit": "Units",
+      "service_not_renewed_reason": "Non-renewal reasons",
+      "service_cancel_reason": "Cancellation reasons"
+    },
+    "add": "Add value",
+    "added": "Value added",
+    "editTitle": "Edit value",
+    "color": "Color",
+    "noColor": "No color",
+    "colors": {
+      "blue": "Blue",
+      "violet": "Violet",
+      "cyan": "Cyan",
+      "teal": "Teal",
+      "olive": "Olive",
+      "orange": "Orange",
+      "pink": "Pink",
+      "gray": "Gray"
+    },
+    "system": "System",
+    "order": "Order",
+    "moveUp": "Move {name} up",
+    "moveDown": "Move {name} down",
+    "toggle": "{name} active",
+    "empty": "This list has no values",
+    "emptyBody": "Add the ones your team uses.",
+    "deleteTitle": "Delete {name}?",
+    "deleteBody": "This action can't be undone. If you just want to stop offering it, deactivate it.",
+    "deleted": "Value deleted"
+  },
+  "currencies": {
+    "description": "Rates convert amounts to the base currency using the latest rate entered up to each date.",
+    "base": "Base currency: {currency}",
+    "noBase": "Set the base currency first",
+    "noBaseBody": "Exchange rates are entered against the organization's base currency.",
+    "goToOrganization": "Go to Organization",
+    "askAdmin": "Ask an administrator to set it under Organization.",
+    "currency": "Currency",
+    "latest": "Latest rate",
+    "latestDate": "Date",
+    "noRate": "No rate",
+    "add": "Enable currency",
+    "added": "Currency enabled",
+    "empty": "You only use the base currency",
+    "emptyBody": "Enable other currencies to record amounts in them.",
+    "rates": "{currency} rates",
+    "manageRates": "Rates",
+    "rate": "1 {currency} in {base}",
+    "saveRate": "Save rate",
+    "rateSaved": "Rate saved",
+    "rateHint": "If there is already a rate for that date, it is replaced",
+    "deleteRate": "Delete the rate for {date}",
+    "deleteRateTitle": "Delete the rate for {date}?",
+    "deleteRateBody": "Amounts for that period will use the previous rate.",
+    "noRates": "No rates entered yet.",
+    "disable": "Disable",
+    "disableTitle": "Disable {currency}?",
+    "disableBody": "It stops being offered in forms. Its rates and existing amounts are kept.",
+    "disabled": "Currency disabled"
+  }
+}

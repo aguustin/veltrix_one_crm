@@ -1,0 +1,35 @@
+{
+  "name": "veltrix-one-crm",
+  "private": true,
+  "description": "Veltrix One · CRM — monorepo",
+  "packageManager": "pnpm@10.22.0",
+  "engines": {
+    "node": ">=20.17.0"
+  },
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "infra:up": "docker compose -f docker/docker-compose.dev.yml up -d --wait",
+    "infra:down": "docker compose -f docker/docker-compose.dev.yml down",
+    "infra:reset": "docker compose -f docker/docker-compose.dev.yml down -v",
+    "db:migrate": "pnpm --filter @crm/db migrate:deploy",
+    "db:synthetic": "pnpm --filter @crm/db synthetic",
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "lint": "turbo run lint",
+    "test": "turbo run test",
+    "test:integration": "pnpm --filter @crm/api test:integration",
+    "smoke": "node scripts/smoke-e2e.mjs",
+    "boundaries": "depcruise apps/api/src --config .dependency-cruiser.cjs",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "ci": "node scripts/ci.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^20.17.0",
+    "dependency-cruiser": "^17.0.1",
+    "eslint": "^9.35.0",
+    "prettier": "^3.6.2",
+    "turbo": "^2.5.6",
+    "typescript": "~5.9.2"
+  }
+}

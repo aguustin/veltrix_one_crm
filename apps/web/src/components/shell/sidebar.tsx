@@ -1,0 +1,105 @@
+'use client';
+
+import { cn, Tip } from '@crm/ui';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { useTranslations } from 'next-intl';
+import type { AppModule } from '@/lib/navigation';
+
+const GROUPS: AppModule['group'][] = ['top', 'commercial', 'work', 'analysis', 'bottom'];
+
+export const isActive = (pathname: string, href: string) =>
+  pathname === href || pathname.startsWith(`${href}/`);
+
+export function Sidebar({
+  modules,
+  collapsed,
+  overlay,
+  onNavigate,
+}: {
+  modules: AppModule[];
+  collapsed: boolean;
+  overlay: boolean;
+  onNavigate: () => void;
+}) {
+  const t = useTranslations('nav');
+  const pathname = usePathname();
+  // Los rótulos se ocultan a la vista, no a los lectores de pantalla.
+  const label = overlay ? '' : collapsed ? 'sr-only' : 'max-lg:sr-only';
+  const rail = !overlay && collapsed;
+
+  return (
+    <div className={cn('relative shrink-0 max-md:hidden', collapsed ? 'w-14' : 'w-14 lg:w-58')}>
+      {overlay ? (
+        <button
+          type="button"
+          tabIndex={-1}
+          aria-hidden
+          onClick={onNavigate}
+          className="fixed inset-0 top-13 z-20 lg:hidden"
+        />
+      ) : null}
+      <nav
+        id="main-nav"
+        aria-label={t('main')}
+        onKeyDown={(e) => e.key === 'Escape' && onNavigate()}
+        className={cn(
+          'border-line bg-sunken absolute inset-y-0 left-0 flex flex-col overflow-x-hidden overflow-y-auto border-r p-2',
+          overlay ? 'shadow-menu z-30 w-58' : 'w-full',
+        )}
+      >
+        {GROUPS.map((group) => {
+          const items = modules.filter((m) => m.group === group);
+          if (items.length === 0) return null;
+          const titled = group !== 'top' && group !== 'bottom';
+          return (
+            <div key={group} className={cn(group === 'bottom' && 'mt-auto pt-2')}>
+              {titled ? (
+                <h2 className={cn('text-ink-3 px-2.5 pt-4 pb-1 text-xs font-medium', label)}>
+                  {t(`groups.${group}`)}
+                </h2>
+              ) : null}
+              <ul
+                className={cn(
+                  'flex flex-col gap-0.5',
+                  titled && rail && 'border-line mt-2 border-t pt-2',
+                )}
+              >
+                {items.map(({ id, href, icon: Icon }) => {
+                  const active = isActive(pathname, href);
+                  const link = (
+                    <Link
+                      href={href}
+                      onClick={onNavigate}
+                      aria-current={active ? 'page' : undefined}
+                      className={cn(
+                        'relative flex h-8 items-center gap-2.5 rounded-sm px-2.5 text-sm font-medium transition-colors duration-120',
+                        active
+                          ? 'bg-accent-subtle text-accent-ink'
+                          : 'text-ink-2 hover:bg-line hover:text-ink',
+                      )}
+                    >
+                      <Icon size={20} strokeWidth={1.5} aria-hidden className="shrink-0" />
+                      <span className={cn('truncate', label)}>{t(id)}</span>
+                    </Link>
+                  );
+                  return (
+                    <li key={id}>
+                      {rail ? (
+                        <Tip label={t(id)} side="right">
+                          {link}
+                        </Tip>
+                      ) : (
+                        link
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          );
+        })}
+      </nav>
+    </div>
+  );
+}

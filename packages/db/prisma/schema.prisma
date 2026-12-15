@@ -1,0 +1,1043 @@
+// Veltrix One · CRM — esquema de datos.
+// Convenciones: docs/modelo-datos.md §1. Modelos en PascalCase singular, tablas en snake_case.
+// Toda tabla de negocio tiene `organization_id` + RLS (ver migraciones SQL). Las políticas RLS,
+// funciones y privilegios NO se expresan en Prisma: viven en las migraciones.
+
+generator client {
+  provider      = "prisma-client-js"
+  output        = "../src/generated/client"
+  binaryTargets = ["native", "linux-musl-openssl-3.0.x", "debian-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─────────────────────────────────────────────────────────────
+// Organización y usuarios (docs/modelo-datos.md §3.1)
+// ─────────────────────────────────────────────────────────────
+
+enum OrganizationStatus {
+  active
+  suspended
+  product_disabled
+  deleted
+
+  @@map("organization_status")
+}
+
+/// Espejo mínimo de la organización de plataforma (DP02). `id` es interno; `platformOrgId` es el id global opaco.
+model OrganizationRef {
+  id                   String             @id @db.Uuid
+  platformOrgId        String             @unique @map("platform_org_id") @db.VarChar(200)
+  name                 String             @db.VarChar(300)
+  status               OrganizationStatus
+  entitlements         Json               @default("{}")
+  entitlementsSyncedAt DateTime?          @map("entitlements_synced_at") @db.Timestamptz(6)
+  provisionedAt        DateTime?          @map("provisioned_at") @db.Timestamptz(6)
+  syncedAt             DateTime           @map("synced_at") @db.Timestamptz(6)
+  createdAt            DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  settings OrgSettings?
+  members  Member[]
+
+  @@map("organization_ref")
+}
+
+/// Configuración funcional del CRM por organización. Las etapas siguientes agregan columnas.
+model OrgSettings {
+  organizationId       String   @id @map("organization_id") @db.Uuid
+  /// Se completa en el onboarding (E1/E7); null hasta entonces.
+  baseCurrency         String?  @map("base_currency") @db.Char(3)
+  defaultLocale        String   @map("default_locale") @db.VarChar(20)
+  timezone             String   @db.VarChar(64)
+  fiscalYearStartMonth Int      @default(1) @map("fiscal_year_start_month") @db.SmallInt
+  weekStart            Int      @default(1) @map("week_start") @db.SmallInt
+  sectorTemplateKey    String?  @map("sector_template_key") @db.VarChar(50)
+  /// Se incrementa ante cambios de roles, equipos o excepciones (invalida cachés de permisos).
+  permissionVersion    Int      @default(0) @map("permission_version")
+  /// Usuarios de plataforma que deben recibir "Administrador del CRM" al sincronizarse por primera vez (D38).
+  bootstrapAdminIds    String[] @default([]) @map("bootstrap_admin_ids")
+  featureFlags         Json     @default("{}") @map("feature_flags")
+  version              Int      @default(1)
+  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization OrganizationRef @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+
+  @@map("org_settings")
+}
+
+enum MemberStatus {
+  active
+  deactivated
+  no_crm_access
+
+  @@map("member_status")
+}
+
+/// Usuario de la organización en el CRM (DP03). Nunca se elimina: conserva la historia.
+model Member {
+  id             String       @id @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
+  platformUserId String       @map("platform_user_id") @db.VarChar(200)
+  displayName    String       @map("display_name") @db.VarChar(300)
+  email          String       @db.Citext
+  avatarUrl      String?      @map("avatar_url") @db.VarChar(2000)
+  locale         String?      @db.VarChar(20)
+  timezone       String?      @db.VarChar(64)
+  /// Roles globales de plataforma (DP07). Informativos: NO se usan para evaluar permisos sobre datos (D37).
+  platformRoles  String[]     @default([]) @map("platform_roles")
+  status         MemberStatus
+  /// Rol funcional del CRM (S04). null con status=active: "Pendiente de rol".
+  roleId         String?      @map("role_id") @db.Uuid
+  lastSeenAt     DateTime?    @map("last_seen_at") @db.Timestamptz(6)
+  syncedAt       DateTime     @map("synced_at") @db.Timestamptz(6)
+  version        Int          @default(1)
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization OrganizationRef      @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  preference   UserPreference?
+  role         Role?                @relation(fields: [organizationId, roleId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict, map: "member_role_fkey")
+  teams        TeamMembership[]
+  overrides    PermissionOverride[]
+  parties      Party[]
+  shares       RecordShare[]
+  savedViews   SavedView[]
+  notes        Note[]
+  files        File[]
+
+  @@unique([organizationId, platformUserId])
+  @@unique([organizationId, id])
+  @@index([organizationId, roleId])
+  @@index([organizationId, status])
+  @@map("member")
+}
+
+enum ThemePreference {
+  light
+  dark
+  system
+
+  @@map("theme_preference")
+}
+
+enum DensityPreference {
+  comfortable
+  compact
+
+  @@map("density_preference")
+}
+
+/// Preferencias del CRM por miembro (el tema es independiente por producto).
+model UserPreference {
+  memberId       String            @id @map("member_id") @db.Uuid
+  organizationId String            @map("organization_id") @db.Uuid
+  theme          ThemePreference   @default(system)
+  density        DensityPreference @default(comfortable)
+  locale         String?           @db.VarChar(20)
+  timezone       String?           @db.VarChar(64)
+  version        Int               @default(1)
+  createdAt      DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  member Member @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@map("user_preference")
+}
+
+// ─────────────────────────────────────────────────────────────
+// Acceso (docs/modelo-datos.md §3.2)
+// Las FK son compuestas (organization_id, id): las comprobaciones de FK no pasan por RLS, así que
+// esta es la garantía de que una fila no referencie a otra organización.
+// ─────────────────────────────────────────────────────────────
+
+enum PermissionScope {
+  none
+  own
+  team
+  org
+
+  @@map("permission_scope")
+}
+
+model Role {
+  id                String   @id @db.Uuid
+  organizationId    String   @map("organization_id") @db.Uuid
+  key               String   @db.VarChar(80)
+  name              Json
+  description       String?  @db.VarChar(500)
+  isTemplateDerived Boolean  @default(false) @map("is_template_derived")
+  /// "Administrador del CRM": tiene siempre todo el catálogo; no se edita ni se elimina.
+  isLocked          Boolean  @default(false) @map("is_locked")
+  version           Int      @default(1)
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy         String?  @map("created_by") @db.Uuid
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedBy         String?  @map("updated_by") @db.Uuid
+
+  permissions RolePermission[]
+  members     Member[]
+
+  @@unique([organizationId, key])
+  @@unique([organizationId, id])
+  @@map("role")
+}
+
+model RolePermission {
+  organizationId String          @map("organization_id") @db.Uuid
+  roleId         String          @map("role_id") @db.Uuid
+  /// Clave del catálogo (@crm/contracts). Los permisos sin alcance usan `org` = concedido.
+  permissionKey  String          @map("permission_key") @db.VarChar(100)
+  scope          PermissionScope
+
+  role Role @relation(fields: [organizationId, roleId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@id([roleId, permissionKey])
+  @@index([organizationId, roleId])
+  @@map("role_permission")
+}
+
+enum OverrideEffect {
+  grant
+  restrict
+
+  @@map("override_effect")
+}
+
+model PermissionOverride {
+  id             String          @id @db.Uuid
+  organizationId String          @map("organization_id") @db.Uuid
+  memberId       String          @map("member_id") @db.Uuid
+  permissionKey  String          @map("permission_key") @db.VarChar(100)
+  effect         OverrideEffect
+  scope          PermissionScope
+  expiresAt      DateTime?       @map("expires_at") @db.Timestamptz(6)
+  reason         String          @db.VarChar(500)
+  grantedBy      String?         @map("granted_by") @db.Uuid
+  createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  member Member @relation(fields: [organizationId, memberId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@unique([memberId, permissionKey, effect])
+  @@index([organizationId, memberId])
+  @@map("permission_override")
+}
+
+model Team {
+  id             String   @id @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  name           String   @db.Citext
+  description    String?  @db.VarChar(500)
+  isActive       Boolean  @default(true) @map("is_active")
+  version        Int      @default(1)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy      String?  @map("created_by") @db.Uuid
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedBy      String?  @map("updated_by") @db.Uuid
+
+  memberships TeamMembership[]
+  parties     Party[]
+  shares      RecordShare[]
+
+  @@unique([organizationId, name])
+  @@unique([organizationId, id])
+  @@map("team")
+}
+
+enum TeamRole {
+  member
+  supervisor
+
+  @@map("team_role")
+}
+
+model TeamMembership {
+  organizationId String   @map("organization_id") @db.Uuid
+  teamId         String   @map("team_id") @db.Uuid
+  memberId       String   @map("member_id") @db.Uuid
+  teamRole       TeamRole @map("team_role")
+
+  team   Team   @relation(fields: [organizationId, teamId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  member Member @relation(fields: [organizationId, memberId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@id([teamId, memberId])
+  @@index([organizationId, memberId])
+  @@map("team_membership")
+}
+
+// ─────────────────────────────────────────────────────────────
+// Configuración (docs/modelo-datos.md §3.3)
+// ─────────────────────────────────────────────────────────────
+
+/// Listas configurables genéricas (fuentes, motivos, roles de contacto…). Editor en E1.
+model ListValue {
+  id             String   @id @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  listKey        String   @map("list_key") @db.VarChar(60)
+  /// Clave estable (slug) para valores de sistema y referencias en plantillas sectoriales.
+  key            String   @db.VarChar(80)
+  label          Json
+  sort           Int      @default(0)
+  isActive       Boolean  @default(true) @map("is_active")
+  isSystem       Boolean  @default(false) @map("is_system")
+  color          String?  @db.VarChar(20)
+  metadata       Json     @default("{}")
+  version        Int      @default(1)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy      String?  @map("created_by") @db.Uuid
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedBy      String?  @map("updated_by") @db.Uuid
+
+  partyIndustry     Party[]                 @relation("industry")
+  partySegment      Party[]                 @relation("segment")
+  partyPaymentTerms Party[]                 @relation("paymentTerms")
+  companySize       Company[]
+  relationshipRoles PartyRelationshipRole[]
+
+  @@unique([organizationId, listKey, key])
+  @@unique([organizationId, id])
+  @@index([organizationId, listKey, sort])
+  @@map("list_value")
+}
+
+/// Monedas habilitadas además de la base. Deshabilitar conserva las tasas.
+model CurrencySetting {
+  organizationId String  @map("organization_id") @db.Uuid
+  currency       String  @db.Char(3)
+  isEnabled      Boolean @default(true) @map("is_enabled")
+
+  @@id([organizationId, currency])
+  @@map("currency_setting")
+}
+
+enum RateSource {
+  manual
+  provider
+
+  @@map("rate_source")
+}
+
+model ExchangeRate {
+  id             String     @id @db.Uuid
+  organizationId String     @map("organization_id") @db.Uuid
+  currency       String     @db.Char(3)
+  rateDate       DateTime   @map("rate_date") @db.Date
+  /// Unidades de moneda base por 1 unidad de `currency`.
+  rateToBase     Decimal    @map("rate_to_base") @db.Decimal(20, 10)
+  source         RateSource @default(manual)
+  createdAt      DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedBy      String?    @map("updated_by") @db.Uuid
+
+  @@unique([organizationId, currency, rateDate])
+  @@map("exchange_rate")
+}
+
+// ─────────────────────────────────────────────────────────────
+// Configuración por entidad (docs/modelo-datos.md §3.3)
+// ─────────────────────────────────────────────────────────────
+
+/// Definición de un campo personalizado. `key` y `entityType` son inmutables; los valores viven en
+/// `custom_fields` de cada registro. Las selecciones guardan el id de la opción.
+model CustomFieldDefinition {
+  id                String    @id @db.Uuid
+  organizationId    String    @map("organization_id") @db.Uuid
+  entityType        String    @map("entity_type") @db.VarChar(40)
+  key               String    @db.VarChar(60)
+  label             Json
+  help              Json?
+  fieldType         String    @map("field_type") @db.VarChar(30)
+  options           Json      @default("[]")
+  defaultValue      Json?     @map("default_value")
+  isRequired        Boolean   @default(false) @map("is_required")
+  isSensitive       Boolean   @default(false) @map("is_sensitive")
+  isSearchable      Boolean   @default(false) @map("is_searchable")
+  isFilterable      Boolean   @default(false) @map("is_filterable")
+  showInQuickCreate Boolean   @default(false) @map("show_in_quick_create")
+  sort              Int       @default(0)
+  archivedAt        DateTime? @map("archived_at") @db.Timestamptz(6)
+  version           Int       @default(1)
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy         String?   @map("created_by") @db.Uuid
+  updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedBy         String?   @map("updated_by") @db.Uuid
+
+  @@unique([organizationId, entityType, key])
+  @@map("custom_field_definition")
+}
+
+enum ViewVisibility {
+  private
+  team
+  org
+
+  @@map("view_visibility")
+}
+
+/// Vista guardada de un listado. En E2 sólo personales; las de equipo y organización llegan en P2.
+model SavedView {
+  id             String         @id @db.Uuid
+  organizationId String         @map("organization_id") @db.Uuid
+  entityType     String         @map("entity_type") @db.VarChar(40)
+  name           String         @db.VarChar(80)
+  ownerId        String         @map("owner_id") @db.Uuid
+  visibility     ViewVisibility @default(private)
+  /// Filtros, orden y columnas (SavedViewConfigSchema en @crm/contracts).
+  config         Json
+  sort           Int            @default(0)
+  version        Int            @default(1)
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  owner Member @relation(fields: [organizationId, ownerId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@unique([ownerId, entityType, name])
+  @@index([organizationId, ownerId, entityType])
+  @@map("saved_view")
+}
+
+model Tag {
+  id             String   @id @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  name           String   @db.Citext
+  color          String   @default("gray") @db.VarChar(20)
+  version        Int      @default(1)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy      String?  @map("created_by") @db.Uuid
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedBy      String?  @map("updated_by") @db.Uuid
+
+  assignments TagAssignment[]
+
+  @@unique([organizationId, name])
+  @@unique([organizationId, id])
+  @@map("tag")
+}
+
+// ─────────────────────────────────────────────────────────────
+// Clientes y contactos (docs/modelo-datos.md §3.4)
+// Las tablas de vínculo (etiquetas, notas, archivos, línea de tiempo, compartidos) sólo apuntan a
+// `party` por ahora: cada etapa agrega la columna de su entidad y la restricción "exactamente una".
+// ─────────────────────────────────────────────────────────────
+
+enum PartyKind {
+  company
+  person
+
+  @@map("party_kind")
+}
+
+enum RelationshipStatus {
+  contact
+  prospect
+  customer
+  former_customer
+
+  @@map("relationship_status")
+}
+
+/// Supertipo de empresa y persona: responsable, estado de relación y condiciones comerciales.
+model Party {
+  id                   String             @id @db.Uuid
+  organizationId       String             @map("organization_id") @db.Uuid
+  kind                 PartyKind
+  displayName          String             @map("display_name") @db.VarChar(300)
+  /// Nombre sin acentos ni mayúsculas: orden y búsqueda. Lo mantiene la aplicación.
+  nameKey              String             @map("name_key") @db.VarChar(300)
+  /// Nombre reducido para detectar duplicados (sin forma societaria ni puntuación).
+  matchKey             String             @map("match_key") @db.VarChar(300)
+  relationshipStatus   RelationshipStatus @default(contact) @map("relationship_status")
+  customerSince        DateTime?          @map("customer_since") @db.Date
+  industryId           String?            @map("industry_id") @db.Uuid
+  segmentId            String?            @map("segment_id") @db.Uuid
+  paymentTermsId       String?            @map("payment_terms_id") @db.Uuid
+  preferredCurrency    String?            @map("preferred_currency") @db.Char(3)
+  preferredLocale      String?            @map("preferred_locale") @db.VarChar(20)
+  commercialConditions String?            @map("commercial_conditions") @db.VarChar(4000)
+  preferences          String?            @db.VarChar(4000)
+  ownerId              String             @map("owner_id") @db.Uuid
+  teamId               String?            @map("team_id") @db.Uuid
+  customFields         Json               @default("{}") @map("custom_fields")
+  /// Las mantiene el módulo de actividades (E3).
+  lastInteractionAt    DateTime?          @map("last_interaction_at") @db.Timestamptz(6)
+  nextActivityAt       DateTime?          @map("next_activity_at") @db.Timestamptz(6)
+  isDemo               Boolean            @default(false) @map("is_demo")
+  mergedIntoId         String?            @map("merged_into_id") @db.Uuid
+  version              Int                @default(1)
+  createdAt            DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy            String?            @map("created_by") @db.Uuid
+  updatedAt            DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedBy            String?            @map("updated_by") @db.Uuid
+  deletedAt            DateTime?          @map("deleted_at") @db.Timestamptz(6)
+  deletedBy            String?            @map("deleted_by") @db.Uuid
+
+  owner        Member     @relation(fields: [organizationId, ownerId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  team         Team?      @relation(fields: [organizationId, teamId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  industry     ListValue? @relation("industry", fields: [organizationId, industryId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  segment      ListValue? @relation("segment", fields: [organizationId, segmentId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  paymentTerms ListValue? @relation("paymentTerms", fields: [organizationId, paymentTermsId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  mergedInto   Party?     @relation("mergedInto", fields: [organizationId, mergedIntoId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  absorbed     Party[]    @relation("mergedInto")
+
+  company       Company?
+  person        Person?
+  contactPoints ContactPoint[]
+  addresses     Address[]
+  tags          TagAssignment[]
+  shares        RecordShare[]
+  noteLinks     NoteLink[]
+  fileLinks     FileLink[]
+  timeline      TimelineEntryLink[]
+
+  @@unique([organizationId, id])
+  @@index([organizationId, nameKey, id])
+  @@index([organizationId, kind, nameKey, id])
+  @@index([organizationId, updatedAt(sort: Desc), id])
+  @@index([organizationId, createdAt(sort: Desc), id])
+  @@index([organizationId, ownerId, nameKey])
+  @@index([organizationId, teamId, nameKey])
+  @@index([organizationId, matchKey])
+  @@index([organizationId, deletedAt])
+  @@index([organizationId, mergedIntoId])
+  @@map("party")
+}
+
+enum CompanyStructure {
+  group
+  company
+  branch
+  business_unit
+
+  @@map("company_structure")
+}
+
+model Company {
+  partyId         String           @id @map("party_id") @db.Uuid
+  organizationId  String           @map("organization_id") @db.Uuid
+  legalName       String?          @map("legal_name") @db.VarChar(300)
+  taxId           String?          @map("tax_id") @db.VarChar(60)
+  taxIdType       String?          @map("tax_id_type") @db.VarChar(30)
+  /// Identificación sin separadores. Única por organización salvo sucursales, unidades de negocio y
+  /// registros en la papelera (D32): índice parcial en la migración.
+  taxIdKey        String?          @map("tax_id_key") @db.VarChar(60)
+  taxIdUnique     Boolean          @default(false) @map("tax_id_unique")
+  domain          String?          @db.Citext
+  website         String?          @db.VarChar(500)
+  sizeId          String?          @map("size_id") @db.Uuid
+  structureType   CompanyStructure @default(company) @map("structure_type")
+  parentCompanyId String?          @map("parent_company_id") @db.Uuid
+
+  party         Party               @relation(fields: [organizationId, partyId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  size          ListValue?          @relation(fields: [organizationId, sizeId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  parent        Company?            @relation("hierarchy", fields: [organizationId, parentCompanyId], references: [organizationId, partyId], onDelete: Restrict, onUpdate: Restrict)
+  children      Company[]           @relation("hierarchy")
+  relationships PartyRelationship[]
+
+  @@unique([organizationId, partyId])
+  @@index([organizationId, domain])
+  @@index([organizationId, taxIdKey])
+  @@index([organizationId, parentCompanyId])
+  @@map("company")
+}
+
+model Person {
+  partyId              String  @id @map("party_id") @db.Uuid
+  organizationId       String  @map("organization_id") @db.Uuid
+  firstName            String  @map("first_name") @db.VarChar(150)
+  lastName             String? @map("last_name") @db.VarChar(150)
+  jobTitle             String? @map("job_title") @db.VarChar(150)
+  socialProfiles       Json    @default("{}") @map("social_profiles")
+  /// Reservado: no se usa ni se expone hasta resolver D15 (asesoramiento legal).
+  communicationConsent Json?   @map("communication_consent")
+
+  party         Party               @relation(fields: [organizationId, partyId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  relationships PartyRelationship[]
+
+  @@unique([organizationId, partyId])
+  @@map("person")
+}
+
+enum RelationshipPeriod {
+  current
+  former
+
+  @@map("relationship_period")
+}
+
+/// Persona ↔ empresa. Índices parciales en la migración: una relación vigente por par, un contacto
+/// principal por empresa y una empresa principal por persona.
+model PartyRelationship {
+  id               String             @id @db.Uuid
+  organizationId   String             @map("organization_id") @db.Uuid
+  personId         String             @map("person_id") @db.Uuid
+  companyId        String             @map("company_id") @db.Uuid
+  jobTitle         String?            @map("job_title") @db.VarChar(150)
+  department       String?            @db.VarChar(150)
+  isPrimaryContact Boolean            @default(false) @map("is_primary_contact")
+  isPrimaryCompany Boolean            @default(false) @map("is_primary_company")
+  status           RelationshipPeriod @default(current)
+  startDate        DateTime?          @map("start_date") @db.Date
+  endDate          DateTime?          @map("end_date") @db.Date
+  version          Int                @default(1)
+  createdAt        DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy        String?            @map("created_by") @db.Uuid
+  updatedAt        DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedBy        String?            @map("updated_by") @db.Uuid
+
+  person  Person                  @relation(fields: [organizationId, personId], references: [organizationId, partyId], onDelete: Cascade, onUpdate: Restrict)
+  company Company                 @relation(fields: [organizationId, companyId], references: [organizationId, partyId], onDelete: Cascade, onUpdate: Restrict)
+  roles   PartyRelationshipRole[]
+
+  @@unique([organizationId, id])
+  @@index([organizationId, personId])
+  @@index([organizationId, companyId])
+  @@map("party_relationship")
+}
+
+model PartyRelationshipRole {
+  organizationId String @map("organization_id") @db.Uuid
+  relationshipId String @map("relationship_id") @db.Uuid
+  roleId         String @map("contact_role_id") @db.Uuid
+
+  relationship PartyRelationship @relation(fields: [organizationId, relationshipId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  role         ListValue         @relation(fields: [organizationId, roleId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([relationshipId, roleId])
+  @@index([organizationId, roleId])
+  @@map("party_relationship_role")
+}
+
+enum ContactPointType {
+  email
+  phone
+  mobile
+  whatsapp
+  other
+
+  @@map("contact_point_type")
+}
+
+enum ContactPointLabel {
+  work
+  personal
+  other
+
+  @@map("contact_point_label")
+}
+
+model ContactPoint {
+  id              String            @id @db.Uuid
+  organizationId  String            @map("organization_id") @db.Uuid
+  partyId         String            @map("party_id") @db.Uuid
+  type            ContactPointType
+  label           ContactPointLabel @default(work)
+  value           String            @db.VarChar(320)
+  normalizedValue String            @map("normalized_value") @db.VarChar(320)
+  isPrimary       Boolean           @default(false) @map("is_primary")
+  /// Reservado: sin efecto hasta resolver D15.
+  optedOut        Boolean           @default(false) @map("opted_out")
+  sort            Int               @default(0)
+
+  party Party @relation(fields: [organizationId, partyId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@index([organizationId, type, normalizedValue])
+  @@index([organizationId, partyId])
+  @@map("contact_point")
+}
+
+enum AddressType {
+  office
+  billing
+  shipping
+  other
+
+  @@map("address_type")
+}
+
+model Address {
+  id             String      @id @db.Uuid
+  organizationId String      @map("organization_id") @db.Uuid
+  partyId        String      @map("party_id") @db.Uuid
+  type           AddressType @default(office)
+  line1          String?     @db.VarChar(300)
+  line2          String?     @db.VarChar(300)
+  city           String?     @db.Citext
+  region         String?     @db.VarChar(150)
+  postalCode     String?     @map("postal_code") @db.VarChar(20)
+  countryCode    String?     @map("country_code") @db.Char(2)
+  isPrimary      Boolean     @default(false) @map("is_primary")
+  sort           Int         @default(0)
+
+  party Party @relation(fields: [organizationId, partyId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@index([organizationId, partyId])
+  @@index([organizationId, city])
+  @@index([organizationId, countryCode])
+  @@map("address")
+}
+
+model TagAssignment {
+  id             String   @id @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  tagId          String   @map("tag_id") @db.Uuid
+  partyId        String   @map("party_id") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tag   Tag   @relation(fields: [organizationId, tagId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  party Party @relation(fields: [organizationId, partyId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@unique([tagId, partyId])
+  @@index([organizationId, partyId])
+  @@index([organizationId, tagId])
+  @@map("tag_assignment")
+}
+
+enum ShareAccess {
+  read
+  edit
+
+  @@map("share_access")
+}
+
+/// Acceso de un usuario o de un equipo (exactamente uno) a un registro fuera de su alcance.
+model RecordShare {
+  id             String      @id @db.Uuid
+  organizationId String      @map("organization_id") @db.Uuid
+  partyId        String      @map("party_id") @db.Uuid
+  memberId       String?     @map("grantee_member_id") @db.Uuid
+  teamId         String?     @map("grantee_team_id") @db.Uuid
+  access         ShareAccess
+  expiresAt      DateTime?   @map("expires_at") @db.Timestamptz(6)
+  grantedBy      String?     @map("granted_by") @db.Uuid
+  createdAt      DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  party  Party   @relation(fields: [organizationId, partyId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  member Member? @relation(fields: [organizationId, memberId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  team   Team?   @relation(fields: [organizationId, teamId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@unique([partyId, memberId])
+  @@unique([partyId, teamId])
+  @@index([organizationId, memberId])
+  @@index([organizationId, teamId])
+  @@map("record_share")
+}
+
+enum DuplicateStatus {
+  open
+  dismissed
+  merged
+
+  @@map("duplicate_status")
+}
+
+/// Par sospechoso (a < b). Se conserva al descartar para no volver a proponerlo.
+model DuplicateCandidate {
+  id             String          @id @db.Uuid
+  organizationId String          @map("organization_id") @db.Uuid
+  recordAId      String          @map("record_a_id") @db.Uuid
+  recordBId      String          @map("record_b_id") @db.Uuid
+  score          Int             @db.SmallInt
+  reasons        String[]
+  status         DuplicateStatus @default(open)
+  resolvedBy     String?         @map("resolved_by") @db.Uuid
+  resolvedAt     DateTime?       @map("resolved_at") @db.Timestamptz(6)
+  createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([organizationId, recordAId, recordBId])
+  @@index([organizationId, status, score(sort: Desc)])
+  @@index([organizationId, recordBId])
+  @@map("duplicate_candidate")
+}
+
+/// Fusión reversible (D13): estado previo de ambos registros y filas trasladadas.
+model MergeRecord {
+  id             String    @id @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  survivorId     String    @map("survivor_id") @db.Uuid
+  mergedId       String    @map("merged_id") @db.Uuid
+  mergedName     String    @map("merged_name") @db.VarChar(300)
+  fieldDecisions Json      @map("field_decisions")
+  snapshot       Json?
+  moved          Json?
+  mergedBy       String?   @map("merged_by") @db.Uuid
+  mergedAt       DateTime  @map("merged_at") @db.Timestamptz(6)
+  revertedAt     DateTime? @map("reverted_at") @db.Timestamptz(6)
+  revertedBy     String?   @map("reverted_by") @db.Uuid
+
+  @@index([organizationId, survivorId, mergedAt(sort: Desc)])
+  @@index([organizationId, mergedAt(sort: Desc)])
+  @@map("merge_record")
+}
+
+// ─────────────────────────────────────────────────────────────
+// Colaboración (docs/modelo-datos.md §3.10)
+// ─────────────────────────────────────────────────────────────
+
+enum NoteVisibility {
+  private
+  shared
+
+  @@map("note_visibility")
+}
+
+model Note {
+  id             String         @id @db.Uuid
+  organizationId String         @map("organization_id") @db.Uuid
+  /// Documento del editor, validado contra RichTextSchema (@crm/contracts).
+  body           Json
+  bodyText       String         @map("body_text")
+  visibility     NoteVisibility @default(shared)
+  isPinned       Boolean        @default(false) @map("is_pinned")
+  authorId       String         @map("author_id") @db.Uuid
+  version        Int            @default(1)
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt      DateTime?      @map("deleted_at") @db.Timestamptz(6)
+  deletedBy      String?        @map("deleted_by") @db.Uuid
+
+  author Member     @relation(fields: [organizationId, authorId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  links  NoteLink[]
+
+  @@unique([organizationId, id])
+  @@map("note")
+}
+
+model NoteLink {
+  id             String @id @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  noteId         String @map("note_id") @db.Uuid
+  partyId        String @map("party_id") @db.Uuid
+
+  note  Note  @relation(fields: [organizationId, noteId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  party Party @relation(fields: [organizationId, partyId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@unique([noteId, partyId])
+  @@index([organizationId, partyId])
+  @@map("note_link")
+}
+
+/// `uploading`: se entregó la URL de subida y falta confirmar. Sólo `clean` puede descargarse (D23).
+enum FileScanStatus {
+  uploading
+  pending
+  clean
+  infected
+  failed
+
+  @@map("file_scan_status")
+}
+
+enum FileVisibility {
+  normal
+  restricted
+
+  @@map("file_visibility")
+}
+
+model File {
+  id             String         @id @db.Uuid
+  organizationId String         @map("organization_id") @db.Uuid
+  storageKey     String         @unique @map("storage_key") @db.VarChar(300)
+  filename       String         @db.VarChar(255)
+  mimeType       String         @map("mime_type") @db.VarChar(150)
+  sizeBytes      Int            @map("size_bytes")
+  sha256         String?        @db.Char(64)
+  scanStatus     FileScanStatus @default(uploading) @map("scan_status")
+  visibility     FileVisibility @default(normal)
+  uploadedBy     String         @map("uploaded_by") @db.Uuid
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  deletedAt      DateTime?      @map("deleted_at") @db.Timestamptz(6)
+  deletedBy      String?        @map("deleted_by") @db.Uuid
+
+  uploader Member     @relation(fields: [organizationId, uploadedBy], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  links    FileLink[]
+
+  @@unique([organizationId, id])
+  @@index([organizationId, scanStatus, createdAt])
+  @@map("file")
+}
+
+model FileLink {
+  id             String @id @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  fileId         String @map("file_id") @db.Uuid
+  partyId        String @map("party_id") @db.Uuid
+
+  file  File  @relation(fields: [organizationId, fileId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  party Party @relation(fields: [organizationId, partyId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@unique([fileId, partyId])
+  @@index([organizationId, partyId])
+  @@map("file_link")
+}
+
+/// Hecho mostrado en las fichas. PK compuesta para poder particionar por mes (como `audit_log`).
+model TimelineEntry {
+  id                    String    @db.Uuid
+  occurredAt            DateTime  @map("occurred_at") @db.Timestamptz(6)
+  organizationId        String    @map("organization_id") @db.Uuid
+  entryType             String    @map("entry_type") @db.VarChar(40)
+  actorType             ActorType @map("actor_type")
+  actorId               String?   @map("actor_id") @db.VarChar(200)
+  sourceType            String?   @map("source_type") @db.VarChar(40)
+  sourceId              String?   @map("source_id") @db.Uuid
+  payload               Json      @default("{}")
+  /// Entradas de notas privadas: sólo las ve su autor.
+  authorPrivateMemberId String?   @map("author_private_member_id") @db.Uuid
+
+  links TimelineEntryLink[]
+
+  @@id([id, occurredAt])
+  @@unique([organizationId, id, occurredAt])
+  @@index([organizationId, sourceType, sourceId])
+  @@map("timeline_entry")
+}
+
+model TimelineEntryLink {
+  organizationId String   @map("organization_id") @db.Uuid
+  entryId        String   @map("entry_id") @db.Uuid
+  occurredAt     DateTime @map("occurred_at") @db.Timestamptz(6)
+  partyId        String   @map("party_id") @db.Uuid
+
+  entry TimelineEntry @relation(fields: [organizationId, entryId, occurredAt], references: [organizationId, id, occurredAt], onDelete: Cascade, onUpdate: Restrict)
+  party Party         @relation(fields: [organizationId, partyId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@id([entryId, partyId, occurredAt])
+  @@index([organizationId, partyId, occurredAt(sort: Desc)])
+  @@map("timeline_entry_link")
+}
+
+/// Índice de búsqueda global. Se consulta con app_search(): bajo RLS, LIKE no puede usar índices.
+model SearchDocument {
+  organizationId String   @map("organization_id") @db.Uuid
+  entityType     String   @map("entity_type") @db.VarChar(40)
+  entityId       String   @map("entity_id") @db.Uuid
+  title          String   @db.VarChar(300)
+  subtitle       String?  @db.VarChar(400)
+  titleKey       String   @map("title_key") @db.VarChar(300)
+  /// Nombres, correos, teléfonos, dominios y campos buscables, normalizados.
+  text           String
+  ownerId        String?  @map("owner_id") @db.Uuid
+  teamId         String?  @map("team_id") @db.Uuid
+  updatedAt      DateTime @map("updated_at") @db.Timestamptz(6)
+
+  @@id([organizationId, entityType, entityId])
+  @@map("search_document")
+}
+
+// ─────────────────────────────────────────────────────────────
+// Sistema (docs/modelo-datos.md §3.13)
+// ─────────────────────────────────────────────────────────────
+
+enum ActorType {
+  member
+  system
+  automation
+  import
+  api
+  platform
+
+  @@map("actor_type")
+}
+
+enum AuditCategory {
+  data
+  assignment
+  permissions
+  administration
+  security
+  automation
+  data_exchange
+
+  @@map("audit_category")
+}
+
+/// Auditoría append-only: la aplicación sólo tiene INSERT y SELECT (ver migración).
+/// PK compuesta (id, occurred_at) para permitir particionar por mes sin cambiar el modelo.
+model AuditLog {
+  id             String        @db.Uuid
+  occurredAt     DateTime      @map("occurred_at") @db.Timestamptz(6)
+  organizationId String        @map("organization_id") @db.Uuid
+  actorType      ActorType     @map("actor_type")
+  actorId        String?       @map("actor_id") @db.VarChar(200)
+  category       AuditCategory
+  action         String        @db.VarChar(100)
+  entityType     String        @map("entity_type") @db.VarChar(60)
+  entityId       String?       @map("entity_id") @db.VarChar(200)
+  changes        Json?
+  context        Json?
+  requestId      String?       @map("request_id") @db.VarChar(100)
+  ip             String?       @db.VarChar(64)
+  userAgent      String?       @map("user_agent") @db.VarChar(500)
+
+  @@id([id, occurredAt])
+  @@index([organizationId, entityType, entityId, occurredAt(sort: Desc)])
+  @@index([organizationId, occurredAt(sort: Desc)])
+  @@index([organizationId, actorId, occurredAt(sort: Desc)])
+  @@map("audit_log")
+}
+
+/// Outbox transaccional de eventos de dominio (docs/arquitectura.md §11.1).
+model DomainEvent {
+  id             String    @db.Uuid
+  occurredAt     DateTime  @map("occurred_at") @db.Timestamptz(6)
+  organizationId String    @map("organization_id") @db.Uuid
+  eventType      String    @map("event_type") @db.VarChar(100)
+  schemaVersion  Int       @default(1) @map("schema_version")
+  entityType     String    @map("entity_type") @db.VarChar(60)
+  entityId       String    @map("entity_id") @db.VarChar(200)
+  actorType      ActorType @map("actor_type")
+  actorId        String?   @map("actor_id") @db.VarChar(200)
+  requestId      String?   @map("request_id") @db.VarChar(100)
+  payload        Json      @default("{}")
+  claimedUntil   DateTime? @map("claimed_until") @db.Timestamptz(6)
+  dispatchedAt   DateTime? @map("dispatched_at") @db.Timestamptz(6)
+
+  @@id([id, occurredAt])
+  @@index([dispatchedAt, occurredAt])
+  @@index([organizationId, entityType, entityId])
+  @@map("domain_event")
+}
+
+/// Recibos de consumidores: garantiza procesamiento exactamente-una-vez por (evento, consumidor).
+model ConsumerReceipt {
+  eventId        String   @map("event_id") @db.Uuid
+  consumer       String   @db.VarChar(100)
+  organizationId String   @map("organization_id") @db.Uuid
+  processedAt    DateTime @default(now()) @map("processed_at") @db.Timestamptz(6)
+
+  @@id([eventId, consumer])
+  @@index([organizationId])
+  @@map("consumer_receipt")
+}
+
+enum PlatformEventStatus {
+  received
+  processed
+  ignored
+  failed
+
+  @@map("platform_event_status")
+}
+
+/// Tabla de sistema (sin datos de negocio, sin RLS): deduplicación de eventos de plataforma.
+/// Los eventos pueden llegar antes de que exista la organización en el CRM.
+model PlatformEventReceipt {
+  eventId       String              @id @map("event_id") @db.VarChar(200)
+  eventType     String              @map("event_type") @db.VarChar(100)
+  platformOrgId String              @map("platform_org_id") @db.VarChar(200)
+  occurredAt    DateTime            @map("occurred_at") @db.Timestamptz(6)
+  receivedAt    DateTime            @default(now()) @map("received_at") @db.Timestamptz(6)
+  processedAt   DateTime?           @map("processed_at") @db.Timestamptz(6)
+  status        PlatformEventStatus @default(received)
+  attempts      Int                 @default(0)
+  error         String?             @db.VarChar(2000)
+
+  @@index([platformOrgId, receivedAt])
+  @@map("platform_event_receipt")
+}

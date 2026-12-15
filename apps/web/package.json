@@ -1,0 +1,41 @@
+{
+  "name": "@crm/web",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Web del CRM (Next.js App Router) con BFF: sesión OIDC en Redis, proxy /api, CSRF y back-channel logout.",
+  "scripts": {
+    "dev": "next dev --port 3000",
+    "build": "next build",
+    "start": "next start --port 3000",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@crm/contracts": "workspace:*",
+    "@crm/i18n": "workspace:*",
+    "@crm/ui": "workspace:*",
+    "@hookform/resolvers": "^5.2.2",
+    "@tanstack/react-query": "^5.90.0",
+    "ioredis": "^5.7.0",
+    "jose": "^6.1.0",
+    "lucide-react": "^1.0.0",
+    "next": "~15.5.4",
+    "next-intl": "^4.3.9",
+    "openid-client": "^6.8.1",
+    "react": "^19.1.1",
+    "react-dom": "^19.1.1",
+    "react-hook-form": "^7.62.0",
+    "server-only": "^0.0.1",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@crm/config": "workspace:*",
+    "@tailwindcss/postcss": "^4.1.13",
+    "@types/react": "^19.1.13",
+    "@types/react-dom": "^19.1.9",
+    "dotenv": "^16.6.1",
+    "tailwindcss": "^4.1.13",
+    "vitest": "^3.2.4"
+  }
+}

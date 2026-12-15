@@ -1,0 +1,183 @@
+import type { PermissionKey } from '@crm/contracts';
+import {
+  BarChart3,
+  Building2,
+  CalendarDays,
+  FileText,
+  Handshake,
+  House,
+  Package,
+  Settings,
+  Target,
+  type LucideIcon,
+} from 'lucide-react';
+
+export type ModuleId =
+  | 'home'
+  | 'customers'
+  | 'leads'
+  | 'opportunities'
+  | 'proposals'
+  | 'activities'
+  | 'reports'
+  | 'catalog'
+  | 'settings';
+
+export interface AppModule {
+  id: ModuleId;
+  href: string;
+  icon: LucideIcon;
+  group: 'top' | 'commercial' | 'work' | 'analysis' | 'bottom';
+  permission?: PermissionKey;
+  /** Habilitación del plan. Sin ella el módulo no aparece (integracion-plataforma.md C04). */
+  feature?: string;
+  /** Atajo: G y después esta letra. */
+  key?: string;
+  /** En la barra inferior móvil. */
+  mobile?: boolean;
+}
+
+/**
+ * Módulos en el orden de docs/ux-ui.md §2.2. Los de P2 (servicios, comunicación, automatizaciones)
+ * se agregan con su etapa: no se muestran ítems "próximamente".
+ */
+export const MODULES: AppModule[] = [
+  { id: 'home', href: '/home', icon: House, group: 'top', key: 'h', mobile: true },
+  {
+    id: 'customers',
+    href: '/customers',
+    icon: Building2,
+    group: 'commercial',
+    permission: 'customers.view',
+    key: 'c',
+    mobile: true,
+  },
+  {
+    id: 'leads',
+    href: '/leads',
+    icon: Target,
+    group: 'commercial',
+    permission: 'leads.view',
+    key: 'l',
+  },
+  {
+    id: 'opportunities',
+    href: '/opportunities',
+    icon: Handshake,
+    group: 'commercial',
+    permission: 'opportunities.view',
+    key: 'o',
+    mobile: true,
+  },
+  {
+    id: 'proposals',
+    href: '/proposals',
+    icon: FileText,
+    group: 'commercial',
+    permission: 'proposals.view',
+    key: 'p',
+  },
+  {
+    id: 'activities',
+    href: '/activities',
+    icon: CalendarDays,
+    group: 'work',
+    permission: 'activities.view',
+    key: 'a',
+    mobile: true,
+  },
+  {
+    id: 'reports',
+    href: '/reports',
+    icon: BarChart3,
+    group: 'analysis',
+    permission: 'reports.view',
+  },
+  { id: 'catalog', href: '/catalog', icon: Package, group: 'bottom', permission: 'catalog.view' },
+  { id: 'settings', href: '/settings', icon: Settings, group: 'bottom' },
+];
+
+export interface AccessView {
+  can: (...anyOf: PermissionKey[]) => boolean;
+  hasFeature: (feature: string) => boolean;
+}
+
+export const visibleModules = ({ can, hasFeature }: AccessView): AppModule[] =>
+  MODULES.filter(
+    (m) => (!m.permission || can(m.permission)) && (!m.feature || hasFeature(m.feature)),
+  );
+
+export interface CreateAction {
+  id: string;
+  label: 'createTeam' | 'createRole';
+  href: string;
+  permission: PermissionKey;
+}
+
+/** Lo que se puede crear desde el encabezado. Cada etapa agrega sus entidades. */
+export const CREATE_ACTIONS: CreateAction[] = [
+  {
+    id: 'team',
+    label: 'createTeam',
+    href: '/settings/teams?new=1',
+    permission: 'users_teams.manage',
+  },
+  { id: 'role', label: 'createRole', href: '/settings/roles/new', permission: 'roles.manage' },
+];
+
+export type SettingsPage =
+  'me' | 'organization' | 'users' | 'teams' | 'roles' | 'overrides' | 'lists' | 'currencies';
+
+export interface SettingsEntry {
+  id: SettingsPage;
+  href: string;
+  /** Basta con uno. Vacío: cualquier usuario. */
+  anyOf: PermissionKey[];
+}
+
+export const SETTINGS_GROUPS: { id: string; entries: SettingsEntry[] }[] = [
+  { id: 'personal', entries: [{ id: 'me', href: '/settings/me', anyOf: [] }] },
+  {
+    id: 'general',
+    entries: [
+      {
+        id: 'organization',
+        href: '/settings/organization',
+        anyOf: ['settings.organization.manage'],
+      },
+    ],
+  },
+  {
+    id: 'people',
+    entries: [
+      { id: 'users', href: '/settings/users', anyOf: ['users_teams.manage'] },
+      { id: 'teams', href: '/settings/teams', anyOf: ['users_teams.manage'] },
+    ],
+  },
+  {
+    id: 'access',
+    entries: [
+      { id: 'roles', href: '/settings/roles', anyOf: ['roles.manage', 'users_teams.manage'] },
+      { id: 'overrides', href: '/settings/roles/overrides', anyOf: ['roles.manage'] },
+    ],
+  },
+  {
+    id: 'data',
+    entries: [
+      { id: 'lists', href: '/settings/lists', anyOf: ['settings.lists.manage'] },
+      { id: 'currencies', href: '/settings/currencies', anyOf: ['settings.currencies.manage'] },
+    ],
+  },
+];
+
+export const visibleSettings = (can: AccessView['can']) =>
+  SETTINGS_GROUPS.map((g) => ({
+    ...g,
+    entries: g.entries.filter((e) => e.anyOf.length === 0 || can(...e.anyOf)),
+  })).filter((g) => g.entries.length > 0);
+
+/** `/settings/roles/overrides` no debe marcar también `/settings/roles`. */
+export const activeSetting = (pathname: string): SettingsEntry | undefined =>
+  SETTINGS_GROUPS.flatMap((g) => g.entries)
+    .filter((e) => pathname === e.href || pathname.startsWith(`${e.href}/`))
+    .sort((a, b) => b.href.length - a.href.length)[0];

@@ -1,0 +1,49 @@
+'use client';
+
+import { Tooltip } from 'radix-ui';
+import { createContext, useContext, type ReactNode } from 'react';
+import { Toaster } from './components/toast';
+
+/** Textos internos de los componentes. La aplicación los traduce: este paquete no tiene idioma. */
+export interface UiLabels {
+  close: string;
+  cancel: string;
+  clear: string;
+  remove: string;
+  search: string;
+  noResults: string;
+  loading: string;
+  loadMore: string;
+  selectAll: string;
+  selectRow: string;
+  selected: (count: number) => string;
+  columns: string;
+  required: string;
+  select: string;
+  discardTitle: string;
+  discardBody: string;
+  discard: string;
+  keepEditing: string;
+  addFilter: string;
+  apply: string;
+  notifications: string;
+}
+
+const LabelsContext = createContext<UiLabels | null>(null);
+
+export function useUiLabels(): UiLabels {
+  const labels = useContext(LabelsContext);
+  if (!labels) throw new Error('Falta <UiProvider>');
+  return labels;
+}
+
+export function UiProvider({ labels, children }: { labels: UiLabels; children: ReactNode }) {
+  return (
+    <LabelsContext.Provider value={labels}>
+      <Tooltip.Provider delayDuration={400}>
+        {children}
+        <Toaster />
+      </Tooltip.Provider>
+    </LabelsContext.Provider>
+  );
+}

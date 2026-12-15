@@ -1,0 +1,31 @@
+{
+  "name": "@crm/db",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Esquema Prisma, migraciones (incluye RLS) y cliente de base de datos.",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "generate": "prisma generate",
+    "build": "tsc -p tsconfig.build.json && node scripts/copy-generated.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint src scripts",
+    "migrate:deploy": "node scripts/migrate.mjs deploy",
+    "migrate:status": "node scripts/migrate.mjs status",
+    "migrate:diff": "prisma migrate diff --from-migrations prisma/migrations --to-schema-datamodel prisma/schema.prisma --shadow-database-url",
+    "synthetic": "tsx scripts/synthetic/generate.ts"
+  },
+  "prisma": {
+    "schema": "prisma/schema.prisma"
+  },
+  "dependencies": {
+    "@prisma/client": "~6.16.2"
+  },
+  "devDependencies": {
+    "@crm/config": "workspace:*",
+    "@crm/shared": "workspace:*",
+    "dotenv": "^16.6.1",
+    "prisma": "~6.16.2",
+    "tsx": "^4.20.5"
+  }
+}
