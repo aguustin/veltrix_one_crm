@@ -43,3 +43,23 @@ export const weekdayName = (isoDay: number, locale: string) =>
   new Intl.DateTimeFormat(locale, { weekday: 'long', timeZone: 'UTC' }).format(
     Date.UTC(2024, 0, isoDay),
   );
+
+/** Regiones que Intl nombra pero no son países ni territorios. */
+const NOT_COUNTRIES = new Set(['EU', 'EZ', 'UN', 'QO', 'XA', 'XB', 'ZZ']);
+const LETTERS = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
+
+export const countryName = (code: string, locale: string): string =>
+  safe(() => new Intl.DisplayNames(locale, { type: 'region' }).of(code), code);
+
+export const countryOptions = (locale: string) => {
+  const names = new Intl.DisplayNames(locale, { type: 'region', fallback: 'none' });
+  return LETTERS.flatMap((a) => LETTERS.map((b) => a + b))
+    .flatMap((code) => {
+      const label = NOT_COUNTRIES.has(code) ? undefined : names.of(code);
+      // Los códigos retirados (BU, DD…) se normalizan a otro: se omiten.
+      return label && new Intl.Locale(`und-${code}`).region === code
+        ? [{ value: code, label, hint: code }]
+        : [];
+    })
+    .sort((a, b) => a.label.localeCompare(b.label, locale));
+};

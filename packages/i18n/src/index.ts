@@ -1,3 +1,4 @@
+import { IntlMessageFormat } from 'intl-messageformat';
 import es from './messages/es.json';
 import en from './messages/en.json';
 
@@ -64,6 +65,22 @@ export function formatDateTime(value: Date, opts: FormatOptions): string {
 export function formatMoney(amount: number | string, currency: string, locale: string): string {
   const numeric = typeof amount === 'string' ? Number(amount) : amount;
   return new Intl.NumberFormat(locale, { style: 'currency', currency }).format(numeric);
+}
+
+/** Mensaje del catálogo (clave con puntos) con sus parámetros, para lo que no pasa por la web. */
+export function translate(
+  locale: Locale,
+  key: string,
+  params: Record<string, string | number | null | undefined> = {},
+): string {
+  const text = key
+    .split('.')
+    .reduce<unknown>(
+      (node, k) => (node as Record<string, unknown> | undefined)?.[k],
+      messages[locale],
+    );
+  if (typeof text !== 'string') throw new Error(`Mensaje inexistente: ${key}`);
+  return String(new IntlMessageFormat(text, locale).format(params));
 }
 
 /** Lista de claves aplanadas ("home.title") — usada por las pruebas de paridad de catálogos. */

@@ -212,6 +212,14 @@ export class SettingsService {
         return tx.company.count({ where: { sizeId: id } });
       case 'contact_role':
         return tx.partyRelationshipRole.count({ where: { roleId: id } });
+      case 'activity_category':
+        return (
+          (await tx.activity.count({ where: { categoryId: id } })) +
+          (await tx.activityTemplate.count({ where: { categoryId: id } }))
+        );
+      case 'call_outcome':
+      case 'meeting_outcome':
+        return tx.activity.count({ where: { outcomeId: id } });
       default:
         return 0;
     }
@@ -238,6 +246,18 @@ export class SettingsService {
         SELECT organization_id, relationship_id, ${to}::uuid FROM party_relationship_role
          WHERE contact_role_id = ${from}::uuid ON CONFLICT DO NOTHING`;
       await tx.partyRelationshipRole.deleteMany({ where: { roleId: from } });
+    } else if (listKey === 'activity_category') {
+      await tx.activity.updateMany({ where: { categoryId: from }, data: { categoryId: to } });
+      await tx.activityTemplate.updateMany({
+        where: { categoryId: from },
+        data: { categoryId: to },
+      });
+      // Las próximas repeticiones se crean con estos datos.
+      await tx.$executeRaw`
+        UPDATE activity_recurrence SET template = jsonb_set(template, '{categoryId}', to_jsonb(${to}::text))
+         WHERE template->>'categoryId' = ${from}`;
+    } else if (listKey === 'call_outcome' || listKey === 'meeting_outcome') {
+      await tx.activity.updateMany({ where: { outcomeId: from }, data: { outcomeId: to } });
     }
   }
 
@@ -349,6 +369,7 @@ export class SettingsService {
       timezone: s.timezone,
       fiscalYearStartMonth: s.fiscalYearStartMonth,
       weekStart: s.weekStart,
+      defaultReminderMinutes: s.defaultReminderMinutes,
       version: s.version,
     };
   }

@@ -209,11 +209,18 @@ export const CUSTOMER_FILTERS = {
   city: 'text',
   countryCode: 'select',
   lastInteractionAt: 'date',
+  nextActivityAt: 'date',
   createdAt: 'date',
   updatedAt: 'date',
 } as const satisfies Record<string, FilterType>;
 
-export const CUSTOMER_SORTS = ['name', 'createdAt', 'updatedAt', 'lastInteractionAt'] as const;
+export const CUSTOMER_SORTS = [
+  'name',
+  'createdAt',
+  'updatedAt',
+  'lastInteractionAt',
+  'nextActivityAt',
+] as const;
 
 export const CustomerQuerySchema = z
   .object({

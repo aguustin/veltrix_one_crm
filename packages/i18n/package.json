@@ -14,5 +14,8 @@
   "devDependencies": {
     "@crm/config": "workspace:*",
     "vitest": "^3.2.4"
+  },
+  "dependencies": {
+    "intl-messageformat": "^10.7.18"
   }
 }

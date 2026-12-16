@@ -6,6 +6,10 @@ export const QueueName = {
   platformEvents: 'platform-events',
   /** Tareas de mantenimiento y programadas. */
   maintenance: 'maintenance',
+  /** Tareas con hora (recordatorios, vencimientos): separadas para que nada largo las demore. */
+  scheduled: 'scheduled',
+  /** Correos del sistema. */
+  email: 'email',
 } as const;
 
 export type QueueName = (typeof QueueName)[keyof typeof QueueName];

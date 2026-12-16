@@ -6,7 +6,9 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
+import { useActivityCounts } from '@/lib/activities';
 import type { AppModule } from '@/lib/navigation';
+import { CountBadge } from './count-badge';
 import { isActive } from './sidebar';
 
 const itemClass = (active: boolean) =>
@@ -20,6 +22,7 @@ export function BottomNav({ modules }: { modules: AppModule[] }) {
   const t = useTranslations('nav');
   const pathname = usePathname();
   const [more, setMore] = useState(false);
+  const overdue = useActivityCounts().data?.overdue ?? 0;
   const main = modules.filter((m) => m.mobile);
   const rest = modules.filter((m) => !m.mobile);
   const name = (id: AppModule['id']) => (t.has(`short.${id}`) ? t(`short.${id}`) : t(id));
@@ -37,7 +40,15 @@ export function BottomNav({ modules }: { modules: AppModule[] }) {
               aria-current={isActive(pathname, href) ? 'page' : undefined}
               className={itemClass(isActive(pathname, href))}
             >
-              <Icon size={20} strokeWidth={1.5} aria-hidden />
+              <span className="relative">
+                <Icon size={20} strokeWidth={1.5} aria-hidden />
+                {id === 'activities' && overdue > 0 ? (
+                  <>
+                    <span className="sr-only">{t('overdue', { count: overdue })}</span>
+                    <CountBadge count={overdue} className="absolute -top-1 left-3" />
+                  </>
+                ) : null}
+              </span>
               {name(id)}
             </Link>
           </li>

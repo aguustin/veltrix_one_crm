@@ -1,6 +1,6 @@
 // Arranque local en un comando: `pnpm dev`.
-// 1) crea .env desde .env.example si falta · 2) levanta PostgreSQL, Redis y Mailpit · 3) migra
-// 4) inicia dev-platform (4000), API + worker (3001) y web (3000) con recarga.
+// 1) crea .env desde .env.example si falta · 2) levanta PostgreSQL, Redis, almacenamiento y Mailpit
+// 3) migra y prepara el almacenamiento · 4) inicia dev-platform (4000), API + worker (3001) y web (3000) con recarga.
 import { spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -26,6 +26,9 @@ run('docker', ['compose', '-f', 'docker/docker-compose.dev.yml', 'up', '-d', '--
 console.log('› Migraciones…');
 run('pnpm', ['--filter', '@crm/db', 'generate']);
 run('pnpm', ['db:migrate']);
+
+console.log('› Almacenamiento de archivos…');
+run('pnpm', ['--filter', '@crm/api', 'storage:setup']);
 
 console.log(
   '› Servicios: web http://localhost:3000 · api http://localhost:3001 · plataforma simulada http://localhost:4000/admin',

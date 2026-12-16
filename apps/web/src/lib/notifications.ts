@@ -1,0 +1,152 @@
+'use client';
+
+import type {
+  NotificationDto,
+  NotificationPage,
+  NotificationQuery,
+  StreamSignal,
+} from '@crm/contracts';
+import { toast } from '@crm/ui';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useRouter } from 'next/navigation';
+import { useTranslations } from 'next-intl';
+import { useCallback, useEffect, useRef } from 'react';
+import { api } from './client-api';
+import { useErrors } from './use-errors';
+
+export type NotificationFilter = NotificationQuery['filter'];
+
+export const useUnread = () =>
+  useQuery({
+    queryKey: ['notifications', 'unread'],
+    queryFn: () => api<{ unread: number }>('notifications/unread'),
+    select: (d) => d.unread,
+  });
+
+export const useNotifications = (filter: NotificationFilter) =>
+  useInfiniteQuery({
+    queryKey: ['notifications', 'list', filter],
+    queryFn: ({ pageParam }) =>
+      api<NotificationPage>(
+        `notifications?filter=${filter}${pageParam ? `&cursor=${encodeURIComponent(pageParam)}` : ''}`,
+      ),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.nextCursor,
+  });
+
+export function useMarkNotification() {
+  const client = useQueryClient();
+  const { showError } = useErrors();
+  return useMutation({
+    mutationFn: ({ id, read }: { id: string; read: boolean }) =>
+      api(`notifications/${id}/read`, { method: 'PUT', body: { read } }),
+    onError: showError,
+    onSettled: () => client.invalidateQueries({ queryKey: ['notifications'] }),
+  });
+}
+
+/** Adónde lleva un aviso. Los que reúnen varios hechos, al listado. */
+export function notificationHref(n: NotificationDto): string | null {
+  if (n.count > 1)
+    return n.type === 'record_assigned' ? '/customers' : '/activities?mode=list&tab=mine';
+  if (!n.subject) return null;
+  return n.subject.kind === 'customer'
+    ? `/customers/${n.subject.customer.id}`
+    : `/activities/${n.subject.id}`;
+}
+
+export function useNotificationText() {
+  const t = useTranslations('notifications');
+  return useCallback(
+    (n: NotificationDto): string => {
+      const { subject } = n;
+      if (!subject && n.count === 1) return t('unavailable');
+      const key = `items.${n.titleKey}`;
+      if (!t.has(key)) return t('unavailable');
+      return t(key, {
+        actor: typeof n.params.actor === 'string' ? n.params.actor : t('system'),
+        owner: typeof n.params.owner === 'string' ? n.params.owner : t('system'),
+        name: subject ? (subject.kind === 'customer' ? subject.customer.name : subject.title) : '',
+        count: n.count,
+      });
+    },
+    [t],
+  );
+}
+
+const RETRY_MS = 60_000;
+const REMINDER_FRESH_MS = 2 * 60_000;
+
+/**
+ * Señales del servidor: indican qué volver a pedir. Se cierra con la pestaña oculta, porque el
+ * navegador limita las conexiones abiertas, y al volver se actualiza todo.
+ */
+export function useRealtime() {
+  const client = useQueryClient();
+  const router = useRouter();
+  const t = useTranslations('notifications');
+  const text = useNotificationText();
+  const shown = useRef(new Set<string>());
+
+  /** Un recordatorio se ve en el momento, aunque no se abra la bandeja. */
+  const announce = useCallback(async () => {
+    const { items } = await api<NotificationPage>('notifications?filter=unread&limit=5');
+    for (const n of items) {
+      const isFresh = Date.now() - Date.parse(n.createdAt) < REMINDER_FRESH_MS;
+      if (n.type !== 'activity_reminder' || !isFresh || shown.current.has(n.id)) continue;
+      shown.current.add(n.id);
+      const href = notificationHref(n);
+      toast({
+        title: text(n),
+        ...(href ? { action: { label: t('open'), onClick: () => router.push(href) } } : {}),
+      });
+    }
+  }, [router, t, text]);
+  const latest = useRef(announce);
+  latest.current = announce;
+
+  useEffect(() => {
+    let source: EventSource | null = null;
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    const refresh = (signal: StreamSignal) => void client.invalidateQueries({ queryKey: [signal] });
+    const close = () => {
+      clearTimeout(retry);
+      source?.close();
+      source = null;
+    };
+    const open = () => {
+      close();
+      let connected = false;
+      source = new EventSource('/api/stream');
+      source.onopen = () => {
+        // Al reconectar puede haberse perdido alguna señal.
+        if (connected) {
+          refresh('notifications');
+          refresh('activities');
+        }
+        connected = true;
+      };
+      source.addEventListener('notifications', () => {
+        refresh('notifications');
+        latest.current().catch(() => undefined);
+      });
+      source.addEventListener('activities', () => refresh('activities'));
+      source.onerror = () => {
+        // Ante un rechazo el navegador no reintenta solo.
+        if (source?.readyState === EventSource.CLOSED) retry = setTimeout(open, RETRY_MS);
+      };
+    };
+    const onVisibility = () => {
+      if (document.hidden) return close();
+      open();
+      refresh('notifications');
+      refresh('activities');
+    };
+    if (!document.hidden) open();
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      close();
+    };
+  }, [client]);
+}

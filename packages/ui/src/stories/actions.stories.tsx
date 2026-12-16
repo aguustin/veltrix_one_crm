@@ -110,6 +110,7 @@ export const Paleta: Story = {
   name: 'Paleta de comandos',
   render: function Render() {
     const [open, setOpen] = useState(false);
+    const [query, setQuery] = useState('');
     return (
       <>
         <Button onClick={() => setOpen(true)}>Abrir paleta</Button>
@@ -118,6 +119,8 @@ export const Paleta: Story = {
           onOpenChange={setOpen}
           label="Buscar o ejecutar"
           placeholder="Buscar o ejecutar…"
+          query={query}
+          onQueryChange={setQuery}
           groups={[
             {
               label: 'Ir a',

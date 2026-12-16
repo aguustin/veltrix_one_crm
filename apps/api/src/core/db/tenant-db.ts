@@ -25,7 +25,8 @@ export class TenantDb {
     if (tenantScope.getStore()) {
       throw new Error('TenantDb.run no admite anidamiento: reutilizar la transacción recibida');
     }
-    return tenantScope.run({ organizationId }, () =>
+    const afterCommit: (() => void)[] = [];
+    const result = await tenantScope.run({ organizationId, afterCommit }, () =>
       this.prisma.client.$transaction(
         async (tx) => {
           await tx.$queryRaw`SELECT set_config('app.org_id', ${organizationId}, true)`;
@@ -34,5 +35,7 @@ export class TenantDb {
         { timeout: options.timeoutMs ?? 10_000, maxWait: 5_000 },
       ),
     );
+    for (const effect of afterCommit) effect();
+    return result;
   }
 }

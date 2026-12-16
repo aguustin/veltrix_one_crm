@@ -193,6 +193,26 @@ Pendientes técnicos: subir Node 20 (fuera de soporte) a una versión LTS vigent
 - **Búsqueda global** (índice + paleta de comandos con resultados).
 - Papelera (lógica) y restauración.
 
+**Estado: aprobada el 2026-12-16**
+
+| Parte | Estado |
+|---|---|
+| Modelo, API y permisos de clientes, vínculos, notas, documentos, etiquetas, campos, vistas y búsqueda | Hecho, con pruebas de integración de aislamiento, permisos, fusión y papelera |
+| Listado, fichas, vista previa, creación rápida, duplicados, fusión, papelera y Configuración | Hecho. Recorrido manual en escritorio y móvil, sin pruebas automáticas de interfaz |
+| Documentos | Subida y descarga comprobadas con el almacenamiento local. El antivirus (ClamAV) está integrado pero nunca se ejecutó |
+| Próxima actividad, oportunidades y propuestas en listado y ficha | Aparecen con sus módulos (E3, E5, E6) |
+| Rendimiento con 200.000 personas | p95 por debajo de 500 ms, salvo un caso: alcance propio + filtro de ciudad, 582 ms. Medido en local |
+| Acciones masivas | Hasta 200 registros por vez, en el momento |
+| Campos obligatorios condicionales y vistas compartidas | P2, como estaba previsto |
+| Historias de Storybook de los componentes nuevos de E2 | Pendiente |
+
+Reglas aplicadas que el plan no detallaba:
+- Deshacer una fusión exige los permisos de fusionar y de eliminar. Los accesos compartidos del registro absorbido no se trasladan.
+- Comparte un registro quien puede asignarlo o quien lo tiene a cargo y puede editarlo.
+- Sólo quien escribió una nota la edita; quien edita el registro puede fijarla.
+- Las etiquetas se crean desde Configuración, con el permiso de listas.
+- Al borrar definitivamente un registro se borran también los que había absorbido.
+
 **Dependencias.** E1. `D13` (retención de papelera), `D15` (consentimiento — sólo se reserva el campo), `D25` (visibilidad de referencias), `D32`.
 
 **Resultado esperado.** Una organización puede cargar manualmente su cartera, organizarla por responsables y equipos, documentar notas y archivos, buscar cualquier cliente y resolver duplicados.
@@ -224,7 +244,27 @@ Pendientes técnicos: subir Node 20 (fuera de soporte) a una versión LTS vigent
 - Notificaciones esenciales: bandeja (leído/no leído), SSE, correo inmediato; tipos: asignación de registro, asignación de actividad, recordatorio, vencimiento; preferencias por tipo/canal (inmediata/desactivada); deduplicación y agrupación.
 - Móvil: barra inferior, botón "+" de registro rápido, Mi día, preparación de reunión (con lo disponible).
 
-**Dependencias.** E2. `D22` (calendario: validar FullCalendar).
+**Estado: terminada, pendiente de aprobación (2026-12-16)**
+
+| Parte | Estado |
+|---|---|
+| Actividades, series, recordatorios, vencidas, plantillas, avisos, preferencias y permisos (API y tareas) | Hecho, con pruebas de integración de aislamiento, permisos y deduplicación, y unitarias de recurrencia con cambio de horario |
+| Mi día, Lista, Calendario, panel, compositor, seguimiento, bandeja y Configuración | Hecho. Recorrido manual en escritorio y móvil, sin pruebas automáticas de interfaz |
+| Avisos en vivo, recordatorio, vencimiento y correo | Comprobados en local con dos usuarios y Mailpit. Falta un proveedor de correo real |
+| Campos personalizados en actividades | La columna existe; falta la interfaz |
+| Acciones masivas y papelera de actividades | No incluidas. Eliminar se deshace desde el aviso |
+| Lectura sin conexión en móvil (`D17`) | Pendiente: no hay caché local ni aviso de "Sin conexión" |
+
+Reglas aplicadas que el plan no detallaba:
+- Una tarea sin registro es personal: sólo la ve su responsable, tampoco un administrador (`D34`).
+- Una actividad vence cuando pasa su hora; una reunión, cuando termina; una de día completo, al terminar el día.
+- Los recordatorios llegan al responsable. En las de día completo se cuentan desde las 9:00.
+- Se avisa una vez por vencimiento; reprogramar vuelve a habilitar el aviso. No se avisa de las vencidas hace más de 7 días.
+- El aviso al supervisor viene desactivado. El correo viene activado sólo para asignaciones.
+- Quien crea una actividad puede eliminarla durante 10 minutos aunque no tenga el permiso de eliminar.
+- Una llamada, reunión o correo registrado como ya ocurrido no vuelve a pendiente.
+
+**Dependencias.** E2. `D22` (calendario: FullCalendar, en uso).
 
 **Resultado esperado.** Un vendedor organiza su día, registra llamadas y reuniones desde escritorio o móvil y recibe recordatorios.
 

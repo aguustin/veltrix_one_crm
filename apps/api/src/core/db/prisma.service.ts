@@ -6,13 +6,26 @@ import type { Env } from '../config/env';
 import { applyTenantGuard } from './tenant-guard';
 
 /** Organización activa de la transacción en curso (la fija TenantDb). */
-export const tenantScope = new AsyncLocalStorage<{ organizationId: string }>();
+export const tenantScope = new AsyncLocalStorage<{
+  organizationId: string;
+  afterCommit: (() => void)[];
+}>();
 
 /** Organización de la transacción de tenant en curso; falla si se llama fuera de TenantDb.run. */
 export function currentOrganizationId(): string {
   const organizationId = tenantScope.getStore()?.organizationId;
   if (!organizationId) throw new Error('Se requiere una transacción de tenant (TenantDb.run)');
   return organizationId;
+}
+
+/**
+ * Posterga un efecto externo (encolar, avisar) hasta que la transacción se confirme: si se revierte,
+ * no ocurre. No debe lanzar.
+ */
+export function onCommit(effect: () => void): void {
+  const scope = tenantScope.getStore();
+  if (!scope) throw new Error('onCommit requiere una transacción de tenant (TenantDb.run)');
+  scope.afterCommit.push(effect);
 }
 
 function extend(client: PrismaClient) {

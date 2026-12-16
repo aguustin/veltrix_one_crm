@@ -7,6 +7,7 @@ import { useTranslations } from 'next-intl';
 import { useCallback, useState, type ReactNode } from 'react';
 import { useSession } from '@/components/session';
 import { visibleModules } from '@/lib/navigation';
+import { useRealtime } from '@/lib/notifications';
 import { RecoverAdminBanner } from '../recover-admin';
 import { BottomNav } from './bottom-nav';
 import { CreateMenu } from './create-menu';
@@ -37,6 +38,7 @@ export function AppShell({
   const [helpOpen, setHelpOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
 
+  useRealtime();
   useShortcuts({
     modules,
     openPalette: useCallback(() => setPaletteOpen(true), []),

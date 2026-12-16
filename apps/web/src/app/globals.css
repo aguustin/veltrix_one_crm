@@ -1,3 +1,64 @@
 @import '@crm/ui/styles.css';
 
 @source '../';
+
+/* Calendario: FullCalendar toma los colores del sistema visual. `--event` es el color del tipo. */
+.fc {
+  --fc-border-color: var(--line);
+  --fc-page-bg-color: var(--surface);
+  --fc-neutral-bg-color: var(--surface-sunken);
+  --fc-today-bg-color: color-mix(in srgb, var(--accent) 6%, transparent);
+  --fc-highlight-color: var(--accent-subtle);
+  --fc-now-indicator-color: var(--danger);
+  --fc-event-bg-color: transparent;
+  --fc-event-border-color: transparent;
+  --fc-event-text-color: var(--ink);
+  --fc-more-link-bg-color: var(--surface-muted);
+  --fc-more-link-text-color: var(--ink-2);
+  font-size: 12px;
+}
+.fc .fc-event {
+  background: color-mix(in srgb, var(--event, var(--accent)) 16%, var(--surface));
+  border: 0;
+  border-left: 3px solid var(--event, var(--accent));
+  border-radius: 4px;
+  color: var(--ink);
+  cursor: pointer;
+}
+/* Una hora alcanza para el asunto en dos líneas y el cliente. */
+.fc .fc-timegrid-slot {
+  height: 1.75rem;
+}
+.fc .fc-timegrid-event {
+  overflow: hidden;
+}
+/* Menos de una hora: una sola línea, sin textos cortados a la mitad. */
+.fc .fc-timegrid-event-short {
+  white-space: nowrap;
+}
+.fc .fc-timegrid-event-short .event-detail,
+.fc .fc-dayGridMonth-view .event-detail {
+  display: none;
+}
+.fc .fc-event:hover {
+  background: color-mix(in srgb, var(--event, var(--accent)) 26%, var(--surface));
+}
+.fc .fc-event .fc-event-main {
+  color: inherit;
+}
+.fc .fc-col-header-cell-cushion,
+.fc .fc-daygrid-day-number,
+.fc .fc-timegrid-axis-cushion,
+.fc .fc-timegrid-slot-label-cushion {
+  color: var(--ink-2);
+  font-weight: 500;
+}
+.fc .fc-popover {
+  background: var(--surface-raised);
+  border-color: var(--line-strong);
+  border-radius: 8px;
+  z-index: 30;
+}
+.fc .fc-popover-header {
+  background: transparent;
+}

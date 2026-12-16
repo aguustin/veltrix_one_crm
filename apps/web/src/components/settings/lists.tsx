@@ -1,7 +1,6 @@
 'use client';
 
 import {
-  CategoryColor,
   CreateListValueSchema,
   LIST_GROUPS,
   LIST_KEYS,
@@ -12,8 +11,6 @@ import {
   Badge,
   Button,
   CategoryBadge,
-  CategoryDot,
-  cn,
   ConfirmDialog,
   DataTable,
   Dialog,
@@ -38,9 +35,10 @@ import { useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
 import { useController, useForm } from 'react-hook-form';
 import { LoadError } from '@/components/load-error';
-import { api } from '@/lib/client-api';
+import { api, ApiError } from '@/lib/client-api';
 import { useErrors } from '@/lib/use-errors';
 import { useLabel } from '@/lib/use-label';
+import { ColorPicker } from './color-picker';
 
 type Items = { items: ListValueDto[] };
 
@@ -83,7 +81,13 @@ function ListEditor({ list }: { list: ListKey }) {
   // 'new' abre el alta.
   const [editing, setEditing] = useState<ListValueDto | 'new' | null>(null);
   const [deleting, setDeleting] = useState<ListValueDto | null>(null);
-  const refresh = () => queryClient.invalidateQueries({ queryKey });
+  const [replacing, setReplacing] = useState<ListValueDto | null>(null);
+  const refresh = () =>
+    Promise.all(
+      [queryKey, ['lookups'], ['customers'], ['customer']].map((key) =>
+        queryClient.invalidateQueries({ queryKey: key }),
+      ),
+    );
 
   const toggle = useMutation({
     mutationFn: (v: ListValueDto) =>
@@ -105,13 +109,24 @@ function ListEditor({ list }: { list: ListKey }) {
     onSettled: refresh,
   });
   const remove = useMutation({
-    mutationFn: (id: string) => api(`settings/lists/${list}/${id}`, { method: 'DELETE' }),
-    onSuccess: () => toast({ title: t('lists.deleted') }),
-    onError: showError,
-    onSettled: () => {
+    mutationFn: ({ id, replaceWith }: { id: string; replaceWith?: string }) =>
+      api(`settings/lists/${list}/${id}${replaceWith ? `?replaceWith=${replaceWith}` : ''}`, {
+        method: 'DELETE',
+      }),
+    onSuccess: () => {
+      toast({ title: t('lists.deleted') });
       setDeleting(null);
-      void refresh();
+      setReplacing(null);
     },
+    onError: (error) => {
+      // Con registros que lo usan, la API exige elegir un reemplazo.
+      const inUse =
+        error instanceof ApiError && error.problem?.fieldErrors?.some((f) => f.code === 'in_use');
+      if (inUse) setReplacing(deleting);
+      else showError(error);
+      setDeleting(null);
+    },
+    onSettled: refresh,
   });
 
   const items = useMemo(() => query.data?.items ?? [], [query.data]);
@@ -260,9 +275,69 @@ function ListEditor({ list }: { list: ListKey }) {
         confirmLabel={t('common.delete')}
         danger
         loading={remove.isPending}
-        onConfirm={() => deleting && remove.mutate(deleting.id)}
+        onConfirm={() => deleting && remove.mutate({ id: deleting.id })}
       />
+      {replacing ? (
+        <ReplaceDialog
+          value={replacing}
+          options={items.filter((v) => v.id !== replacing.id && v.isActive)}
+          saving={remove.isPending}
+          onClose={() => setReplacing(null)}
+          onReplace={(replaceWith) => remove.mutate({ id: replacing.id, replaceWith })}
+        />
+      ) : null}
     </>
+  );
+}
+
+/** Un valor en uso se elimina pasando sus registros a otro. */
+function ReplaceDialog({
+  value,
+  options,
+  saving,
+  onClose,
+  onReplace,
+}: {
+  value: ListValueDto;
+  options: ListValueDto[];
+  saving: boolean;
+  onClose: () => void;
+  onReplace: (id: string) => void;
+}) {
+  const t = useTranslations();
+  const label = useLabel();
+  const [target, setTarget] = useState('');
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => !open && onClose()}
+      title={t('lists.replaceTitle', { name: label(value.label) })}
+      description={t('lists.replaceBody')}
+      footer={
+        <>
+          <Button onClick={onClose}>{t('ui.cancel')}</Button>
+          <Button
+            variant="danger"
+            disabled={!target}
+            loading={saving}
+            onClick={() => onReplace(target)}
+          >
+            {t('lists.replaceAction')}
+          </Button>
+        </>
+      }
+    >
+      <Field label={t('lists.replaceWith')} required>
+        <Select value={target} onChange={(e) => setTarget(e.target.value)}>
+          <option value="">{t('ui.select')}</option>
+          {options.map((v) => (
+            <option key={v.id} value={v.id}>
+              {label(v.label)}
+            </option>
+          ))}
+        </Select>
+      </Field>
+    </Dialog>
   );
 }
 
@@ -332,32 +407,7 @@ function ListValueDialog({
             {...register('label.en', { setValueAs: (v?: string) => v?.trim() || undefined })}
           />
         </Field>
-        <fieldset>
-          <legend className="mb-1 text-sm font-medium">{t('lists.color')}</legend>
-          <div className="flex flex-wrap gap-1.5">
-            {[null, ...CategoryColor.options].map((c) => (
-              <label
-                key={c ?? 'none'}
-                className={cn(
-                  'has-focus-visible:outline-accent inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-sm border px-2 text-sm has-focus-visible:outline-2 has-focus-visible:outline-offset-2',
-                  (color.value ?? null) === c
-                    ? 'border-accent bg-accent-subtle'
-                    : 'border-line-strong hover:bg-muted',
-                )}
-              >
-                <input
-                  type="radio"
-                  name="color"
-                  className="sr-only"
-                  checked={(color.value ?? null) === c}
-                  onChange={() => color.onChange(c)}
-                />
-                {c ? <CategoryDot color={c} /> : null}
-                {c ? t(`lists.colors.${c}`) : t('lists.noColor')}
-              </label>
-            ))}
-          </div>
-        </fieldset>
+        <ColorPicker allowNone value={color.value ?? null} onChange={color.onChange} />
       </form>
     </Dialog>
   );

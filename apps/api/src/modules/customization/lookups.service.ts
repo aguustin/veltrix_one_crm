@@ -80,7 +80,9 @@ export class LookupsService {
         }),
         await tx.tag.findMany({ orderBy: { name: 'asc' } }),
         await this.fields.definitions(tx),
-        await tx.orgSettings.findFirstOrThrow({ select: { baseCurrency: true } }),
+        await tx.orgSettings.findFirstOrThrow({
+          select: { baseCurrency: true, defaultReminderMinutes: true },
+        }),
         await tx.currencySetting.findMany({ where: { isEnabled: true } }),
       ];
       return {
@@ -91,6 +93,7 @@ export class LookupsService {
         currencies: [settings.baseCurrency, ...currencies.map((c) => c.currency)].filter(
           (c): c is string => c !== null,
         ),
+        defaultReminderMinutes: settings.defaultReminderMinutes,
       };
     });
   }

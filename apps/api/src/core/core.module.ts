@@ -6,18 +6,20 @@ import { RequestContextMiddleware } from './context/request-context.middleware';
 import { DbModule } from './db/db.module';
 import { ErrorReporter, LogErrorReporter } from './errors/error-reporter';
 import { ProblemDetailsFilter } from './errors/problem.filter';
+import { MailModule } from './mail/mail';
 import { ConsumerRegistry } from './outbox/consumer-registry';
 import { EventConsumerRunner } from './outbox/event-consumer-runner';
 import { Outbox } from './outbox/outbox';
 import { JobRegistry } from './queue/job-registry';
 import { QueueService } from './queue/queue.service';
 import { Scheduler } from './queue/scheduler';
+import { RealtimeModule } from './realtime/realtime';
 import { RedisModule } from './redis/redis.module';
 
 /** Infraestructura transversal compartida por los entrypoints HTTP y worker. */
 @Global()
 @Module({
-  imports: [ConfigModule, DbModule, RedisModule],
+  imports: [ConfigModule, DbModule, RedisModule, MailModule, RealtimeModule],
   providers: [
     clockProvider,
     { provide: ErrorReporter, useClass: LogErrorReporter },

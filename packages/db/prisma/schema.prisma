@@ -55,6 +55,8 @@ model OrgSettings {
   timezone             String   @db.VarChar(64)
   fiscalYearStartMonth Int      @default(1) @map("fiscal_year_start_month") @db.SmallInt
   weekStart            Int      @default(1) @map("week_start") @db.SmallInt
+  /// Recordatorio que proponen las actividades nuevas. null = ninguno.
+  defaultReminderMinutes Int? @default(15) @map("default_reminder_minutes")
   sectorTemplateKey    String?  @map("sector_template_key") @db.VarChar(50)
   /// Se incrementa ante cambios de roles, equipos o excepciones (invalida cachés de permisos).
   permissionVersion    Int      @default(0) @map("permission_version")
@@ -109,6 +111,12 @@ model Member {
   savedViews   SavedView[]
   notes        Note[]
   files        File[]
+
+  activities              Activity[]               @relation("activityOwner")
+  activityParticipations  ActivityParticipant[]
+  reminders               Reminder[]
+  notifications           Notification[]
+  notificationPreferences NotificationPreference[]
 
   @@unique([organizationId, platformUserId])
   @@unique([organizationId, id])
@@ -243,6 +251,7 @@ model Team {
   memberships TeamMembership[]
   parties     Party[]
   shares      RecordShare[]
+  activities  Activity[]
 
   @@unique([organizationId, name])
   @@unique([organizationId, id])
@@ -298,6 +307,9 @@ model ListValue {
   partyPaymentTerms Party[]                 @relation("paymentTerms")
   companySize       Company[]
   relationshipRoles PartyRelationshipRole[]
+  activityCategory  Activity[]              @relation("activityCategory")
+  activityOutcome   Activity[]              @relation("activityOutcome")
+  templateCategory  ActivityTemplate[]
 
   @@unique([organizationId, listKey, key])
   @@unique([organizationId, id])
@@ -493,6 +505,8 @@ model Party {
   noteLinks     NoteLink[]
   fileLinks     FileLink[]
   timeline      TimelineEntryLink[]
+  activityLinks ActivityLink[]
+  notifications Notification[]
 
   @@unique([organizationId, id])
   @@index([organizationId, nameKey, id])
@@ -555,8 +569,9 @@ model Person {
   /// Reservado: no se usa ni se expone hasta resolver D15 (asesoramiento legal).
   communicationConsent Json?   @map("communication_consent")
 
-  party         Party               @relation(fields: [organizationId, partyId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  party         Party                 @relation(fields: [organizationId, partyId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
   relationships PartyRelationship[]
+  activities    ActivityParticipant[]
 
   @@unique([organizationId, partyId])
   @@map("person")
@@ -910,6 +925,324 @@ model TimelineEntryLink {
   @@id([entryId, partyId, occurredAt])
   @@index([organizationId, partyId, occurredAt(sort: Desc)])
   @@map("timeline_entry_link")
+}
+
+// ─────────────────────────────────────────────────────────────
+// Actividades (docs/modelo-datos.md §3.9)
+// ─────────────────────────────────────────────────────────────
+
+enum ActivityType {
+  call
+  meeting
+  email
+  task
+
+  @@map("activity_type")
+}
+
+enum ActivityStatus {
+  planned
+  completed
+  cancelled
+
+  @@map("activity_status")
+}
+
+enum ActivityPriority {
+  low
+  normal
+  high
+
+  @@map("activity_priority")
+}
+
+enum ActivityDirection {
+  inbound
+  outbound
+
+  @@map("activity_direction")
+}
+
+enum ActivitySource {
+  manual
+  automation
+  import
+  sync
+  system
+
+  @@map("activity_source")
+}
+
+/// Tarea, llamada, reunión o correo: programada o registrada después de ocurrir.
+model Activity {
+  id                    String             @id @db.Uuid
+  organizationId        String             @map("organization_id") @db.Uuid
+  type                  ActivityType
+  categoryId            String?            @map("category_id") @db.Uuid
+  subject               String             @db.VarChar(300)
+  /// Documento del editor, validado contra RichTextSchema (@crm/contracts).
+  description           Json?
+  status                ActivityStatus     @default(planned)
+  priority              ActivityPriority   @default(normal)
+  /// Momento desde el que está vencida si sigue pendiente: en una reunión, su fin.
+  dueAt                 DateTime?          @map("due_at") @db.Timestamptz(6)
+  /// Primer vencimiento asignado. No cambia al reprogramar (base de K29).
+  originalDueAt         DateTime?          @map("original_due_at") @db.Timestamptz(6)
+  startAt               DateTime?          @map("start_at") @db.Timestamptz(6)
+  endAt                 DateTime?          @map("end_at") @db.Timestamptz(6)
+  allDay                Boolean            @default(false) @map("all_day")
+  /// Zona en la que se cargó: define el día de las que son de día completo.
+  timezone              String             @db.VarChar(64)
+  durationMinutes       Int?               @map("duration_minutes")
+  direction             ActivityDirection?
+  outcomeId             String?            @map("outcome_id") @db.Uuid
+  location              String?            @db.VarChar(500)
+  ownerId               String             @map("owner_id") @db.Uuid
+  assignedBy            String?            @map("assigned_by") @db.Uuid
+  teamId                String?            @map("team_id") @db.Uuid
+  completedAt           DateTime?          @map("completed_at") @db.Timestamptz(6)
+  completedBy           String?            @map("completed_by") @db.Uuid
+  recurrenceId          String?            @map("recurrence_id") @db.Uuid
+  /// Día de la serie que ocupa esta repetición, aunque se haya movido.
+  recurrenceDate        DateTime?          @map("recurrence_date") @db.Date
+  isRecurrenceException Boolean            @default(false) @map("is_recurrence_exception")
+  source                ActivitySource     @default(manual)
+  customFields          Json               @default("{}") @map("custom_fields")
+  /// Se avisa una sola vez por vencimiento; reprogramar la vuelve a habilitar.
+  overdueNotifiedAt     DateTime?          @map("overdue_notified_at") @db.Timestamptz(6)
+  version               Int                @default(1)
+  createdAt             DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy             String?            @map("created_by") @db.Uuid
+  updatedAt             DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedBy             String?            @map("updated_by") @db.Uuid
+  deletedAt             DateTime?          @map("deleted_at") @db.Timestamptz(6)
+  deletedBy             String?            @map("deleted_by") @db.Uuid
+
+  owner      Member              @relation("activityOwner", fields: [organizationId, ownerId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  team       Team?               @relation(fields: [organizationId, teamId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  category   ListValue?          @relation("activityCategory", fields: [organizationId, categoryId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  outcome    ListValue?          @relation("activityOutcome", fields: [organizationId, outcomeId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  recurrence ActivityRecurrence? @relation(fields: [organizationId, recurrenceId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  links         ActivityLink[]
+  participants  ActivityParticipant[]
+  reminders     Reminder[]
+  notifications Notification[]
+
+  @@unique([organizationId, id])
+  @@unique([recurrenceId, recurrenceDate])
+  @@index([organizationId, ownerId, status, dueAt])
+  @@index([organizationId, status, dueAt])
+  @@index([organizationId, startAt])
+  @@index([organizationId, completedAt(sort: Desc)])
+  @@index([organizationId, deletedAt])
+  @@map("activity")
+}
+
+model ActivityLink {
+  id             String  @id @db.Uuid
+  organizationId String  @map("organization_id") @db.Uuid
+  activityId     String  @map("activity_id") @db.Uuid
+  partyId        String  @map("party_id") @db.Uuid
+  isPrimary      Boolean @default(false) @map("is_primary")
+
+  activity Activity @relation(fields: [organizationId, activityId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  party    Party    @relation(fields: [organizationId, partyId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@unique([activityId, partyId])
+  @@index([organizationId, partyId])
+  @@map("activity_link")
+}
+
+enum ParticipantResponse {
+  pending
+  accepted
+  declined
+
+  @@map("participant_response")
+}
+
+/// Exactamente uno de usuario, persona o correo (ver migración).
+model ActivityParticipant {
+  id             String               @id @db.Uuid
+  organizationId String               @map("organization_id") @db.Uuid
+  activityId     String               @map("activity_id") @db.Uuid
+  memberId       String?              @map("member_id") @db.Uuid
+  personId       String?              @map("person_id") @db.Uuid
+  email          String?              @db.Citext
+  response       ParticipantResponse?
+
+  activity Activity @relation(fields: [organizationId, activityId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  member   Member?  @relation(fields: [organizationId, memberId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  person   Person?  @relation(fields: [organizationId, personId], references: [organizationId, partyId], onDelete: Cascade, onUpdate: Restrict)
+
+  @@unique([activityId, memberId])
+  @@unique([activityId, personId])
+  @@unique([activityId, email])
+  @@index([organizationId, memberId])
+  @@index([organizationId, personId])
+  @@map("activity_participant")
+}
+
+/// Serie de repeticiones. Las ocurrencias se crean por adelantado en una ventana de 90 días.
+model ActivityRecurrence {
+  id             String    @id @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  /// RFC 5545, sin DTSTART ni fin: se guardan aparte.
+  rrule          String    @db.VarChar(300)
+  /// Primera repetición. Día y hora se interpretan en `timezone`.
+  dtstart        DateTime  @db.Timestamptz(6)
+  until          DateTime? @db.Date
+  count          Int?
+  timezone       String    @db.VarChar(64)
+  /// Datos con los que se crea cada repetición.
+  template       Json
+  generatedUntil DateTime  @map("generated_until") @db.Date
+  /// La serie se eliminó: no genera más repeticiones.
+  endedAt        DateTime? @map("ended_at") @db.Timestamptz(6)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy      String?   @map("created_by") @db.Uuid
+
+  activities Activity[]
+
+  @@unique([organizationId, id])
+  @@index([organizationId, generatedUntil])
+  @@map("activity_recurrence")
+}
+
+enum ReminderStatus {
+  pending
+  sent
+  cancelled
+
+  @@map("reminder_status")
+}
+
+/// Aviso previo. Por dónde llega lo deciden las preferencias de notificación de quien lo recibe.
+model Reminder {
+  id             String         @id @db.Uuid
+  organizationId String         @map("organization_id") @db.Uuid
+  activityId     String         @map("activity_id") @db.Uuid
+  memberId       String         @map("member_id") @db.Uuid
+  /// Anticipación pedida: al reprogramar la actividad se recalcula `remindAt`.
+  minutesBefore  Int            @map("minutes_before")
+  remindAt       DateTime       @map("remind_at") @db.Timestamptz(6)
+  status         ReminderStatus @default(pending)
+  sentAt         DateTime?      @map("sent_at") @db.Timestamptz(6)
+
+  activity Activity @relation(fields: [organizationId, activityId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  member   Member   @relation(fields: [organizationId, memberId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@unique([activityId, memberId, minutesBefore])
+  @@index([organizationId, status, remindAt])
+  @@map("reminder")
+}
+
+model ActivityTemplate {
+  id                   String           @id @db.Uuid
+  organizationId       String           @map("organization_id") @db.Uuid
+  name                 String           @db.VarChar(120)
+  type                 ActivityType
+  categoryId           String?          @map("category_id") @db.Uuid
+  subject              String           @db.VarChar(300)
+  description          Json?
+  durationMinutes      Int?             @map("duration_minutes")
+  priority             ActivityPriority @default(normal)
+  defaultDueOffsetDays Int?             @map("default_due_offset_days")
+  version              Int              @default(1)
+  createdAt            DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  category ListValue? @relation(fields: [organizationId, categoryId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, name])
+  @@map("activity_template")
+}
+
+// ─────────────────────────────────────────────────────────────
+// Notificaciones (docs/arquitectura.md §13)
+// ─────────────────────────────────────────────────────────────
+
+/// Una fila por hecho y destinatario. Las del mismo grupo se muestran juntas bajo la primera.
+model Notification {
+  id             String    @id @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  recipientId    String    @map("recipient_id") @db.Uuid
+  type           String    @db.VarChar(40)
+  titleKey       String    @map("title_key") @db.VarChar(60)
+  /// Sin nombres de registros: se leen al mostrarla, con el acceso vigente.
+  params         Json      @default("{}")
+  partyId        String?   @map("party_id") @db.Uuid
+  activityId     String?   @map("activity_id") @db.Uuid
+  dedupeKey      String    @map("dedupe_key") @db.VarChar(200)
+  groupKey       String?   @map("group_key") @db.VarChar(200)
+  groupCount     Int       @default(1) @map("group_count")
+  parentId       String?   @map("parent_id") @db.Uuid
+  /// false: desactivada en la bandeja; sólo se envía por correo.
+  inApp          Boolean   @default(true) @map("in_app")
+  readAt         DateTime? @map("read_at") @db.Timestamptz(6)
+  createdAt      DateTime  @map("created_at") @db.Timestamptz(6)
+
+  recipient  Member                 @relation(fields: [organizationId, recipientId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  party      Party?                 @relation(fields: [organizationId, partyId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  activity   Activity?              @relation(fields: [organizationId, activityId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  parent     Notification?          @relation("group", fields: [organizationId, parentId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  grouped    Notification[]         @relation("group")
+  deliveries NotificationDelivery[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, recipientId, dedupeKey])
+  @@index([organizationId, recipientId, readAt, createdAt(sort: Desc)])
+  @@index([organizationId, recipientId, groupKey])
+  @@index([organizationId, parentId])
+  @@index([organizationId, partyId])
+  @@index([organizationId, activityId])
+  @@index([organizationId, createdAt])
+  @@map("notification")
+}
+
+enum DeliveryStatus {
+  pending
+  sending
+  sent
+  skipped
+  failed
+
+  @@map("delivery_status")
+}
+
+/// Envío por un canal externo. La bandeja no lo necesita: la notificación ya es la entrega.
+model NotificationDelivery {
+  id             String         @id @db.Uuid
+  organizationId String         @map("organization_id") @db.Uuid
+  notificationId String         @map("notification_id") @db.Uuid
+  channel        String         @db.VarChar(20)
+  status         DeliveryStatus @default(pending)
+  createdAt      DateTime       @map("created_at") @db.Timestamptz(6)
+  sentAt         DateTime?      @map("sent_at") @db.Timestamptz(6)
+  error          String?        @db.VarChar(500)
+
+  notification Notification @relation(fields: [organizationId, notificationId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@unique([notificationId, channel])
+  @@index([organizationId, status, createdAt])
+  @@map("notification_delivery")
+}
+
+/// `memberId` nulo: valor por defecto de la organización.
+model NotificationPreference {
+  id               String  @id @db.Uuid
+  organizationId   String  @map("organization_id") @db.Uuid
+  memberId         String? @map("member_id") @db.Uuid
+  notificationType String  @map("notification_type") @db.VarChar(40)
+  channel          String  @db.VarChar(20)
+  frequency        String  @db.VarChar(20)
+
+  member Member? @relation(fields: [organizationId, memberId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@index([organizationId, memberId])
+  @@map("notification_preference")
 }
 
 /// Índice de búsqueda global. Se consulta con app_search(): bajo RLS, LIKE no puede usar índices.

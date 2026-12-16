@@ -49,7 +49,7 @@ export function Toaster() {
         <Toast.Root
           key={t.id}
           type={t.tone === 'error' ? 'foreground' : 'background'}
-          duration={t.tone === 'error' ? Infinity : 4000}
+          duration={t.tone === 'error' ? Infinity : t.action ? 10_000 : 4000}
           onOpenChange={(open) => {
             if (!open) dismiss(t.id);
           }}

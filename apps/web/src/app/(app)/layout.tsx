@@ -2,6 +2,7 @@ import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { AccessDenied } from '@/components/access-denied';
+import { ActivityUiProvider } from '@/components/activities/provider';
 import { PendingRole } from '@/components/pending-role';
 import { SessionProvider } from '@/components/session';
 import { AppShell } from '@/components/shell/app-shell';
@@ -25,7 +26,9 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const collapsed = (await cookies()).get('crm_nav')?.value === 'rail';
   return (
     <SessionProvider me={me.data} access={access.data}>
-      <AppShell initialCollapsed={collapsed}>{children}</AppShell>
+      <ActivityUiProvider>
+        <AppShell initialCollapsed={collapsed}>{children}</AppShell>
+      </ActivityUiProvider>
     </SessionProvider>
   );
 }

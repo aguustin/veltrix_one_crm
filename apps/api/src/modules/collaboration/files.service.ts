@@ -153,7 +153,11 @@ export class FilesService implements OnModuleInit {
       return { dto: dto as FileDto, key: created.storageKey };
     });
     const { sizeBytes } = input;
-    const upload = await this.storage.presignUpload(file.key, { mimeType, sizeBytes });
+    const upload = await this.storage.presignUpload(file.key, {
+      filename: file.dto.filename,
+      mimeType,
+      sizeBytes,
+    });
     return { file: file.dto, upload };
   }
 

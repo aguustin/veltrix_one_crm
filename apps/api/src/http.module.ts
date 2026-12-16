@@ -9,10 +9,12 @@ import { loggerParams } from './core/logging/logging';
 import { OpenApiController } from './core/openapi/openapi.controller';
 import { AccessGuard } from './modules/access/access.guard';
 import { AccessModule } from './modules/access/access.module';
+import { ActivitiesModule } from './modules/activities/activities.module';
 import { AuditModule } from './modules/audit/audit.module';
 import { CollaborationModule } from './modules/collaboration/collaboration.module';
 import { CustomersModule } from './modules/customers/customers.module';
 import { CustomizationModule } from './modules/customization/customization.module';
+import { NotificationsModule } from './modules/notifications/notifications.module';
 import { AuthGuard } from './modules/platform/auth/auth.guard';
 import { PlatformModule } from './modules/platform/platform.module';
 import { SearchModule } from './modules/search/search.module';
@@ -27,6 +29,8 @@ export const DOMAIN_MODULES = [
   CustomizationModule,
   SearchModule,
   CustomersModule,
+  NotificationsModule,
+  ActivitiesModule,
   CollaborationModule,
 ];
 

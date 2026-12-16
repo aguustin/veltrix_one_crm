@@ -22,6 +22,7 @@ import { TimelineRecorder } from '../collaboration/timeline-recorder';
 import { CustomFieldsService } from '../customization/custom-fields.service';
 import { LookupsService } from '../customization/lookups.service';
 import { CustomerReader } from './customer-reader';
+import { refreshInteractionDates } from './interaction-dates';
 import { PartyAccess } from './party-access';
 import { invalid, nameColumns, PartyWriter, personName } from './party-writer';
 
@@ -42,6 +43,9 @@ interface Moved {
   tags: string[];
   noteLinks: string[];
   fileLinks: string[];
+  /** Ausentes en las fusiones anteriores al módulo de actividades. */
+  activityLinks?: string[];
+  activityParticipants?: string[];
   timeline: string[];
   relationships: { id: string; isPrimaryCompany: boolean; isPrimaryContact: boolean }[];
   children: string[];
@@ -132,12 +136,8 @@ export class MergeService {
             version: { increment: 1 },
           },
         });
-        await this.apply(tx, survivorId, survivor, collect(taken, merged), ctx.memberId, {
-          lastInteractionAt: latest(
-            survivor.party.lastInteractionAt,
-            merged.party.lastInteractionAt,
-          ),
-        });
+        await this.apply(tx, survivorId, survivor, collect(taken, merged), ctx.memberId);
+        await refreshInteractionDates(tx, [survivorId, mergedId]);
 
         const id = newId();
         await tx.mergeRecord.create({
@@ -265,6 +265,7 @@ export class MergeService {
           where: { recordAId, recordBId },
           data: { status: 'dismissed', resolvedBy: ctx.memberId, resolvedAt: now },
         });
+        await refreshInteractionDates(tx, [survivorId, mergedId]);
         await this.record(tx, 'merge_reverted', current.party, absorbed, { mergeId: id });
       },
       { timeoutMs: 60_000 },
@@ -308,7 +309,6 @@ export class MergeService {
     current: Snapshot,
     values: FieldValues,
     actor: string,
-    extra: Fields = {},
   ): Promise<void> {
     if (Object.keys(values.person).length > 0) {
       const person = await tx.person.update({
@@ -342,7 +342,6 @@ export class MergeService {
       where: { id },
       data: {
         ...(party as Prisma.PartyUncheckedUpdateInput),
-        ...extra,
         // Desde una copia guardada llega como texto.
         ...(customerSince === undefined
           ? {}
@@ -425,6 +424,22 @@ export class MergeService {
                           WHERE o.party_id = ${to}::uuid AND o.file_id = l.file_id)
       RETURNING l.id`,
     );
+    moved.activityLinks = ids(
+      await tx.$queryRaw`
+      UPDATE activity_link l SET party_id = ${to}::uuid WHERE l.party_id = ${from}::uuid
+         AND NOT EXISTS (SELECT 1 FROM activity_link o
+                          WHERE o.party_id = ${to}::uuid AND o.activity_id = l.activity_id)
+      RETURNING l.id`,
+    );
+    if (kind === 'person') {
+      moved.activityParticipants = ids(
+        await tx.$queryRaw`
+        UPDATE activity_participant p SET person_id = ${to}::uuid WHERE p.person_id = ${from}::uuid
+           AND NOT EXISTS (SELECT 1 FROM activity_participant o
+                            WHERE o.person_id = ${to}::uuid AND o.activity_id = p.activity_id)
+        RETURNING p.id`,
+      );
+    }
     moved.timeline = ids(
       await tx.$queryRaw`
       UPDATE timeline_entry_link l SET party_id = ${to}::uuid WHERE l.party_id = ${from}::uuid
@@ -510,6 +525,10 @@ export class MergeService {
       WHERE party_id = ${from}::uuid AND id = ANY(${moved.noteLinks}::uuid[])`;
     await tx.$executeRaw`UPDATE file_link SET party_id = ${to}::uuid
       WHERE party_id = ${from}::uuid AND id = ANY(${moved.fileLinks}::uuid[])`;
+    await tx.$executeRaw`UPDATE activity_link SET party_id = ${to}::uuid
+      WHERE party_id = ${from}::uuid AND id = ANY(${moved.activityLinks ?? []}::uuid[])`;
+    await tx.$executeRaw`UPDATE activity_participant SET person_id = ${to}::uuid
+      WHERE person_id = ${from}::uuid AND id = ANY(${moved.activityParticipants ?? []}::uuid[])`;
     await tx.$executeRaw`UPDATE timeline_entry_link SET party_id = ${to}::uuid
       WHERE party_id = ${from}::uuid AND entry_id = ANY(${moved.timeline}::uuid[])`;
     for (const { id, isPrimaryCompany, isPrimaryContact } of moved.relationships) {
@@ -584,6 +603,5 @@ export class MergeService {
   }
 }
 
-const latest = (a: Date | null, b: Date | null) => (a && b ? (a > b ? a : b) : (a ?? b));
 /** Misma forma que una copia guardada en JSON, para poder comparar. */
 const plain = (s: Snapshot) => JSON.parse(JSON.stringify(s)) as Snapshot;

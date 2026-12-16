@@ -25,6 +25,7 @@ import { RequirePermission } from '../../core/auth/access.decorators';
 import { ENV } from '../../core/config/config.module';
 import type { Env } from '../../core/config/env';
 import { ZodPipe } from '../../core/validation/zod.pipe';
+import { ActivitiesModule } from '../activities/activities.module';
 import { AuditModule } from '../audit/audit.module';
 import { CustomersModule } from '../customers/customers.module';
 import { CustomizationModule } from '../customization/customization.module';
@@ -124,7 +125,7 @@ export class CollaborationController {
 
 /** Línea de tiempo, notas y documentos. */
 @Module({
-  imports: [AuditModule, CustomizationModule, CustomersModule, TimelineModule],
+  imports: [ActivitiesModule, AuditModule, CustomizationModule, CustomersModule, TimelineModule],
   controllers: [CollaborationController],
   providers: [
     NotesService,

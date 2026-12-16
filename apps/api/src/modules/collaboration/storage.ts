@@ -13,6 +13,10 @@ import type { Env } from '../../core/config/env';
 const UPLOAD_SECONDS = 5 * 60;
 const DOWNLOAD_SECONDS = 60;
 
+/** Siempre como descarga: nunca se abre dentro del dominio del almacenamiento. */
+const attachment = (filename: string) =>
+  `attachment; filename*=UTF-8''${encodeURIComponent(filename).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)}`;
+
 export interface UploadTarget {
   url: string;
   headers: Record<string, string>;
@@ -20,7 +24,10 @@ export interface UploadTarget {
 
 /** Almacenamiento de objetos portable (D31): cualquier servicio compatible con S3. */
 export interface ObjectStorage {
-  presignUpload(key: string, file: { mimeType: string; sizeBytes: number }): Promise<UploadTarget>;
+  presignUpload(
+    key: string,
+    file: { filename: string; mimeType: string; sizeBytes: number },
+  ): Promise<UploadTarget>;
   presignDownload(key: string, file: { filename: string; mimeType: string }): Promise<string>;
   /** null si el objeto no existe. */
   size(key: string): Promise<number | null>;
@@ -54,20 +61,26 @@ export class S3Storage implements ObjectStorage {
 
   async presignUpload(
     key: string,
-    file: { mimeType: string; sizeBytes: number },
+    file: { filename: string; mimeType: string; sizeBytes: number },
   ): Promise<UploadTarget> {
+    // También se guarda con el objeto: no todos los servicios aplican el de la URL de descarga.
+    const disposition = attachment(file.filename);
     const command = new PutObjectCommand({
       Bucket: this.bucket,
       Key: key,
       ContentType: file.mimeType,
       ContentLength: file.sizeBytes,
+      ContentDisposition: disposition,
     });
     const url = await getSignedUrl(this.publicClient, command, {
       expiresIn: UPLOAD_SECONDS,
       // El tamaño y el tipo forman parte de la firma: no se puede subir otra cosa.
-      signableHeaders: new Set(['content-type', 'content-length', 'host']),
+      signableHeaders: new Set(['content-type', 'content-length', 'content-disposition', 'host']),
     });
-    return { url, headers: { 'content-type': file.mimeType } };
+    return {
+      url,
+      headers: { 'content-type': file.mimeType, 'content-disposition': disposition },
+    };
   }
 
   presignDownload(key: string, file: { filename: string; mimeType: string }): Promise<string> {
@@ -77,8 +90,7 @@ export class S3Storage implements ObjectStorage {
         Bucket: this.bucket,
         Key: key,
         ResponseContentType: file.mimeType,
-        // Siempre como descarga: nunca se abre dentro del dominio del almacenamiento.
-        ResponseContentDisposition: `attachment; filename*=UTF-8''${encodeURIComponent(file.filename)}`,
+        ResponseContentDisposition: attachment(file.filename),
       }),
       { expiresIn: DOWNLOAD_SECONDS },
     );

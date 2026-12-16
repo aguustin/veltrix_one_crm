@@ -15,6 +15,8 @@ export const OrganizationSettingsSchema = z.object({
   fiscalYearStartMonth: z.number().int(),
   /** ISO-8601: 1 = lunes … 7 = domingo. */
   weekStart: z.number().int(),
+  /** Recordatorio que proponen las actividades nuevas. null = ninguno. */
+  defaultReminderMinutes: z.number().int().nullable(),
   version: z.number().int(),
 });
 
@@ -25,6 +27,13 @@ export const UpdateOrganizationSettingsSchema = z
     timezone: z.string().min(1).max(64).optional(),
     fiscalYearStartMonth: z.number().int().min(1).max(12).optional(),
     weekStart: z.number().int().min(1).max(7).optional(),
+    defaultReminderMinutes: z
+      .number()
+      .int()
+      .min(0)
+      .max(60 * 24 * 28)
+      .nullable()
+      .optional(),
     version: z.number().int().positive(),
   })
   .strict();

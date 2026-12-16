@@ -128,7 +128,7 @@ export const UpdateTagSchema = z
   .strict();
 
 // ── Vistas guardadas ───────────────────────────────────────────
-export const ViewEntity = z.enum(['customers']);
+export const ViewEntity = z.enum(['customers', 'activities']);
 
 export const SavedViewConfigSchema = z
   .object({
@@ -184,6 +184,8 @@ export const LookupsSchema = z.object({
   customFields: z.array(CustomFieldSchema),
   /** Moneda base y habilitadas. */
   currencies: z.array(z.string()),
+  /** Para el formulario de actividades. */
+  defaultReminderMinutes: z.number().int().nullable(),
 });
 
 export type FieldEntity = z.infer<typeof FieldEntity>;

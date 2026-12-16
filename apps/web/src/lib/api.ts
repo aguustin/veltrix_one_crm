@@ -17,6 +17,8 @@ export async function callApi(
     body?: BodyInit | null;
     headers?: Record<string, string>;
     requestId?: string;
+    /** Reemplaza al límite de 15 s: para conexiones que quedan abiertas. */
+    signal?: AbortSignal;
   } = {},
 ): Promise<{ response: Response; session: Session } | null> {
   const fresh = await ensureFresh(session);
@@ -30,7 +32,7 @@ export async function callApi(
       'x-request-id': init.requestId ?? randomUUID(),
     },
     cache: 'no-store',
-    signal: AbortSignal.timeout(15_000),
+    signal: init.signal ?? AbortSignal.timeout(15_000),
   });
   return { response, session: fresh };
 }

@@ -12,12 +12,14 @@ import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import { useMemo } from 'react';
 import { Controller, useForm } from 'react-hook-form';
+import { useReminderText } from '@/components/activities/form';
 import { LoadError } from '@/components/load-error';
 import { api } from '@/lib/client-api';
 import { currencyOptions, monthName, timeZoneOptions, weekdayName } from '@/lib/intl';
 import { useErrors } from '@/lib/use-errors';
 
 const KEY = ['settings', 'organization'];
+const REMINDERS = [0, 5, 10, 15, 30, 60, 120, 1440];
 
 export function OrganizationSettingsPage() {
   const t = useTranslations();
@@ -49,6 +51,7 @@ const toForm = (s: OrganizationSettings): UpdateOrganizationSettings => ({
   timezone: s.timezone,
   fiscalYearStartMonth: s.fiscalYearStartMonth,
   weekStart: s.weekStart,
+  defaultReminderMinutes: s.defaultReminderMinutes,
   version: s.version,
 });
 
@@ -65,12 +68,17 @@ function OrganizationForm({ settings }: { settings: OrganizationSettings }) {
     defaultValues: toForm(settings),
   });
   const { errors, isDirty } = formState;
+  const reminderText = useReminderText();
+  const reminders = [...new Set([...REMINDERS, settings.defaultReminderMinutes ?? 0])].sort(
+    (a, b) => a - b,
+  );
   const save = useMutation({
     mutationFn: (body: UpdateOrganizationSettings) =>
       api<OrganizationSettings>('settings/organization', { method: 'PATCH', body }),
     onSuccess: (data) => {
       queryClient.setQueryData(KEY, data);
       void queryClient.invalidateQueries({ queryKey: ['settings', 'currencies'] });
+      void queryClient.invalidateQueries({ queryKey: ['lookups'] });
       toast({ title: t('common.saved') });
       router.refresh();
     },
@@ -152,6 +160,25 @@ function OrganizationForm({ settings }: { settings: OrganizationSettings }) {
               {Array.from({ length: 7 }, (_, i) => (
                 <option key={i} value={i + 1}>
                   {weekdayName(i + 1, locale)}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field
+            label={t('organization.defaultReminder')}
+            hint={t('organization.defaultReminderHint')}
+            error={fieldError(errors.defaultReminderMinutes)}
+          >
+            <Select
+              {...register('defaultReminderMinutes', {
+                setValueAs: (v: string | number | null) =>
+                  v === '' || v === null ? null : Number(v),
+              })}
+            >
+              <option value="">{t('activities.noReminders')}</option>
+              {reminders.map((m) => (
+                <option key={m} value={m}>
+                  {reminderText(m, false)}
                 </option>
               ))}
             </Select>

@@ -27,6 +27,18 @@ export interface UiLabels {
   addFilter: string;
   apply: string;
   notifications: string;
+  editCell: (column: string) => string;
+  moveUp: (name: string) => string;
+  moveDown: (name: string) => string;
+  edit: string;
+  save: string;
+  empty: string;
+  bold: string;
+  italic: string;
+  bulletList: string;
+  orderedList: string;
+  link: string;
+  linkUrl: string;
 }
 
 const LabelsContext = createContext<UiLabels | null>(null);

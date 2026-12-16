@@ -27,6 +27,15 @@ export const DomainEventType = {
   partyMerged: 'party.merged',
   partyMergeReverted: 'party.merge_reverted',
   fileUploaded: 'file.uploaded',
+  activityCreated: 'activity.created',
+  activityUpdated: 'activity.updated',
+  activityAssigned: 'activity.assigned',
+  activityCompleted: 'activity.completed',
+  activityReopened: 'activity.reopened',
+  activityCancelled: 'activity.cancelled',
+  activityOverdue: 'activity.overdue',
+  activityDeleted: 'activity.deleted',
+  activityRestored: 'activity.restored',
 } as const;
 
 export type DomainEventType = (typeof DomainEventType)[keyof typeof DomainEventType];

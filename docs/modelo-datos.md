@@ -42,6 +42,8 @@ activity_link (
 )
 ```
 
+Cada etapa agrega su columna. En E2 sólo existe `party_id`, obligatoria; pasa a nullable con el `CHECK` cuando llegue el segundo tipo de registro (E4).
+
 Ventaja frente a `(entity_type, entity_id)`: integridad referencial real, `ON DELETE` correcto e índices por FK. Costo: agregar un tipo de registro vinculable requiere una migración (aceptable: el conjunto es estable).
 
 ### 1.4. Campos personalizados
@@ -49,7 +51,7 @@ Ventaja frente a `(entity_type, entity_id)`: integridad referencial real, `ON DE
 - Definición en `custom_field_definition`; valores en `custom_fields jsonb` de la entidad, con clave = `key` inmutable de la definición.
 - Selección simple/múltiple guarda **ids de opción** (estables ante renombres).
 - Validación en la capa de aplicación contra la definición (tipo, obligatoriedad, opciones).
-- Índice GIN `jsonb_path_ops` por tabla; índices de expresión para campos marcados "filtrables" de uso intensivo (creados por migración operativa cuando se justifique).
+- Sin índice GIN: con RLS, PostgreSQL no puede usarlo ([arquitectura.md §7](arquitectura.md#7-multi-tenancy)). Si un campo filtrable lo justifica, se crea un índice de expresión.
 - Campo archivado: deja de mostrarse; los valores se conservan hasta purga explícita.
 
 ---
@@ -144,7 +146,7 @@ Cardinalidades: Member N:1 Role · Member N:M Team · Role 1:N RolePermission ·
 
 **Company** (1:1 Party, PK = `party_id`, `kind = company`)
 - `legal_name`, `tax_id`, `tax_id_type`, `domain citext`, `website`, `size_id → ListValue`, `structure_type` (group | company | branch | business_unit), `parent_company_id → Company null`.
-- Restricciones: sin ciclos en `parent_company_id` (validación en aplicación + profundidad máx. 6); `tax_id` único por organización cuando no es nulo y no está eliminado (índice parcial; configurable si hay casos legítimos, `D32`).
+- Restricciones: sin ciclos en `parent_company_id` (validación en aplicación + profundidad máx. 6); `tax_id` único por organización cuando no es nulo y no está eliminado, salvo en sucursales y unidades de negocio (índice parcial, `D32`).
 
 **Person** (1:1 Party, `kind = person`)
 - `first_name`, `last_name`, `job_title` (cargo general), `social_profiles jsonb`, `communication_consent jsonb` (`D15`).
@@ -252,19 +254,19 @@ Reglas: sólo una propuesta `accepted` por oportunidad (índice parcial); acepta
 **Activity**
 - `type` (call | meeting | email | task), `category_id → ListValue(activity_category)`, `subject`, `description` (rico).
 - `status` (planned | completed | cancelled), `priority` (low | normal | high).
-- Tiempo: `due_at` (tareas), `original_due_at` (primer vencimiento asignado, que no cambia al reprogramar; base de K29), `start_at`, `end_at`, `all_day`, `timezone`, `duration_minutes`.
+- Tiempo: `due_at` (momento desde el que está vencida; en una reunión, su fin), `original_due_at` (primer vencimiento asignado, que no cambia al reprogramar; base de K29), `start_at`, `end_at`, `all_day`, `timezone`, `duration_minutes`.
 - `direction` (inbound | outbound | null) para llamadas/correos, `outcome_id → ListValue`, `location`.
 - `owner_id` (responsable), `assigned_by null`, `team_id null`, `completed_at`, `completed_by`.
 - `recurrence_id → ActivityRecurrence null`, `recurrence_date null`, `is_recurrence_exception`.
 - `source` (manual | automation | import | sync | system), `automation_run_id null`, `email_message_id null` (P2).
 - `custom_fields`.
 - Restricciones: `completed` ⇒ `completed_at` no nulo; `meeting` ⇒ `start_at` y `end_at`; `task` ⇒ `due_at` o sin fecha permitido.
-- "Vencida" es derivado: `status = planned AND coalesce(due_at, end_at) < now()`.
+- "Vencida" es derivado: `status = planned AND due_at < now()`. `overdue_notified_at` evita repetir el aviso.
 
 **ActivityLink**: patrón §1.3 (party, lead, opportunity, proposal, contracted_service) + `is_primary`. Una actividad tiene ≥ 1 vínculo salvo tareas personales (`D34`).
 **ActivityParticipant**: `activity_id`, `member_id null` | `person_id null` | `email null` (exactamente uno), `response` (pending | accepted | declined | null).
-**ActivityRecurrence**: `rrule` (RFC 5545), `dtstart`, `until null`, `count null`, `timezone`, `template jsonb` (datos de la actividad base), `generated_until date`.
-**Reminder**: `activity_id`, `member_id`, `remind_at`, `channel` (in_app | email | push), `status` (pending | sent | cancelled), `sent_at`.
+**ActivityRecurrence**: `rrule` (RFC 5545), `dtstart`, `until null`, `count null`, `timezone`, `template jsonb` (datos de la actividad base), `generated_until date`, `ended_at null` (serie eliminada).
+**Reminder**: `activity_id`, `member_id`, `minutes_before`, `remind_at` (se recalcula al reprogramar), `status` (pending | sent | cancelled), `sent_at`. El canal lo deciden las preferencias.
 **ActivityTemplate**: `name`, `type`, `category_id`, `subject`, `description`, `duration_minutes`, `priority`, `default_due_offset_days`.
 
 ### 3.10. Colaboración, etiquetas y línea de tiempo
@@ -274,7 +276,7 @@ Reglas: sólo una propuesta `accepted` por oportunidad (índice parcial); acepta
 **Mention**: `source_type` (note | comment | activity), `source_id`, `mentioned_member_id`, `notified_at`.
 **File**: `storage_key`, `filename`, `mime_type`, `size_bytes`, `sha256`, `scan_status` (pending | clean | infected | failed), `kind` (upload | generated_pdf | import_source | export_result | template_asset), `visibility` (normal | restricted), `uploaded_by`. **FileLink**: patrón §1.3.
 **Tag**: `name` (único por organización, case-insensitive), `color`, `entity_scope text[]` (entidades donde se ofrece). **TagAssignment**: `tag_id` + vínculo tipado (party, lead, opportunity, proposal, product). Único por `(tag, registro)`.
-**TimelineEntry** (particionada por mes): `occurred_at`, `entry_type` (created | updated_key_fields | owner_changed | stage_changed | status_changed | converted | merged | activity_logged | activity_completed | note_added | file_added | proposal_version_sent | proposal_decided | email_sent | email_received | service_renewed | automation_action | …), `actor_type` (member | system | automation | import | integration), `actor_id`, `source_type`, `source_id`, `payload jsonb` (datos para renderizar sin consultas extra), `author_private_member_id null` (para notas privadas).
+**TimelineEntry** (preparada para particionarse por mes): `occurred_at`, `entry_type` (created | updated_key_fields | owner_changed | stage_changed | status_changed | converted | merged | activity_logged | activity_completed | note_added | file_added | proposal_version_sent | proposal_decided | email_sent | email_received | service_renewed | automation_action | …), `actor_type` (member | system | automation | import | integration), `actor_id`, `source_type`, `source_id`, `payload jsonb` (datos para renderizar sin consultas extra), `author_private_member_id null` (para notas privadas).
 **TimelineEntryLink**: patrón §1.3; una entrada aparece en varias fichas (p. ej., una llamada en la oportunidad, la empresa y el contacto).
 
 ### 3.11. Ciclo de vida y renovaciones (P2)
@@ -320,11 +322,11 @@ Cardinalidades: Party 1:N ContractedService · ContractedService 1:N ServiceTerm
 
 **AuditLog** (append-only, particionada por mes): `occurred_at`, `actor_type`, `actor_id`, `category`, `action` (create | update | delete | restore | merge | transfer | convert | win | lose | permission_change | export | import | login_event | …), `entity_type`, `entity_id`, `changes jsonb` (`{campo: [anterior, nuevo]}`), `context jsonb` (origen, regla, importación), `request_id`, `ip`, `user_agent`.
 **DomainEvent** (particionada): `event_type`, `schema_version`, `entity_type`, `entity_id`, `actor`, `payload jsonb`, `occurred_at`, `dispatched_at`.
-**Notification**: `recipient_id → Member`, `type`, vínculo tipado opcional, `title_key`, `params jsonb`, `read_at`, `dedupe_key`, `group_key`, `group_count`, `digest_status` (none | pending | included).
+**Notification**: `recipient_id → Member`, `type`, vínculo tipado opcional, `title_key`, `params jsonb`, `read_at`, `dedupe_key`, `group_key`, `group_count`, `parent_id null` (notificación que la agrupa), `in_app` (false: sólo correo), `digest_status` (none | pending | included; E13).
 **NotificationDelivery**: `notification_id`, `channel`, `status`, `sent_at`, `error`.
 **NotificationPreference**: `member_id`, `notification_type`, `channel`, `frequency` (immediate | daily | weekly | off). Valores por defecto de organización con `member_id` nulo.
 **PushSubscription** (P2): `member_id`, `endpoint`, `keys jsonb`, `user_agent`, `last_used_at`.
-**SearchDocument**: `entity_type`, `entity_id`, `title`, `subtitle`, `search_vector tsvector`, `trigram_text`, `owner_id`, `team_id`, `updated_at`. Único `(organization_id, entity_type, entity_id)`.
+**SearchDocument**: `entity_type`, `entity_id`, `title`, `subtitle`, texto normalizado para trigramas, `owner_id`, `team_id`, `updated_at`. Único `(organization_id, entity_type, entity_id)`.
 **ImportJob**: `entity_type`, `source_file_id`, `status` (uploaded | mapping | validating | ready | running | completed | failed | cancelled | reverted), `mapping jsonb`, `options jsonb` (clave de coincidencia, estrategia, valores por defecto, etiqueta), contadores (`total`, `created`, `updated`, `skipped`, `failed`), `error_report_file_id`, `started_at`, `finished_at`, `reverted_at`.
 **ImportRow**: `import_job_id`, `row_number`, `raw jsonb`, `normalized jsonb`, `status` (valid | invalid | duplicate | created | updated | skipped | failed), `errors jsonb`, `target_entity_id`. Retención 30 días.
 **ImportMappingTemplate**: `entity_type`, `name`, `mapping jsonb`, `owner_id`.
@@ -450,8 +452,7 @@ erDiagram
 | activity_link y otros vínculos | por cada FK tipada | Línea de tiempo y listas relacionadas |
 | timeline_entry_link | `(organization_id, <fk>, occurred_at DESC)` | Línea de tiempo |
 | audit_log | `(organization_id, entity_type, entity_id, occurred_at DESC)`, `(organization_id, occurred_at DESC)`, `(organization_id, actor_id, occurred_at)` | Historial y consulta |
-| search_document | GIN `search_vector`, GIN trigram `trigram_text` | Búsqueda |
-| custom_fields (cada tabla) | GIN `jsonb_path_ops` | Filtros por campos personalizados |
+| search_document | GIN de trigramas sobre el texto normalizado | Búsqueda |
 | notification | `(organization_id, recipient_id, read_at, created_at DESC)` | Bandeja |
 
 ---

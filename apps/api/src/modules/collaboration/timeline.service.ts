@@ -10,6 +10,7 @@ import { decodeCursor, InvalidCursorError, toPage } from '@crm/shared';
 import type { Tx } from '../../core/db/prisma.service';
 import { TenantDb } from '../../core/db/tenant-db';
 import type { AccessContext } from '../access/access.service';
+import { ActivityReader } from '../activities/activity-reader';
 import { PartyAccess } from '../customers/party-access';
 import { LookupsService } from '../customization/lookups.service';
 import { FilesService } from './files.service';
@@ -39,6 +40,7 @@ export class TimelineService {
     private readonly lookups: LookupsService,
     private readonly notes: NotesService,
     private readonly files: FilesService,
+    private readonly activities: ActivityReader,
   ) {}
 
   list(partyId: string, query: TimelineQuery): Promise<TimelinePage> {
@@ -65,6 +67,7 @@ export class TimelineService {
       });
       const notes = new Map((await this.notes.toDto(tx, ctx, noteRows, can)).map((n) => [n.id, n]));
       const files = new Map((await this.files.toDto(tx, ctx, fileRows, can)).map((f) => [f.id, f]));
+      const activities = await this.activities.byIds(tx, ctx, ids('activity'));
       const members = await this.lookups.memberRefs(
         tx,
         page.items.filter((r) => r.actorType === 'member').map((r) => r.actorId),
@@ -75,8 +78,12 @@ export class TimelineService {
         items: page.items.flatMap((r): TimelineEntryDto[] => {
           const note = r.sourceType === 'note' ? notes.get(r.sourceId ?? '') : undefined;
           const file = r.sourceType === 'file' ? files.get(r.sourceId ?? '') : undefined;
-          // Nota o archivo eliminado, o que no puede ver.
-          if ((r.sourceType === 'note' && !note) || (r.sourceType === 'file' && !file)) return [];
+          const activity =
+            r.sourceType === 'activity' ? activities.get(r.sourceId ?? '') : undefined;
+          // El origen se eliminó o no puede verlo.
+          if (['note', 'file', 'activity'].includes(r.sourceType ?? '')) {
+            if (!note && !file && !activity) return [];
+          }
           const other = r.partyId !== partyId;
           if (other && file?.visibility === 'restricted') return [];
           const own = note?.author.id === ctx.memberId;
@@ -91,6 +98,7 @@ export class TimelineService {
               customer: other ? { id: r.partyId, name: related.get(r.partyId) ?? '' } : null,
               note: note ? (other && !own ? { ...note, can: readOnly } : note) : null,
               file: file ? (other ? { ...file, canDelete: false } : file) : null,
+              activity: activity ?? null,
             },
           ];
         }),

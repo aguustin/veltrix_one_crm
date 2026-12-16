@@ -2,11 +2,11 @@
 
 import { buttonClass, cn } from '@crm/ui';
 import { Plus } from 'lucide-react';
-import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { Menu, MenuItem } from '@crm/ui';
 import { useSession } from '@/components/session';
 import { CREATE_ACTIONS } from '@/lib/navigation';
+import { useCreate } from './use-create';
 
 /** Crear (+): en el encabezado y, en móvil, como botón flotante. Se oculta si no hay qué crear. */
 export function CreateMenu({
@@ -21,7 +21,7 @@ export function CreateMenu({
   onOpenChange?: (open: boolean) => void;
 }) {
   const t = useTranslations('header');
-  const router = useRouter();
+  const create = useCreate();
   const { can } = useSession();
   const actions = CREATE_ACTIONS.filter((a) => can(a.permission));
   if (actions.length === 0) return null;
@@ -49,7 +49,7 @@ export function CreateMenu({
       }
     >
       {actions.map((a) => (
-        <MenuItem key={a.id} onSelect={() => router.push(a.href)}>
+        <MenuItem key={a.id} onSelect={() => create(a)}>
           {t(a.label)}
         </MenuItem>
       ))}

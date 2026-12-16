@@ -8,4 +8,7 @@ export * from './settings';
 export * from './filters';
 export * from './customization';
 export * from './customers';
+export * from './rich-text';
+export * from './activities';
 export * from './collaboration';
+export * from './notifications';

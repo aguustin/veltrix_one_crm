@@ -1,0 +1,232 @@
+'use client';
+
+import { Bold } from '@tiptap/extension-bold';
+import { Document } from '@tiptap/extension-document';
+import { HardBreak } from '@tiptap/extension-hard-break';
+import { Italic } from '@tiptap/extension-italic';
+import { Link } from '@tiptap/extension-link';
+import { BulletList, ListItem, ListKeymap, OrderedList } from '@tiptap/extension-list';
+import { Paragraph } from '@tiptap/extension-paragraph';
+import { Text } from '@tiptap/extension-text';
+import { Placeholder, UndoRedo } from '@tiptap/extensions';
+import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
+import {
+  BoldIcon,
+  ItalicIcon,
+  LinkIcon,
+  ListIcon,
+  ListOrderedIcon,
+  type LucideIcon,
+} from 'lucide-react';
+import { Fragment, useState, type ReactNode } from 'react';
+import { cn } from '../cn';
+import { useUiLabels } from '../provider';
+import { Button, IconButton } from './button';
+import { Input } from './field';
+
+/** Documento JSON con párrafos, listas, negrita, cursiva y enlaces. */
+export interface RichTextDoc {
+  type: string;
+  attrs?: Record<string, unknown>;
+  text?: string;
+  marks?: { type: string; attrs?: Record<string, unknown> }[];
+  content?: RichTextDoc[];
+}
+
+const bodyClass = cn(
+  'text-sm break-words [&_li>p]:my-0 [&_ol]:my-1 [&_ol]:list-decimal [&_ol]:pl-5 [&_p+p]:mt-2',
+  '[&_ul]:my-1 [&_ul]:list-disc [&_ul]:pl-5 [&_a]:text-accent-ink [&_a]:underline',
+);
+const SAFE_LINK = /^(https?:\/\/|mailto:|tel:)/i;
+
+/** Completa el protocolo de lo que escribe una persona. null si no es un enlace admitido. */
+const toHref = (value: string): string | null => {
+  const text = value.trim();
+  if (!text) return null;
+  const href = SAFE_LINK.test(text)
+    ? text
+    : text.includes('@') && !text.includes('/')
+      ? `mailto:${text}`
+      : `https://${text}`;
+  return URL.canParse(href) ? href : null;
+};
+
+export function RichTextEditor({
+  label,
+  placeholder,
+  initial,
+  autoFocus,
+  onChange,
+  onSubmit,
+}: {
+  label: string;
+  placeholder?: string;
+  initial?: RichTextDoc;
+  autoFocus?: boolean;
+  onChange: (doc: RichTextDoc, isEmpty: boolean) => void;
+  /** Ctrl/⌘ Enter. */
+  onSubmit?: () => void;
+}) {
+  const labels = useUiLabels();
+  const [link, setLink] = useState<string | null>(null);
+  const editor = useEditor({
+    immediatelyRender: false,
+    autofocus: autoFocus ? 'end' : false,
+    content: initial,
+    extensions: [
+      Document,
+      Paragraph,
+      Text,
+      Bold,
+      Italic,
+      HardBreak,
+      BulletList,
+      OrderedList,
+      ListItem,
+      ListKeymap,
+      UndoRedo,
+      Link.configure({ openOnClick: false, isAllowedUri: (url) => SAFE_LINK.test(url ?? '') }),
+      Placeholder.configure({ placeholder: placeholder ?? '' }),
+    ],
+    editorProps: {
+      attributes: {
+        role: 'textbox',
+        'aria-multiline': 'true',
+        'aria-label': label,
+        class: cn(bodyClass, 'min-h-20 px-3 py-2 outline-none'),
+      },
+    },
+    onUpdate: ({ editor: e }) => onChange(e.getJSON() as RichTextDoc, e.getText().trim() === ''),
+  });
+  const active = useEditorState({
+    editor,
+    selector: ({ editor: e }) => ({
+      bold: e?.isActive('bold') ?? false,
+      italic: e?.isActive('italic') ?? false,
+      bulletList: e?.isActive('bulletList') ?? false,
+      orderedList: e?.isActive('orderedList') ?? false,
+      link: e?.isActive('link') ?? false,
+    }),
+  });
+
+  const tools: { id: keyof NonNullable<typeof active>; icon: LucideIcon; run: () => void }[] = [
+    { id: 'bold', icon: BoldIcon, run: () => editor?.chain().focus().toggleBold().run() },
+    { id: 'italic', icon: ItalicIcon, run: () => editor?.chain().focus().toggleItalic().run() },
+    {
+      id: 'bulletList',
+      icon: ListIcon,
+      run: () => editor?.chain().focus().toggleBulletList().run(),
+    },
+    {
+      id: 'orderedList',
+      icon: ListOrderedIcon,
+      run: () => editor?.chain().focus().toggleOrderedList().run(),
+    },
+    {
+      id: 'link',
+      icon: LinkIcon,
+      run: () => setLink((editor?.getAttributes('link').href as string | undefined) ?? ''),
+    },
+  ];
+  const applyLink = () => {
+    const chain = editor?.chain().focus().extendMarkRange('link');
+    const href = toHref(link ?? '');
+    if (!href) chain?.unsetLink().run();
+    else if (editor?.state.selection.empty && !active?.link)
+      chain
+        ?.insertContent({
+          type: 'text',
+          text: link ?? '',
+          marks: [{ type: 'link', attrs: { href } }],
+        })
+        .run();
+    else chain?.setLink({ href }).run();
+    setLink(null);
+  };
+
+  return (
+    <div
+      className="border-line-control has-[.ProseMirror-focused]:outline-accent bg-surface rounded-sm border has-[.ProseMirror-focused]:outline-2"
+      onKeyDownCapture={(e) => {
+        if (e.key !== 'Enter' || !(e.ctrlKey || e.metaKey) || !onSubmit) return;
+        e.preventDefault();
+        e.stopPropagation();
+        onSubmit();
+      }}
+    >
+      <div className="border-line flex items-center gap-0.5 border-b p-1">
+        {tools.map(({ id, icon, run }) => (
+          <IconButton
+            key={id}
+            icon={icon}
+            size="sm"
+            label={labels[id]}
+            aria-pressed={active?.[id] ?? false}
+            onClick={run}
+            className={cn(active?.[id] && 'bg-muted text-ink')}
+          />
+        ))}
+      </div>
+      {link !== null ? (
+        <div className="border-line flex items-center gap-2 border-b p-2">
+          <Input
+            autoFocus
+            aria-label={labels.linkUrl}
+            placeholder={'https://'}
+            value={link}
+            onChange={(e) => setLink(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                applyLink();
+              } else if (e.key === 'Escape') {
+                e.stopPropagation();
+                setLink(null);
+              }
+            }}
+          />
+          <Button onClick={applyLink}>{labels.apply}</Button>
+        </div>
+      ) : null}
+      <EditorContent editor={editor} />
+    </div>
+  );
+}
+
+/** Muestra un documento con elementos de React: nunca se interpreta HTML. */
+export function RichText({ doc, className }: { doc: RichTextDoc; className?: string }) {
+  return <div className={cn(bodyClass, className)}>{renderAll(doc.content)}</div>;
+}
+
+const renderAll = (nodes: RichTextDoc[] = []): ReactNode =>
+  nodes.map((node, i) => <Fragment key={i}>{renderNode(node)}</Fragment>);
+
+function renderNode(node: RichTextDoc): ReactNode {
+  switch (node.type) {
+    case 'text':
+      return (node.marks ?? []).reduce<ReactNode>((inner, mark) => {
+        if (mark.type === 'bold') return <strong>{inner}</strong>;
+        if (mark.type === 'italic') return <em>{inner}</em>;
+        const href = mark.attrs?.href;
+        return mark.type === 'link' && typeof href === 'string' && SAFE_LINK.test(href) ? (
+          <a href={href} target="_blank" rel="noopener noreferrer nofollow">
+            {inner}
+          </a>
+        ) : (
+          inner
+        );
+      }, node.text);
+    case 'hardBreak':
+      return <br />;
+    case 'paragraph':
+      return <p>{node.content?.length ? renderAll(node.content) : <br />}</p>;
+    case 'bulletList':
+      return <ul>{renderAll(node.content)}</ul>;
+    case 'orderedList':
+      return <ol>{renderAll(node.content)}</ol>;
+    case 'listItem':
+      return <li>{renderAll(node.content)}</li>;
+    default:
+      return renderAll(node.content);
+  }
+}

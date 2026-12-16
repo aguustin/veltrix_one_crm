@@ -72,6 +72,12 @@ const EnvShape = z.object({
   CLAMAV_HOST: z.string().min(1).default('localhost'),
   CLAMAV_PORT: z.coerce.number().int().positive().default(3310),
 
+  // ── Correo del sistema ──
+  SMTP_URL: z.string().url().default('smtp://localhost:1025'),
+  MAIL_FROM: z.string().min(3).default('Veltrix One CRM <crm@localhost>'),
+  /** Dirección pública de la interfaz: la usan los enlaces de los correos. */
+  WEB_BASE_URL: z.string().url().default('http://localhost:3000'),
+
   /** Plazo de la papelera y para deshacer fusiones (D13). */
   TRASH_RETENTION_DAYS: z.coerce.number().int().min(1).max(365).default(30),
 });
@@ -81,6 +87,7 @@ export const EnvSchema = EnvShape.superRefine((env, ctx) => {
   const fail = (path: string, message: string) =>
     ctx.addIssue({ code: 'custom', path: [path], message });
   if (env.FILE_SCANNER === 'none') fail('FILE_SCANNER', 'el análisis de archivos es obligatorio');
+  if (env.SMTP_URL === 'smtp://localhost:1025') fail('SMTP_URL', 'falta el servidor de correo');
   if (env.S3_SECRET_KEY === 'crm-dev-secret') fail('S3_SECRET_KEY', 'credencial de desarrollo');
 });
 

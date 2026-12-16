@@ -339,8 +339,14 @@ export class CustomersJobs implements OnModuleInit {
   }
 
   /** Las notas y archivos que quedan sin registro los elimina el módulo de colaboración. */
-  private async purgeIds(tx: Tx, ids: string[]): Promise<number> {
-    if (ids.length === 0) return 0;
+  private async purgeIds(tx: Tx, requested: string[]): Promise<number> {
+    if (requested.length === 0) return 0;
+    // Los absorbidos por una fusión se van con el registro que los absorbió.
+    const absorbed = await tx.party.findMany({
+      where: { mergedIntoId: { in: requested } },
+      select: { id: true },
+    });
+    const ids = [...new Set([...requested, ...absorbed.map((r) => r.id)])];
     await tx.company.updateMany({
       where: { parentCompanyId: { in: ids } },
       data: { parentCompanyId: null },
@@ -351,6 +357,14 @@ export class CustomersJobs implements OnModuleInit {
     });
     await tx.duplicateCandidate.deleteMany({
       where: { OR: [{ recordAId: { in: ids } }, { recordBId: { in: ids } }] },
+    });
+    // Su copia para deshacer la fusión tampoco puede sobrevivir al registro.
+    await tx.mergeRecord.deleteMany({
+      where: { OR: [{ survivorId: { in: ids } }, { mergedId: { in: ids } }] },
+    });
+    // Una actividad sin ninguno de sus registros pasaría por tarea personal.
+    await tx.activity.deleteMany({
+      where: { links: { some: { partyId: { in: ids } }, none: { partyId: { notIn: ids } } } },
     });
     await this.search.remove(tx, 'party', ids);
     const { count } = await tx.party.deleteMany({ where: { id: { in: ids } } });

@@ -1,0 +1,111 @@
+import { z } from 'zod';
+import { CustomerRefSchema } from './customers';
+import { pageSchema } from './pagination';
+
+const Id = z.string().uuid();
+
+/** Tipos de aviso (docs/arquitectura.md §13). Cada etapa agrega los suyos. */
+export const NotificationType = z.enum([
+  'record_assigned',
+  'activity_assigned',
+  'activity_reminder',
+  'activity_overdue',
+  'team_activity_overdue',
+]);
+export const NotificationChannel = z.enum(['in_app', 'email']);
+/** Los resúmenes diario y semanal llegan en E13. */
+export const NotificationFrequency = z.enum(['immediate', 'off']);
+
+export type NotificationType = z.infer<typeof NotificationType>;
+export type NotificationChannel = z.infer<typeof NotificationChannel>;
+export type NotificationFrequency = z.infer<typeof NotificationFrequency>;
+
+type Defaults = Record<NotificationChannel, NotificationFrequency>;
+
+/** Valores iniciales. Cada organización puede cambiarlos y cada usuario, los suyos. */
+export const NOTIFICATION_DEFAULTS: Record<NotificationType, Defaults> = {
+  record_assigned: { in_app: 'immediate', email: 'immediate' },
+  activity_assigned: { in_app: 'immediate', email: 'immediate' },
+  activity_reminder: { in_app: 'immediate', email: 'off' },
+  activity_overdue: { in_app: 'immediate', email: 'off' },
+  /** Sólo para supervisores: es opcional, así que empieza desactivado. */
+  team_activity_overdue: { in_app: 'off', email: 'off' },
+};
+/** Solapa "Asignaciones" de la bandeja. */
+export const ASSIGNMENT_NOTIFICATIONS: readonly NotificationType[] = [
+  'record_assigned',
+  'activity_assigned',
+];
+
+export const NotificationSchema = z.object({
+  id: Id,
+  type: NotificationType,
+  /** Texto a mostrar: clave del catálogo `notifications.items`. */
+  titleKey: z.string(),
+  params: z.record(z.unknown()),
+  /** Hechos que reúne. Con más de uno enlaza al listado. */
+  count: z.number().int(),
+  /** null: se eliminó o quien lee ya no tiene acceso. */
+  subject: z
+    .discriminatedUnion('kind', [
+      z.object({ kind: z.literal('customer'), customer: CustomerRefSchema }),
+      z.object({
+        kind: z.literal('activity'),
+        id: Id,
+        title: z.string(),
+        at: z.string().nullable(),
+        allDay: z.boolean(),
+        timezone: z.string(),
+        customer: CustomerRefSchema.nullable(),
+      }),
+    ])
+    .nullable(),
+  readAt: z.string().nullable(),
+  createdAt: z.string(),
+});
+export const NotificationPageSchema = pageSchema(NotificationSchema);
+
+export const NotificationQuerySchema = z.object({
+  filter: z.enum(['all', 'unread', 'assignments']).default('all'),
+  cursor: z.string().max(2000).optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(30),
+});
+export const MarkNotificationSchema = z.object({ read: z.boolean() }).strict();
+export const UnreadCountSchema = z.object({ unread: z.number().int() });
+
+export const NotificationPreferenceSchema = z.object({
+  type: NotificationType,
+  channel: NotificationChannel,
+  frequency: NotificationFrequency,
+});
+/** Matriz completa. `isDefault`: sigue el valor de la organización. */
+export const NotificationPreferencesSchema = z.object({
+  items: z.array(NotificationPreferenceSchema.extend({ isDefault: z.boolean() })),
+});
+export const UpdateNotificationPreferencesSchema = z
+  .object({
+    items: z
+      .array(
+        NotificationPreferenceSchema.extend({
+          /** null: volver al valor de la organización. */
+          frequency: NotificationFrequency.nullable(),
+        }).strict(),
+      )
+      .min(1)
+      .max(50),
+  })
+  .strict();
+
+/**
+ * Señales de `GET /api/v1/stream`. No llevan datos: avisan qué volver a pedir, y cada lectura aplica
+ * el acceso vigente.
+ */
+export const StreamSignal = z.enum(['notifications', 'activities']);
+export type StreamSignal = z.infer<typeof StreamSignal>;
+
+export type NotificationDto = z.infer<typeof NotificationSchema>;
+export type NotificationPage = z.infer<typeof NotificationPageSchema>;
+export type NotificationQuery = z.infer<typeof NotificationQuerySchema>;
+export type NotificationPreferenceDto = z.infer<typeof NotificationPreferenceSchema>;
+export type NotificationPreferences = z.infer<typeof NotificationPreferencesSchema>;
+export type UpdateNotificationPreferences = z.infer<typeof UpdateNotificationPreferencesSchema>;

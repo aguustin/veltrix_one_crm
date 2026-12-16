@@ -326,7 +326,7 @@ export class DuplicatesService {
     if (keys.matchKey && keys.matchKey.length >= 3) {
       const similar = await tx.$queryRaw<{ party_id: string; score: number }[]>`
         SELECT party_id, score FROM app_similar_parties(
-          ${keys.kind}::party_kind, ${keys.matchKey}, ${keys.excludeId ?? null}::uuid, ${MAX_GROUP})`;
+          ${keys.kind}::party_kind, ${keys.matchKey}, ${keys.excludeId ?? null}::uuid, ${MAX_GROUP}::int)`;
       for (const { party_id: id, score } of similar) {
         // Sólo un nombre idéntico alcanza por sí solo para proponer el par.
         add([{ id }], 'name', score >= 0.999 ? WEIGHT.name : Math.round(score * 60));

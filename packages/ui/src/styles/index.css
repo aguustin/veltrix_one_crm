@@ -123,3 +123,12 @@
     transition-duration: 1ms !important;
   }
 }
+
+/* Texto de ayuda del editor de notas vacío. */
+.ProseMirror p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  color: var(--ink-3);
+  pointer-events: none;
+}

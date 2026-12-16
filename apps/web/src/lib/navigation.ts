@@ -109,24 +109,72 @@ export const visibleModules = ({ can, hasFeature }: AccessView): AppModule[] =>
 
 export interface CreateAction {
   id: string;
-  label: 'createTeam' | 'createRole';
-  href: string;
+  label:
+    | 'logCall'
+    | 'logMeeting'
+    | 'createTask'
+    | 'createNote'
+    | 'createCompany'
+    | 'createPerson'
+    | 'createTeam'
+    | 'createRole';
+  /** Página que abre, o diálogo que se muestra sin salir de la actual. */
+  target: { href: string } | { dialog: 'call' | 'meeting' | 'task' | 'note' };
   permission: PermissionKey;
 }
 
 /** Lo que se puede crear desde el encabezado. Cada etapa agrega sus entidades. */
 export const CREATE_ACTIONS: CreateAction[] = [
+  { id: 'call', label: 'logCall', target: { dialog: 'call' }, permission: 'activities.create' },
+  {
+    id: 'meeting',
+    label: 'logMeeting',
+    target: { dialog: 'meeting' },
+    permission: 'activities.create',
+  },
+  { id: 'task', label: 'createTask', target: { dialog: 'task' }, permission: 'activities.create' },
+  { id: 'note', label: 'createNote', target: { dialog: 'note' }, permission: 'customers.edit' },
+  {
+    id: 'company',
+    label: 'createCompany',
+    target: { href: '/customers?new=company' },
+    permission: 'customers.create',
+  },
+  {
+    id: 'person',
+    label: 'createPerson',
+    target: { href: '/customers?new=person' },
+    permission: 'customers.create',
+  },
   {
     id: 'team',
     label: 'createTeam',
-    href: '/settings/teams?new=1',
+    target: { href: '/settings/teams?new=1' },
     permission: 'users_teams.manage',
   },
-  { id: 'role', label: 'createRole', href: '/settings/roles/new', permission: 'roles.manage' },
+  {
+    id: 'role',
+    label: 'createRole',
+    target: { href: '/settings/roles/new' },
+    permission: 'roles.manage',
+  },
 ];
 
 export type SettingsPage =
-  'me' | 'organization' | 'users' | 'teams' | 'roles' | 'overrides' | 'lists' | 'currencies';
+  | 'me'
+  | 'notifications'
+  | 'organization'
+  | 'orgNotifications'
+  | 'users'
+  | 'teams'
+  | 'roles'
+  | 'overrides'
+  | 'fields'
+  | 'lists'
+  | 'tags'
+  | 'templates'
+  | 'currencies'
+  | 'trash';
 
 export interface SettingsEntry {
   id: SettingsPage;
@@ -136,13 +184,24 @@ export interface SettingsEntry {
 }
 
 export const SETTINGS_GROUPS: { id: string; entries: SettingsEntry[] }[] = [
-  { id: 'personal', entries: [{ id: 'me', href: '/settings/me', anyOf: [] }] },
+  {
+    id: 'personal',
+    entries: [
+      { id: 'me', href: '/settings/me', anyOf: [] },
+      { id: 'notifications', href: '/settings/me/notifications', anyOf: [] },
+    ],
+  },
   {
     id: 'general',
     entries: [
       {
         id: 'organization',
         href: '/settings/organization',
+        anyOf: ['settings.organization.manage'],
+      },
+      {
+        id: 'orgNotifications',
+        href: '/settings/notifications',
         anyOf: ['settings.organization.manage'],
       },
     ],
@@ -164,8 +223,16 @@ export const SETTINGS_GROUPS: { id: string; entries: SettingsEntry[] }[] = [
   {
     id: 'data',
     entries: [
+      { id: 'fields', href: '/settings/fields', anyOf: ['settings.fields.manage'] },
       { id: 'lists', href: '/settings/lists', anyOf: ['settings.lists.manage'] },
+      { id: 'tags', href: '/settings/tags', anyOf: ['settings.lists.manage'] },
+      {
+        id: 'templates',
+        href: '/settings/activity-templates',
+        anyOf: ['settings.lists.manage'],
+      },
       { id: 'currencies', href: '/settings/currencies', anyOf: ['settings.currencies.manage'] },
+      { id: 'trash', href: '/settings/trash', anyOf: ['customers.delete'] },
     ],
   },
 ];

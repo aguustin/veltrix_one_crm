@@ -26,7 +26,7 @@ export class Scheduler {
       await this.queues
         .get(t.queue)
         .upsertJobScheduler(t.id, { every: t.everyMs }, { name: t.jobName });
-      this.logger.log(`Tarea programada ${t.id} cada ${Math.round(t.everyMs / 60000)} min`);
+      this.logger.log(`Tarea programada ${t.id} cada ${t.everyMs / 1000} s`);
     }
   }
 }

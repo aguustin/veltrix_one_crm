@@ -36,6 +36,16 @@ export class SystemDb {
       SELECT id, platform_org_id AS "platformOrgId", status FROM app_list_organizations()`;
   }
 
+  /** Organizaciones activas con trabajo vencido de ese tipo. */
+  async organizationsWithDueWork(
+    kind: 'reminders' | 'overdue' | 'deliveries',
+    now: Date,
+  ): Promise<string[]> {
+    const rows = await this.prisma.client.$queryRaw<{ id: string }[]>`
+      SELECT organization_id AS id FROM app_organizations_with_due_work(${kind}, ${now})`;
+    return rows.map((r) => r.id);
+  }
+
   async claimOutbox(limit: number, leaseSeconds: number): Promise<ClaimedEvent[]> {
     return this.prisma.client.$queryRaw`
       SELECT id, occurred_at AS "occurredAt", organization_id AS "organizationId", event_type AS "eventType"

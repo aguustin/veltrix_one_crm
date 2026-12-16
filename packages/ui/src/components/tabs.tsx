@@ -3,11 +3,14 @@
 import type { LucideIcon } from 'lucide-react';
 import { Tabs as RTabs, ToggleGroup } from 'radix-ui';
 import type { ReactNode } from 'react';
+import { cn } from '../cn';
 
 export interface TabItem {
   value: string;
   label: ReactNode;
   content: ReactNode;
+  /** Sólo por debajo de 1024 px. */
+  compactOnly?: boolean;
 }
 
 /** Pestañas de página o de ficha. Para cambiar de ruta se usan enlaces con `navTabClass`. */
@@ -32,7 +35,10 @@ export function Tabs({
           <RTabs.Trigger
             key={t.value}
             value={t.value}
-            className="text-ink-2 hover:text-ink data-[state=active]:border-accent data-[state=active]:text-ink h-9 border-b-2 border-transparent text-sm font-medium whitespace-nowrap focus-visible:-outline-offset-2"
+            className={cn(
+              'text-ink-2 hover:text-ink data-[state=active]:border-accent data-[state=active]:text-ink h-9 border-b-2 border-transparent text-sm font-medium whitespace-nowrap focus-visible:-outline-offset-2',
+              t.compactOnly && 'lg:hidden',
+            )}
           >
             {t.label}
           </RTabs.Trigger>

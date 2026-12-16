@@ -4,6 +4,25 @@ import {
   OpenApiGeneratorV31,
 } from '@asteasolutions/zod-to-openapi';
 import {
+  ActivityCountsSchema,
+  ActivityPageSchema,
+  ActivityQuerySchema,
+  ActivitySchema,
+  ActivityStatusSchema,
+  ActivityTemplateSchema,
+  CalendarMembersSchema,
+  CalendarQuerySchema,
+  CalendarSchema,
+  CreateActivitySchema,
+  CreateActivityTemplateSchema,
+  MarkNotificationSchema,
+  MyDaySchema,
+  NotificationPageSchema,
+  NotificationPreferencesSchema,
+  UnreadCountSchema,
+  UpdateActivitySchema,
+  UpdateActivityTemplateSchema,
+  UpdateNotificationPreferencesSchema,
   AccessMemberSchema,
   BulkCustomersSchema,
   BulkResultSchema,
@@ -288,6 +307,84 @@ export function buildOpenApiDocument(): object {
     ['get', '/files/{id}/download', 'URL de descarga', null, FileDownloadSchema],
     ['delete', '/files/{id}', 'Eliminar archivo', null, null],
     ['post', '/files/{id}/restore', 'Restaurar archivo', null, null],
+    [
+      'post',
+      '/activities/query',
+      'Listado de actividades',
+      ActivityQuerySchema,
+      ActivityPageSchema,
+    ],
+    ['get', '/activities/my-day', 'Mi día', null, MyDaySchema],
+    ['get', '/activities/counts', 'Vencidas y de hoy', null, ActivityCountsSchema],
+    ['post', '/activities/calendar', 'Calendario', CalendarQuerySchema, CalendarSchema],
+    ['get', '/activities/calendar/members', 'Calendarios visibles', null, CalendarMembersSchema],
+    ['post', '/activities', 'Programar o registrar', CreateActivitySchema, ActivitySchema],
+    ['get', '/activities/{id}', 'Detalle', null, ActivitySchema],
+    [
+      'patch',
+      '/activities/{id}',
+      'Editar una o varias repeticiones',
+      UpdateActivitySchema,
+      ActivitySchema,
+    ],
+    [
+      'post',
+      '/activities/{id}/status',
+      'Completar, reabrir o cancelar',
+      ActivityStatusSchema,
+      ActivitySchema,
+    ],
+    ['delete', '/activities/{id}', 'Enviar a la papelera', null, null],
+    ['post', '/activities/{id}/restore', 'Restaurar', null, null],
+    ['get', '/activities/{id}/history', 'Auditoría', null, pageSchema(HistoryEntrySchema)],
+    ['get', '/activity-templates', 'Plantillas', null, list(ActivityTemplateSchema)],
+    [
+      'post',
+      '/activity-templates',
+      'Crear plantilla',
+      CreateActivityTemplateSchema,
+      ActivityTemplateSchema,
+    ],
+    [
+      'patch',
+      '/activity-templates/{id}',
+      'Editar plantilla',
+      UpdateActivityTemplateSchema,
+      ActivityTemplateSchema,
+    ],
+    ['delete', '/activity-templates/{id}', 'Eliminar plantilla', null, null],
+    ['get', '/notifications', 'Bandeja', null, NotificationPageSchema],
+    ['get', '/notifications/unread', 'Cantidad sin leer', null, UnreadCountSchema],
+    ['post', '/notifications/read-all', 'Marcar todas como leídas', null, null],
+    ['put', '/notifications/{id}/read', 'Marcar leída o no leída', MarkNotificationSchema, null],
+    [
+      'get',
+      '/me/notification-preferences',
+      'Preferencias propias',
+      null,
+      NotificationPreferencesSchema,
+    ],
+    [
+      'put',
+      '/me/notification-preferences',
+      'Cambiar preferencias propias',
+      UpdateNotificationPreferencesSchema,
+      NotificationPreferencesSchema,
+    ],
+    [
+      'get',
+      '/settings/notifications',
+      'Valores de la organización',
+      null,
+      NotificationPreferencesSchema,
+    ],
+    [
+      'put',
+      '/settings/notifications',
+      'Cambiar valores de la organización',
+      UpdateNotificationPreferencesSchema,
+      NotificationPreferencesSchema,
+    ],
   ];
   for (const [method, path, summary, body, response] of routes) {
     const params = [...path.matchAll(/\{(\w+)\}/g)].map((m) => m[1] as string);
@@ -317,6 +414,14 @@ export function buildOpenApiDocument(): object {
       },
     });
   }
+
+  registry.registerPath({
+    method: 'get',
+    path: '/api/v1/stream',
+    summary: 'Señales en tiempo real (SSE): `notifications` y `activities`, sin datos',
+    security,
+    responses: { 200: { description: 'text/event-stream' } },
+  });
 
   for (const path of ['/health/live', '/health/ready']) {
     registry.registerPath({

@@ -5,7 +5,7 @@ import {
   type Preferences,
   type UpdatePreferences,
 } from '@crm/contracts';
-import { isValidTimeZone, resolveLocale } from '@crm/i18n';
+import { resolveLocale } from '@crm/i18n';
 import { AnyMember } from '../../../core/auth/access.decorators';
 import { requestContext } from '../../../core/context/request-context';
 import { TenantDb } from '../../../core/db/tenant-db';
@@ -35,10 +35,6 @@ export class MeController {
       const prefs = await this.preferences.get(tx, memberId);
       const settings = org.settings;
       const ent = (org.entitlements ?? {}) as StoredEntitlements;
-      const timezone =
-        [prefs.timezone, member.timezone, settings?.timezone].find(
-          (tz): tz is string => !!tz && isValidTimeZone(tz),
-        ) ?? 'UTC';
 
       return {
         member: {
@@ -57,12 +53,10 @@ export class MeController {
           defaultLocale: settings?.defaultLocale ?? resolveLocale(),
           timezone: settings?.timezone ?? 'UTC',
           baseCurrency: settings?.baseCurrency ?? null,
+          weekStart: settings?.weekStart ?? 1,
         },
         preferences: prefs,
-        effective: {
-          locale: resolveLocale(prefs.locale, member.locale, settings?.defaultLocale),
-          timezone,
-        },
+        effective: await this.preferences.effective(tx, memberId),
         entitlements: { plan: ent.plan ?? null, features: ent.features ?? [] },
       };
     });

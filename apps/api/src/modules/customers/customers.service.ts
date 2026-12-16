@@ -27,6 +27,7 @@ import { CustomFieldsService } from '../customization/custom-fields.service';
 import { LookupsService } from '../customization/lookups.service';
 import { TagsService } from '../customization/tags.service';
 import { SearchService } from '../search/search.service';
+import { PreferencesService } from '../settings/preferences.service';
 import { customerSort, customerWhere } from './customer-filters';
 import { CustomerReader, dateOnly, ROW_INCLUDE } from './customer-reader';
 import { PartyAccess } from './party-access';
@@ -92,6 +93,7 @@ export class CustomersService {
     private readonly lookups: LookupsService,
     private readonly search: SearchService,
     private readonly timeline: TimelineRecorder,
+    private readonly preferences: PreferencesService,
     private readonly audit: AuditService,
     private readonly outbox: Outbox,
     @Inject(CLOCK) private readonly clock: Clock,
@@ -109,7 +111,7 @@ export class CustomersService {
         ...customerWhere(query.filters, {
           memberId: ctx.memberId,
           now: this.clock.now(),
-          timezone: await this.timezone(tx, ctx.memberId),
+          timezone: (await this.preferences.effective(tx, ctx.memberId)).timezone,
           fields: definitions.filter((d) => !d.archived && (sees || !d.isSensitive)),
         }),
       ];
@@ -636,12 +638,6 @@ export class CustomersService {
       return new Date(`${this.clock.now().toISOString().slice(0, 10)}T00:00:00Z`);
     }
     return current;
-  }
-
-  private async timezone(tx: Tx, memberId: string): Promise<string> {
-    const preference = await tx.userPreference.findFirst({ where: { memberId } });
-    if (preference?.timezone) return preference.timezone;
-    return (await tx.orgSettings.findFirstOrThrow({ select: { timezone: true } })).timezone;
   }
 
   private statusEntry(tx: Tx, id: string, change: unknown): Promise<void> {

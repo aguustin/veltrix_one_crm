@@ -2,7 +2,7 @@
 
 Producto CRM del ecosistema Veltrix. La planificación completa (producto, UX/UI, arquitectura, datos, etapas, integración con la plataforma, indicadores y decisiones) está en [docs/](docs/README.md).
 
-Estado: **E0 — Fundaciones técnicas** ([docs/implementacion.md](docs/implementacion.md#e0--fundaciones-técnicas)).
+Estado: E2 aprobada; **E3 — Actividades, agenda y notificaciones** terminada, pendiente de aprobación ([docs/implementacion.md](docs/implementacion.md#e3--actividades-agenda-y-notificaciones-esenciales)).
 
 ## Arranque local (un comando)
 
@@ -16,9 +16,10 @@ pnpm dev
 `pnpm dev`:
 
 1. Crea `.env` desde `.env.example` si no existe.
-2. Levanta PostgreSQL, Redis y Mailpit con Docker Compose.
+2. Levanta PostgreSQL, Redis, almacenamiento de archivos y Mailpit con Docker Compose.
 3. Genera el cliente Prisma y aplica las migraciones (incluye RLS).
-4. Inicia los servicios con recarga:
+4. Crea el bucket de archivos.
+5. Inicia los servicios con recarga:
 
 | Servicio                                                    | URL                                                                             |
 | ----------------------------------------------------------- | ------------------------------------------------------------------------------- |
@@ -26,6 +27,7 @@ pnpm dev
 | API + worker                                                | http://localhost:3001 (salud: `/health/ready`, OpenAPI: `/api/v1/openapi.json`) |
 | Plataforma Veltrix **simulada** (OIDC, directorio, consola) | http://localhost:4000/admin                                                     |
 | Mailpit                                                     | http://localhost:8025                                                           |
+| Almacenamiento de archivos (S3)                             | http://localhost:8333                                                           |
 | PostgreSQL                                                  | `localhost:55432` (55432 para no chocar con instalaciones locales)              |
 
 Para entrar, abre http://localhost:3000. La plataforma simulada muestra los usuarios sembrados y permite elegir con qué organización entrar. Por ejemplo, Ana Gómez en Acme Distribución. Desde la consola (`/admin`) se puede:
@@ -38,6 +40,8 @@ Para entrar, abre http://localhost:3000. La plataforma simulada muestra los usua
 - revocar sesiones.
 
 Cada acción emite un evento firmado hacia el CRM.
+
+En local no hay antivirus: los archivos se dan por limpios (`FILE_SCANNER=none`, que no se admite en producción). Para usar ClamAV, levántalo con `docker compose -f docker/docker-compose.dev.yml --profile scanner up -d clamav` y pon `FILE_SCANNER=clamav` en `.env`.
 
 > `tools/dev-platform` **no** es el contrato real de la plataforma: implementa las formas conceptuales de [docs/integracion-plataforma.md](docs/integracion-plataforma.md) para desarrollar desacoplados.
 

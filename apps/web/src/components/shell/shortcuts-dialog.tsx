@@ -18,6 +18,7 @@ export function ShortcutsDialog({
     [t('shortcuts.palette'), ['Ctrl', 'K']],
     [t('shortcuts.create'), ['C']],
     [t('shortcuts.localSearch'), ['/']],
+    [t('shortcuts.rows'), ['J', 'K']],
     [t('shortcuts.help'), ['?']],
     ...modules
       .filter((m) => m.key)

@@ -32,39 +32,34 @@ services:
       timeout: 3s
       retries: 30
 
-  # Almacenamiento S3-compatible: no se usa en E0. Las imágenes públicas de MinIO
-  # dejaron de estar disponibles; la imagen definitiva se elige al implementar
-  # archivos (portabilidad, D31). Activar con: --profile storage
-  minio:
-    profiles: ['storage']
-    image: minio/minio:RELEASE.2025-04-22T22-12-26Z
-    command: ['server', '/data', '--console-address', ':9001']
-    environment:
-      MINIO_ROOT_USER: minio
-      MINIO_ROOT_PASSWORD: minio-dev-secret
+  # Almacenamiento de objetos compatible con S3 (D31: sin atarse a un proveedor). Sólo desarrollo.
+  storage:
+    image: chrislusf/seaweedfs:3.97
+    command:
+      [
+        'server',
+        '-dir=/data',
+        '-s3',
+        '-s3.config=/etc/seaweedfs/s3.json',
+        '-ip.bind=0.0.0.0',
+        '-volume.max=20',
+        '-master.volumeSizeLimitMB=256',
+      ]
     ports:
-      - '9000:9000'
-      - '9001:9001'
+      - '8333:8333'
     volumes:
-      - miniodata:/data
-    healthcheck:
-      test: ['CMD', 'mc', 'ready', 'local']
-      interval: 2s
-      timeout: 3s
-      retries: 30
+      - storagedata:/data
+      - ./storage/s3.json:/etc/seaweedfs/s3.json:ro
 
-  minio-setup:
-    profiles: ['storage']
-    image: minio/mc:RELEASE.2025-04-16T18-13-26Z
-    depends_on:
-      minio:
-        condition: service_healthy
-    entrypoint: >
-      /bin/sh -c "
-      mc alias set local http://minio:9000 minio minio-dev-secret &&
-      mc mb --ignore-existing local/crm-files &&
-      exit 0"
-    restart: 'no'
+  # Antivirus (D23). Pesa cerca de 1 GB en memoria: en desarrollo es optativo.
+  # docker compose -f docker/docker-compose.dev.yml --profile scanner up -d  y  FILE_SCANNER=clamav
+  clamav:
+    profiles: ['scanner']
+    image: clamav/clamav:1.4
+    ports:
+      - '3310:3310'
+    volumes:
+      - clamdata:/var/lib/clamav
 
   mailpit:
     image: axllent/mailpit:v1.24
@@ -75,4 +70,5 @@ services:
 volumes:
   pgdata:
   redisdata:
-  miniodata:
+  storagedata:
+  clamdata:

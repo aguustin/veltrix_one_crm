@@ -46,6 +46,8 @@ async function proxy(request: NextRequest, { params }: { params: Promise<{ path:
     if (v) headers[h] = v;
   }
 
+  // Las señales en tiempo real quedan abiertas hasta que el navegador se va.
+  const isStream = path.join('/') === 'stream';
   const result = await callApi(
     session,
     `${path.map(encodeURIComponent).join('/')}${request.nextUrl.search}`,
@@ -54,6 +56,7 @@ async function proxy(request: NextRequest, { params }: { params: Promise<{ path:
       body: SAFE_METHODS.has(request.method) ? null : await request.arrayBuffer(),
       headers,
       requestId,
+      ...(isStream ? { signal: request.signal } : {}),
     },
   );
   if (!result) {

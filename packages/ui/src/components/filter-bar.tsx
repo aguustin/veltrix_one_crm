@@ -12,6 +12,8 @@ export interface FilterOperatorDef {
   label: string;
   /** "está vacío" y similares no llevan valor. */
   noValue?: boolean;
+  /** Cuando el valor no es del tipo del campo. */
+  input?: 'text' | 'number' | 'date';
 }
 
 export interface FilterFieldDef {
@@ -20,13 +22,18 @@ export interface FilterFieldDef {
   operators: FilterOperatorDef[];
   input: 'text' | 'number' | 'date' | 'select';
   options?: { value: string; label: string }[];
+  /** Control propio, por ejemplo una búsqueda en el servidor. */
+  render?: (value: string, onChange: (value: string) => void) => ReactNode;
+  /** Texto de un valor que no está entre las opciones. */
+  format?: (value: string, op: string) => string;
 }
 
 /** Condición del DSL de filtros (docs/arquitectura.md §10). Se combinan con Y. */
 export interface FilterConditionValue {
   field: string;
   op: string;
-  value?: string;
+  /** Varios valores equivalen a "alguno de". */
+  value?: string | string[];
 }
 
 /** Búsqueda local y chips "campo · operador · valor". El estado lo guarda quien la usa (la URL). */
@@ -77,14 +84,17 @@ export function FilterBar({
         const def = fields.find((f) => f.field === c.field);
         if (!def) return null;
         const op = def.operators.find((o) => o.value === c.op)?.label ?? c.op;
-        const value = def.options?.find((o) => o.value === c.value)?.label ?? c.value;
+        const value = [c.value ?? []]
+          .flat()
+          .map((v) => def.options?.find((o) => o.value === v)?.label ?? def.format?.(v, c.op) ?? v)
+          .join(', ');
         const summary = [def.label, op, value].filter(Boolean).join(' · ');
         return (
           <span
             key={`${c.field}-${i}`}
-            className="bg-accent-subtle text-accent-ink inline-flex h-7 items-center gap-1 rounded-sm pl-2 text-sm"
+            className="bg-accent-subtle text-accent-ink inline-flex h-7 max-w-full items-center gap-1 rounded-sm pl-2 text-sm"
           >
-            {summary}
+            <span className="truncate">{summary}</span>
             <button
               type="button"
               aria-label={`${labels.remove}: ${summary}`}
@@ -165,7 +175,13 @@ function AddFilter({
               </Select>
             </Field>
             <Field label={text.operator}>
-              <Select value={operator.value} onChange={(e) => setOp(e.target.value)}>
+              <Select
+                value={operator.value}
+                onChange={(e) => {
+                  setOp(e.target.value);
+                  setValue('');
+                }}
+              >
                 {def.operators.map((o) => (
                   <option key={o.value} value={o.value}>
                     {o.label}
@@ -175,7 +191,9 @@ function AddFilter({
             </Field>
             {operator.noValue ? null : (
               <Field label={text.value}>
-                {def.input === 'select' ? (
+                {def.render ? (
+                  def.render(value, setValue)
+                ) : def.input === 'select' ? (
                   <Select value={value} onChange={(e) => setValue(e.target.value)}>
                     <option value="">{labels.select}</option>
                     {def.options?.map((o) => (
@@ -186,7 +204,8 @@ function AddFilter({
                   </Select>
                 ) : (
                   <Input
-                    type={def.input}
+                    // "En los últimos N días" lleva una cantidad, no una fecha.
+                    type={operator.input ?? def.input}
                     value={value}
                     onChange={(e) => setValue(e.target.value)}
                   />

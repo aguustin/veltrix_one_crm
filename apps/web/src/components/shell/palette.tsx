@@ -1,14 +1,18 @@
 'use client';
 
 import { CommandPalette, type CommandGroup } from '@crm/ui';
-import { LogOut, Monitor, Moon, Plus, Settings, Sun } from 'lucide-react';
+import { Building2, LogOut, Monitor, Moon, Plus, Settings, Sun, UserRound } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
+import { useState } from 'react';
 import { usePreferences, useSession } from '@/components/session';
 import { logout } from '@/lib/client-api';
+import { useCustomerSearch } from '@/lib/customers';
 import { CREATE_ACTIONS, visibleSettings, type AppModule } from '@/lib/navigation';
+import { useDebounced } from '@/lib/use-debounced';
+import { useCreate } from './use-create';
 
-/** Navegación y acciones del sistema. La búsqueda de registros se suma con cada entidad. */
+/** Búsqueda global, navegación y acciones del sistema. */
 export function Palette({
   open,
   onOpenChange,
@@ -20,11 +24,26 @@ export function Palette({
 }) {
   const t = useTranslations();
   const router = useRouter();
+  const create = useCreate();
   const { can } = useSession();
   const { save } = usePreferences();
+  const [query, setQuery] = useState('');
+  const search = useDebounced(query.trim(), 200);
+  const records = useCustomerSearch(can('customers.view') ? search : '');
   const go = (href: string) => () => router.push(href);
 
   const groups: CommandGroup[] = [
+    {
+      label: t('nav.customers'),
+      remote: true,
+      items: (query.trim() ? (records.data ?? []) : []).map((r) => ({
+        id: r.id,
+        label: r.title,
+        ...(r.subtitle ? { hint: r.subtitle } : {}),
+        icon: r.kind === 'company' ? Building2 : UserRound,
+        run: go(`/customers/${r.id}`),
+      })),
+    },
     {
       label: t('header.goTo'),
       items: [
@@ -52,7 +71,7 @@ export function Palette({
           id: `create-${a.id}`,
           label: t(`header.${a.label}`),
           icon: Plus,
-          run: go(a.href),
+          run: () => create(a),
         })),
         {
           id: 'theme-light',
@@ -80,10 +99,16 @@ export function Palette({
   return (
     <CommandPalette
       open={open}
-      onOpenChange={onOpenChange}
+      onOpenChange={(next) => {
+        if (!next) setQuery('');
+        onOpenChange(next);
+      }}
       label={t('header.searchLabel')}
       placeholder={t('header.search')}
       groups={groups}
+      query={query}
+      onQueryChange={setQuery}
+      loading={records.isFetching}
     />
   );
 }

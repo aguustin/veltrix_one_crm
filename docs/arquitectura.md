@@ -19,7 +19,7 @@ Cubre el bloque D. Las entidades se detallan en [modelo-datos.md](modelo-datos.m
 | A9 | **Búsqueda con PostgreSQL** (FTS + `pg_trgm` + `unaccent`) sobre una tabla de índice. | Suficiente para el volumen objetivo, permisos aplicables con SQL, cero infraestructura extra. Camino de migración documentado. | Elasticsearch/OpenSearch desde el día 1. |
 | A10 | **Contratos compartidos con Zod** (`packages/contracts`) → validación en API, tipos en web y OpenAPI generado. | Una fuente de verdad para DTOs, eventos y catálogo de permisos. | Tipos duplicados manualmente. |
 | A11 | **PDF por HTML + Chromium headless (Playwright) en el worker.** | Fidelidad de diseño para plantillas con identidad de marca; mismo HTML para vista previa y PDF. | Librerías de PDF por primitivas (difícil de personalizar por cliente). |
-| A12 | **Almacenamiento de archivos S3-compatible** con URLs prefirmadas de corta duración. | Estándar, portable entre proveedores (MinIO en local). | Archivos en base de datos o disco local. |
+| A12 | **Almacenamiento de archivos S3-compatible** con URLs prefirmadas de corta duración. | Estándar, portable entre proveedores (SeaweedFS en local). | Archivos en base de datos o disco local. |
 | A13 | **Portabilidad entre proveedores de nube** (`D31`, aprobado posponer la elección): sólo componentes con API estándar. | La elección del proveedor se pospone hasta tener requisitos y costos; la arquitectura no debe condicionarla. | Servicios propietarios sin equivalente (colas, funciones serverless, bases de datos propietarias). |
 | A14 | **Identidad compartida separada de los datos de negocio** (`D06`/`DP11`, aprobado): el CRM es dueño de la relación comercial; la vinculación con otros productos es opcional, por identificador global y sujeta a políticas. | Evita duplicar maestros de clientes sin exponer datos (en especial los clínicos). | Un maestro de clientes común a todos los productos. |
 | A15 | **Indicadores especificados antes de implementarlos** (`D11`, aprobado) y calculados en un único módulo. | Evita métricas ambiguas o inconsistentes entre pantallas. | Cálculos en cada pantalla. |
@@ -116,7 +116,7 @@ Sincronización: eventos de plataforma (C08) + reconciliación periódica (cada 
 | Estilos | **Tailwind CSS** con *preset* de tokens (variables CSS por tema) | Tokens semánticos → temas claro/oscuro por variables; consistencia. |
 | Arrastrar y soltar | **dnd-kit** | Accesible (teclado), Kanban y reordenamientos. |
 | Gráficos | **Recharts** (validar en E7 contra visx si hay límites) | Suficiente para barras/líneas/embudo; tematizable. |
-| Calendario | **FullCalendar** (núcleo MIT) con estilos propios — validar en E3 (`D22`) | Vistas día/semana/mes, arrastre; evita construir uno propio. |
+| Calendario | **FullCalendar** (núcleo MIT) con estilos propios (`D22`) | Vistas día/semana/mes, arrastre; evita construir uno propio. |
 | Editor enriquecido | **Tiptap** (núcleo MIT) | Menciones, variables de plantilla, salida JSON/HTML controlada. |
 | i18n | **next-intl** (web) + catálogos ICU compartidos en `packages/i18n` (también usados por el backend en correos y PDF) | Mensajes con plurales y formatos; un único catálogo. |
 | Fechas | `date-fns` + `date-fns-tz` (o Temporal cuando sea estable en el runtime) | Zonas horarias explícitas. |
@@ -127,7 +127,7 @@ Sincronización: eventos de plataforma (C08) + reconciliación periódica (cada 
 | Base de datos | **PostgreSQL 16+** con `pg_trgm`, `unaccent`, `citext` | RLS, JSONB, FTS. |
 | Colas y cron | **BullMQ** sobre **Redis 7** | Reintentos, demoras, repetibles; Redis también para caché y pub/sub de SSE. |
 | Tiempo real | **Server-Sent Events** (notificaciones, progreso de trabajos) | Unidireccional y simple; WebSockets no son necesarios. |
-| Archivos | S3-compatible (servidor local a definir, ver nota en `docker-compose.dev.yml`) | Portabilidad. |
+| Archivos | S3-compatible (SeaweedFS en local) | Portabilidad. |
 | PDF | Playwright/Chromium en imagen del worker | Ver A11. |
 | Antivirus de adjuntos | ClamAV en contenedor (a validar `D23`) | Archivos subidos por usuarios y potencialmente reenviados a clientes. |
 | Observabilidad | **OpenTelemetry** + logs **pino** JSON + seguimiento de errores (Sentry o equivalente) | Estándar abierto, proveedor intercambiable. |
@@ -230,6 +230,7 @@ infra       → repositorios Prisma / SQL, adaptadores externos
   | Transacción de tenant con 3 consultas | ~7 ms | ~10 ms |
 
   Con 200 transacciones concurrentes de 4 organizaciones, el contexto no se filtró entre conexiones del pool. **Decisión: se mantiene RLS en todas las tablas de negocio**; no se aplica el plan B (RLS sólo en tablas sensibles). Consecuencia: conviene agrupar las consultas de un caso de uso en una sola transacción (`TenantDb.run`). Las cifras son locales: falta repetirlas con volumen y latencia de red reales. Se reproduce con `pnpm --filter @crm/api spike:rls`.
+- **Rendimiento de las políticas**: usan `(SELECT app_current_org())` para que PostgreSQL la evalúe una vez por consulta y no por fila. `LIKE` y los operadores de `jsonb` no pueden usar índices por debajo de una política RLS; las búsquedas por texto pasan por funciones `SECURITY DEFINER` (`app_search`, `app_similar_parties`) que filtran por organización dentro.
 - **Crecimiento**: el modelo permite mover una organización grande a una base dedicada en el futuro (enrutamiento por tenant), sin cambiar el código de dominio.
 
 ---
@@ -336,13 +337,14 @@ Eventos iniciales (ejemplos; catálogo tipado en `packages/contracts`): `party.c
 
 | Consumidor | Reacciona a | Hace |
 |---|---|---|
-| `timeline` | casi todos | Inserta entradas en la línea de tiempo de los registros vinculados. |
 | `search-indexer` | altas/cambios/bajas de entidades buscables | Actualiza `search_document`. |
 | `notifications` | asignaciones, vencimientos, aprobaciones, menciones, estancadas, cierres | Crea notificaciones según preferencias y deduplicación. |
 | `automation` (P2) | todos los eventos de entidades | Evalúa reglas activas y encola ejecuciones. |
 | `lifecycle` (P2) | `opportunity.won`, `service.*` | Estado de relación, salud del cliente. |
 | `goals`/`reporting` | cierres, actividades | Invalida cachés de indicadores. |
 | `webhooks` (P3) | según suscripción | Entrega a sistemas externos con firma y reintentos. |
+
+La **línea de tiempo no es un consumidor**: cada caso de uso escribe su entrada en la misma transacción (`TimelineRecorder`), para que la ficha muestre el cambio apenas se guarda.
 
 ### 11.3. Colas
 
@@ -352,8 +354,8 @@ Eventos iniciales (ejemplos; catálogo tipado en `packages/contracts`): `party.c
 
 | Tarea | Frecuencia | Etapa |
 |---|---|---|
-| Recordatorios de actividades | cada minuto | E3 |
-| Marcar actividades vencidas / seguimientos por vencimiento | cada 15 min | E3 |
+| Recordatorios de actividades | cada 20 s | E3 |
+| Marcar actividades vencidas / seguimientos por vencimiento | cada minuto | E3 |
 | Materializar ocurrencias de actividades recurrentes (ventana de 90 días) | diaria | E3 |
 | Detección de oportunidades estancadas | horaria | E5 |
 | Vencimiento de propuestas | horaria | E6 |
@@ -384,8 +386,10 @@ Las tareas "a hora local" se ejecutan en una cadencia fija y seleccionan a los u
 
 ## 13. Notificaciones
 
-- **Generación**: consumidor de eventos → resuelve destinatarios (responsable, asignado, supervisores, mencionados, aprobadores) → filtra por acceso y preferencias → aplica **deduplicación** (`dedupe_key` por tipo+registro+ventana) y **agrupación** (`group_key` para "5 leads asignados").
-- **Canales**: en la app (tabla `notification` + SSE), correo (plantillas i18n, cola `email`), push web (P2, Web Push con VAPID, `push_subscription`).
+- **Generación**: consumidor de eventos → resuelve destinatarios (responsable, asignado, supervisores, mencionados, aprobadores) → filtra por acceso y preferencias → aplica **deduplicación** (`dedupe_key` por tipo+registro+ventana) y **agrupación** (`group_key` para "5 leads asignados"; ventana de 1 hora).
+- **Contenido**: la notificación no guarda nombres de registros. Se leen al mostrarla o enviarla, con el acceso vigente.
+- **Canales**: en la app (tabla `notification` + SSE), correo (plantillas i18n, cola `email`; espera 30 s para agrupar y no se envía si ya se leyó), push web (P2, Web Push con VAPID, `push_subscription`).
+- **Tiempo real**: el SSE sólo indica qué cambió y el cliente vuelve a consultar. La conexión se renueva cada 10 minutos, lo que revalida la sesión, y se cierra con la pestaña oculta.
 - **Frecuencia**: inmediata, resumen diario, semanal, desactivada por tipo y canal; horario silencioso (P2).
 - **Retención**: 90 días leídas, 180 días no leídas (`D12`).
 - **Integración con plataforma**: si existe un centro de notificaciones común, el canal de correo/push podría delegarse (`DP08`); la bandeja del CRM sigue siendo del CRM.
@@ -407,6 +411,7 @@ Las tareas "a hora local" se ejecutan en una cadencia fija y seleccionan a los u
 ## 15. Archivos y documentos
 
 - Subida: la API valida permiso y metadatos → devuelve URL prefirmada de subida (PUT, 5 min, tamaño máximo y tipo) → el cliente sube directo al almacenamiento → la API confirma y encola escaneo antivirus → el archivo queda `pending_scan` hasta `clean` (no descargable mientras tanto; `D23`).
+- El navegador sube directo al almacenamiento: el bucket necesita CORS para `PUT` desde la web (`pnpm --filter @crm/api storage:setup`). El objeto se guarda con `Content-Disposition: attachment`.
 - Descarga: siempre vía API (`GET /files/{id}/download`) que verifica acceso y redirige a URL prefirmada de 60 s.
 - Tipos permitidos configurables; tamaño máximo por archivo y cuota por organización según plan (`DP04`).
 - Los PDF generados de propuestas son archivos del sistema, inmutables, vinculados a la versión.
@@ -416,9 +421,9 @@ Las tareas "a hora local" se ejecutan en una cadencia fija y seleccionan a los u
 
 ## 16. Búsqueda global
 
-- Tabla `search_document` (una fila por registro buscable: party, lead, opportunity, proposal, product, activity, contracted_service) con `title`, `subtitle`, `tsvector` (configuración `simple` + `unaccent`, para funcionar en español e inglés), texto para trigramas (nombres, correos, teléfonos normalizados, dominios, números de propuesta), y **columnas de acceso desnormalizadas** (`owner_id`, `team_id`, `entity_type`).
+- Tabla `search_document` (una fila por registro buscable: party, lead, opportunity, proposal, product, activity, contracted_service) con `title`, `subtitle`, texto normalizado (minúsculas, sin acentos) con índice de trigramas (nombres, correos, teléfonos normalizados, dominios, números de propuesta), y **columnas de acceso desnormalizadas** (`owner_id`, `team_id`, `entity_type`).
 - Actualización por el consumidor `search-indexer` (casi en tiempo real); reindexación completa por organización bajo demanda.
-- Consulta: combinación de coincidencia por prefijo/trigrama (para "acm" → "Acme") y FTS, ordenado por relevancia + recencia + "propio primero". Se aplica el predicado de acceso por tipo de entidad (con compartidos).
+- Consulta: todas las palabras deben aparecer, en cualquier parte del texto ("acm" → "Acme"); ordenado por relevancia + recencia + "propio primero". Se aplica el predicado de acceso por tipo de entidad (con compartidos).
 - Campos personalizados marcados "buscables" se incluyen en el texto indexado.
 - Camino de crecimiento: si la latencia p95 supera 300 ms con volúmenes reales, migrar el índice a Meilisearch/OpenSearch manteniendo la misma interfaz del módulo `search`.
 
@@ -434,7 +439,7 @@ Las tareas "a hora local" se ejecutan en una cadencia fija y seleccionan a los u
 
 ## 18. Correo
 
-- **Interfaz `MailProvider`** con implementación inicial sobre un proveedor transaccional (a elegir, `D28`) y Mailpit en desarrollo.
+- **Interfaz `MailProvider`** con implementación SMTP (`SMTP_URL`, `MAIL_FROM`); Mailpit en desarrollo y proveedor a elegir (`D28`).
 - **Correo de sistema** (notificaciones, resúmenes) desde un dominio de Veltrix o de la plataforma (`DP08`).
 - **Correo comercial (P2)**: enviado "en nombre de" el usuario desde el dominio de la organización — requiere verificación de dominio (SPF/DKIM) o uso de un remitente del CRM con `Reply-To` del usuario (`D29`).
 - **Registro de recibidos antes de Gmail/Outlook**: dirección de respuesta rastreable por hilo y/o dirección BCC por organización/usuario procesada por *inbound parsing* del proveedor; asociación automática por `Message-ID`/`In-Reply-To` y por coincidencia de direcciones con contactos (`D30`).
@@ -516,7 +521,7 @@ Las tareas "a hora local" se ejecutan en una cadencia fija y seleccionan a los u
 
 - API sin estado → escalado horizontal; workers escalables por cola.
 - Conexiones: pool con PgBouncer en modo transacción (compatible con `set_config` local).
-- Tablas de alto crecimiento particionadas por mes: `audit_log`, `domain_event`, `timeline_entry`, `notification`, `email_message` (P2), `automation_run`.
+- Tablas de alto crecimiento particionadas por mes: `audit_log`, `domain_event`, `notification`, `email_message` (P2), `automation_run`. `timeline_entry` ya lleva la fecha en su clave primaria para poder particionarse, pero todavía no lo está.
 - Listas grandes: paginación por cursor + virtualización; Kanban con carga incremental por columna (50 tarjetas iniciales).
 - Presupuestos de rendimiento verificados en CI con un dataset sintético de una organización "grande" (200 usuarios, 200.000 personas, 50.000 oportunidades, 1 M de actividades).
 - Evolución prevista sin rediseño: réplica de lectura → motor de búsqueda dedicado → base dedicada para tenants grandes → extracción de un módulo a servicio sólo si su carga lo justifica (candidatos naturales: comunicación y automatizaciones, ya desacoplados por colas).
@@ -535,7 +540,7 @@ Las tareas "a hora local" se ejecutan en una cadencia fija y seleccionan a los u
 
 ## 26. Entornos, despliegue, portabilidad y CI/CD
 
-- **Entornos**: local (Docker Compose: PostgreSQL, Redis, MinIO, Mailpit, ClamAV opcional, dev-platform), CI efímero, staging, producción.
+- **Entornos**: local (Docker Compose: PostgreSQL, Redis, SeaweedFS, Mailpit, ClamAV opcional, dev-platform), CI efímero, staging, producción.
 - **Proveedor de nube**: la elección se **pospone** (`D31`, aprobado) hasta tener requisitos de disponibilidad, ubicación de datos, seguridad y costos ([decisiones-pendientes.md §2.3](decisiones-pendientes.md#23-criterios-para-elegir-el-proveedor-de-nube-d31)). Debe estar decidida antes del primer entorno compartido (staging de la alfa interna).
 - **Reglas de portabilidad** (A13):
 

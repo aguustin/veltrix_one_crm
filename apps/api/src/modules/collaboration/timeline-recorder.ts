@@ -11,9 +11,13 @@ export interface TimelineInput {
   /** Registros en cuya línea de tiempo aparece. */
   partyIds: string[];
   payload?: Prisma.InputJsonObject;
-  source?: { type: 'note' | 'file' | 'party'; id: string };
+  source?: { type: 'note' | 'file' | 'party' | 'activity'; id: string };
   /** Sólo visible para este miembro (notas privadas). */
   privateTo?: string;
+  /** Cuándo ocurrió, si no es ahora: una llamada registrada después. */
+  occurredAt?: Date;
+  /** Por defecto, quien hace el cambio. */
+  memberId?: string | null;
 }
 
 /**
@@ -28,15 +32,15 @@ export class TimelineRecorder {
     const organizationId = currentOrganizationId();
     const ctx = requestContext.get();
     const id = newId();
-    const occurredAt = this.clock.now();
+    const occurredAt = input.occurredAt ?? this.clock.now();
     await tx.timelineEntry.create({
       data: {
         id,
         organizationId,
         occurredAt,
         entryType: input.type,
-        actorType: ctx?.actorType ?? 'system',
-        actorId: ctx?.actorId ?? null,
+        actorType: input.memberId ? 'member' : (ctx?.actorType ?? 'system'),
+        actorId: input.memberId ?? ctx?.actorId ?? null,
         sourceType: input.source?.type ?? null,
         sourceId: input.source?.id ?? null,
         payload: input.payload ?? {},
@@ -51,6 +55,11 @@ export class TimelineRecorder {
         partyId,
       })),
     });
+  }
+
+  /** Quita las entradas de un origen que dejó de corresponder (p. ej. una actividad reabierta). */
+  async remove(tx: Tx, type: 'activity', id: string): Promise<void> {
+    await tx.timelineEntry.deleteMany({ where: { sourceType: type, sourceId: id } });
   }
 }
 

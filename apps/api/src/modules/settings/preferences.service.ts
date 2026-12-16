@@ -5,7 +5,7 @@ import {
   type Preferences,
   type UpdatePreferences,
 } from '@crm/contracts';
-import { isValidTimeZone } from '@crm/i18n';
+import { isValidTimeZone, resolveLocale, type Locale } from '@crm/i18n';
 import { currentOrganizationId, type Tx } from '../../core/db/prisma.service';
 import { TenantDb } from '../../core/db/tenant-db';
 import { AppError } from '../../core/errors/app-error';
@@ -37,6 +37,25 @@ export class PreferencesService {
       locale: row.locale === 'es' || row.locale === 'en' ? row.locale : null,
       timezone: row.timezone,
       version: row.version,
+    };
+  }
+
+  /** Idioma y zona horaria con los que trabaja el usuario: los suyos o, si no, los de la organización. */
+  async effective(tx: Tx, memberId: string): Promise<{ locale: Locale; timezone: string }> {
+    const prefs = await this.get(tx, memberId);
+    const member = await tx.member.findFirstOrThrow({
+      where: { id: memberId },
+      select: { locale: true, timezone: true },
+    });
+    const settings = await tx.orgSettings.findFirst({
+      select: { defaultLocale: true, timezone: true },
+    });
+    return {
+      locale: resolveLocale(prefs.locale, member.locale, settings?.defaultLocale),
+      timezone:
+        [prefs.timezone, member.timezone, settings?.timezone].find(
+          (tz): tz is string => !!tz && isValidTimeZone(tz),
+        ) ?? 'UTC',
     };
   }
 

@@ -4,7 +4,9 @@ import { cn, Tip } from '@crm/ui';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
+import { useActivityCounts } from '@/lib/activities';
 import type { AppModule } from '@/lib/navigation';
+import { CountBadge } from './count-badge';
 
 const GROUPS: AppModule['group'][] = ['top', 'commercial', 'work', 'analysis', 'bottom'];
 
@@ -24,6 +26,7 @@ export function Sidebar({
 }) {
   const t = useTranslations('nav');
   const pathname = usePathname();
+  const overdue = useActivityCounts().data?.overdue ?? 0;
   // Los rótulos se ocultan a la vista, no a los lectores de pantalla.
   const label = overlay ? '' : collapsed ? 'sr-only' : 'max-lg:sr-only';
   const rail = !overlay && collapsed;
@@ -81,6 +84,21 @@ export function Sidebar({
                     >
                       <Icon size={20} strokeWidth={1.5} aria-hidden className="shrink-0" />
                       <span className={cn('truncate', label)}>{t(id)}</span>
+                      {id === 'activities' && overdue > 0 ? (
+                        <>
+                          <span className="sr-only">{t('overdue', { count: overdue })}</span>
+                          <CountBadge
+                            count={overdue}
+                            className={cn(
+                              overlay
+                                ? 'ml-auto'
+                                : collapsed
+                                  ? 'absolute top-0 right-0.5'
+                                  : 'ml-auto max-lg:absolute max-lg:top-0 max-lg:right-0.5',
+                            )}
+                          />
+                        </>
+                      ) : null}
                     </Link>
                   );
                   return (

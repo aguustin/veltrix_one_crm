@@ -41,6 +41,8 @@ export const MeResponseSchema = z.object({
     defaultLocale: z.string(),
     timezone: z.string(),
     baseCurrency: z.string().nullable(),
+    /** ISO-8601: 1 = lunes … 7 = domingo. */
+    weekStart: z.number().int(),
   }),
   preferences: PreferencesSchema,
   /** Valores efectivos ya resueltos (preferencia → directorio → organización). */

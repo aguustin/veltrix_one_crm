@@ -1,0 +1,210 @@
+import { Inject, Injectable } from '@nestjs/common';
+import {
+  NOTIFICATION_DEFAULTS,
+  NotificationChannel,
+  NotificationType,
+  type NotificationDto,
+  type NotificationFrequency,
+} from '@crm/contracts';
+import type { Prisma } from '@crm/db';
+import { newId, type Clock } from '@crm/shared';
+import { CLOCK } from '../../core/clock/clock';
+import { currentOrganizationId, onCommit, type Tx } from '../../core/db/prisma.service';
+import { AppError } from '../../core/errors/app-error';
+import { QueueService } from '../../core/queue/queue.service';
+import { jobId, QueueName } from '../../core/queue/queues';
+import { Realtime } from '../../core/realtime/realtime';
+import { AccessService, type AccessContext } from '../access/access.service';
+import { PartyAccess } from '../customers/party-access';
+
+export type NotificationSubject = NonNullable<NotificationDto['subject']>;
+/** Lo que el usuario puede ver hoy de los registros indicados; lo demás se omite. */
+export type SubjectResolver = (
+  tx: Tx,
+  ctx: AccessContext,
+  ids: string[],
+) => Promise<Map<string, NotificationSubject>>;
+
+export interface NotificationInput {
+  type: NotificationType;
+  /** Clave en `notifications.items` del catálogo. */
+  titleKey: string;
+  recipientId: string;
+  /** Sin nombres de registros: se resuelven al leer, con el acceso vigente. */
+  params?: Prisma.InputJsonObject;
+  partyId?: string;
+  activityId?: string;
+  /** Identifica el hecho: el mismo no se notifica dos veces al mismo usuario. */
+  dedupeKey: string;
+  /** Las no leídas del mismo grupo se reúnen en una ("5 registros asignados"). */
+  groupKey?: string;
+}
+
+export const EMAIL_JOB = 'notifications.email';
+export interface EmailJob {
+  organizationId: string;
+  deliveryId: string;
+}
+
+const GROUP_WINDOW_MS = 60 * 60 * 1000;
+/** Los avisos que se agrupan esperan un momento para salir en un solo correo. */
+const GROUPED_EMAIL_DELAY_MS = 30_000;
+
+/** Emisión de notificaciones: acceso y preferencias del destinatario, deduplicación y agrupación. */
+@Injectable()
+export class Notifier {
+  private activities?: SubjectResolver;
+
+  constructor(
+    private readonly access: AccessService,
+    private readonly parties: PartyAccess,
+    private readonly queues: QueueService,
+    private readonly realtime: Realtime,
+    @Inject(CLOCK) private readonly clock: Clock,
+  ) {}
+
+  /** El módulo de actividades aporta cómo leerlas: así este no depende de él. */
+  registerActivities(resolver: SubjectResolver): void {
+    this.activities = resolver;
+  }
+
+  /** Datos de los registros de cada notificación, si el usuario todavía puede verlos. */
+  async subjects(
+    tx: Tx,
+    ctx: AccessContext,
+    rows: { id: string; partyId: string | null; activityId: string | null }[],
+  ): Promise<Map<string, NotificationSubject>> {
+    const out = new Map<string, NotificationSubject>();
+    if (!ctx.role) return out;
+    const ids = (key: 'partyId' | 'activityId') =>
+      rows.map((r) => r[key]).filter((id): id is string => id !== null);
+    const customers = await this.parties.refs(tx, ctx, ids('partyId'));
+    const activities = await this.activities?.(tx, ctx, ids('activityId'));
+    for (const r of rows) {
+      const activity = activities?.get(r.activityId ?? '');
+      const customer = customers.get(r.partyId ?? '');
+      if (activity) out.set(r.id, activity);
+      else if (customer && !customer.restricted) out.set(r.id, { kind: 'customer', customer });
+    }
+    return out;
+  }
+
+  /** Frecuencia efectiva por tipo y canal: la del usuario, la de la organización o la inicial. */
+  async preferences(tx: Tx, memberId: string | null) {
+    const rows = await tx.notificationPreference.findMany({
+      where: { OR: [{ memberId: null }, ...(memberId ? [{ memberId }] : [])] },
+    });
+    return NotificationType.options.flatMap((type) =>
+      NotificationChannel.options.map((channel) => {
+        const of = (owner: string | null) =>
+          rows.find(
+            (r) => r.memberId === owner && r.notificationType === type && r.channel === channel,
+          )?.frequency as NotificationFrequency | undefined;
+        const own = memberId ? of(memberId) : undefined;
+        return {
+          type,
+          channel,
+          frequency: own ?? of(null) ?? NOTIFICATION_DEFAULTS[type][channel],
+          isDefault: memberId ? own === undefined : of(null) === undefined,
+        };
+      }),
+    );
+  }
+
+  /** Devuelve false si no correspondía avisar o ya se había avisado. */
+  async notify(tx: Tx, input: NotificationInput): Promise<boolean> {
+    const { recipientId, type } = input;
+    const prefs = (await this.preferences(tx, recipientId)).filter((p) => p.type === type);
+    const wants = (channel: NotificationChannel) =>
+      prefs.some((p) => p.channel === channel && p.frequency === 'immediate');
+    if (!wants('in_app') && !wants('email')) return false;
+
+    const ctx = await this.contextOf(tx, recipientId);
+    const link = { partyId: input.partyId ?? null, activityId: input.activityId ?? null };
+    if (!ctx || (await this.subjects(tx, ctx, [{ id: '', ...link }])).size === 0) return false;
+
+    const organizationId = currentOrganizationId();
+    // Serializa los avisos al mismo usuario: sin esto, dos del mismo grupo no se verían entre sí.
+    await tx.$executeRaw`
+      SELECT pg_advisory_xact_lock(hashtextextended(${`notify:${recipientId}`}, 0))`;
+    const now = this.clock.now();
+    const parent = input.groupKey
+      ? await tx.notification.findFirst({
+          where: {
+            recipientId,
+            groupKey: input.groupKey,
+            inApp: wants('in_app'),
+            parentId: null,
+            readAt: null,
+            createdAt: { gt: new Date(now.getTime() - GROUP_WINDOW_MS) },
+          },
+          orderBy: { createdAt: 'desc' },
+        })
+      : null;
+    const id = newId();
+    const { count } = await tx.notification.createMany({
+      data: [
+        {
+          id,
+          organizationId,
+          recipientId,
+          type,
+          titleKey: input.titleKey,
+          params: input.params ?? {},
+          ...link,
+          dedupeKey: input.dedupeKey,
+          groupKey: input.groupKey ?? null,
+          parentId: parent?.id ?? null,
+          inApp: wants('in_app'),
+          createdAt: now,
+        },
+      ],
+      skipDuplicates: true,
+    });
+    if (count === 0) return false;
+
+    if (parent) {
+      await tx.notification.update({
+        where: { id: parent.id },
+        data: { groupCount: { increment: 1 }, createdAt: now },
+      });
+    } else if (wants('email')) {
+      const deliveryId = newId();
+      await tx.notificationDelivery.create({
+        data: {
+          id: deliveryId,
+          organizationId,
+          notificationId: id,
+          channel: 'email',
+          createdAt: now,
+        },
+      });
+      const delay = input.groupKey ? GROUPED_EMAIL_DELAY_MS : 0;
+      // Si la cola no responde, la tarea periódica retoma los envíos pendientes.
+      onCommit(() => {
+        this.enqueueEmail({ organizationId, deliveryId }, delay).catch(() => undefined);
+      });
+    }
+    onCommit(() =>
+      this.realtime.publish({ organizationId, memberId: recipientId, signal: 'notifications' }),
+    );
+    return true;
+  }
+
+  async enqueueEmail(data: EmailJob, delay = 0): Promise<void> {
+    await this.queues
+      .get(QueueName.email)
+      .add(EMAIL_JOB, data, { jobId: jobId('email', data.deliveryId), delay });
+  }
+
+  /** Acceso actual del destinatario; null si ya no usa el CRM. */
+  async contextOf(tx: Tx, memberId: string): Promise<AccessContext | null> {
+    try {
+      const ctx = await this.access.load(tx, memberId);
+      return ctx.role ? ctx : null;
+    } catch (error) {
+      if (error instanceof AppError) return null;
+      throw error;
+    }
+  }
+}
