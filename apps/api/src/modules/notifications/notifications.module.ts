@@ -28,6 +28,8 @@ import { AccessModule } from '../access/access.module';
 import { AuditModule } from '../audit/audit.module';
 import { CustomersModule } from '../customers/customers.module';
 import { CustomizationModule } from '../customization/customization.module';
+import { LeadsModule } from '../leads/leads.module';
+import { SalesModule } from '../sales/sales.module';
 import { SettingsModule } from '../settings/settings.module';
 import { NotificationsJobs } from './notifications.jobs';
 import { NotificationsService } from './notifications.service';
@@ -115,7 +117,15 @@ export class NotificationsController {
 
 /** Bandeja, preferencias, señales en tiempo real y correos de aviso. */
 @Module({
-  imports: [AccessModule, AuditModule, CustomersModule, CustomizationModule, SettingsModule],
+  imports: [
+    AccessModule,
+    AuditModule,
+    CustomersModule,
+    CustomizationModule,
+    LeadsModule,
+    SalesModule,
+    SettingsModule,
+  ],
   controllers: [NotificationsController],
   providers: [Notifier, NotificationsService, NotificationsJobs],
   exports: [Notifier],

@@ -38,11 +38,15 @@ import { AuditModule } from '../audit/audit.module';
 import { TimelineModule } from '../collaboration/timeline-recorder';
 import { CustomersModule } from '../customers/customers.module';
 import { CustomizationModule } from '../customization/customization.module';
+import { LeadsModule } from '../leads/leads.module';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { SalesModule } from '../sales/sales.module';
 import { SettingsModule } from '../settings/settings.module';
 import { ActivitiesJobs } from './activities.jobs';
 import { ActivitiesService } from './activities.service';
 import { ActivityAccess } from './activity-access';
+import { OpportunityCloseConsumer } from './opportunity-close';
+import { ProposalSentConsumer } from './proposal-sent';
 import { ActivityReader } from './activity-reader';
 import { ActivitySeries } from './activity-series';
 import { ActivityWriter } from './activity-writer';
@@ -185,13 +189,17 @@ export class ActivityTemplatesController {
     AuditModule,
     CustomersModule,
     CustomizationModule,
+    LeadsModule,
     NotificationsModule,
+    SalesModule,
     SettingsModule,
     TimelineModule,
   ],
   controllers: [ActivitiesController, ActivityTemplatesController],
   providers: [
     ActivityAccess,
+    OpportunityCloseConsumer,
+    ProposalSentConsumer,
     ActivityReader,
     ActivityWriter,
     ActivitySeries,
@@ -200,6 +208,6 @@ export class ActivityTemplatesController {
     TemplatesService,
     ActivitiesJobs,
   ],
-  exports: [ActivityReader],
+  exports: [ActivityReader, AgendaService],
 })
 export class ActivitiesModule {}

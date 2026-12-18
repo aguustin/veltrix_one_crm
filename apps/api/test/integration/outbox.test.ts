@@ -67,6 +67,12 @@ describe('outbox y consumo exactamente una vez', () => {
   });
 
   it('despacha una vez y el consumidor aplica su efecto una sola vez ante reintentos', async () => {
+    // Otros archivos de prueba no levantan el dispatcher y dejan eventos pendientes: se descartan
+    // para que el conteo dependa solo del evento de esta prueba, sin importar el orden de ejecución.
+    await admin.domainEvent.updateMany({
+      where: { dispatchedAt: null },
+      data: { dispatchedAt: new Date() },
+    });
     const tenantDb = moduleRef.get(TenantDb);
     const eventId = await tenantDb.run(
       (tx) =>

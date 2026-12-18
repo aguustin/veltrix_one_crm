@@ -37,6 +37,8 @@ export interface Draft {
   outcomeId: string | null;
   owner: NamedRecord;
   customers: NamedRecord[];
+  leads: NamedRecord[];
+  opportunities: NamedRecord[];
   participants: ParticipantDraft[];
   reminders: number[];
   description: RichTextNode | null;
@@ -85,6 +87,8 @@ export function blankDraft(initial: Partial<Draft>, defaults: DraftDefaults): Dr
     outcomeId: null,
     owner: defaults.me,
     customers: [],
+    leads: [],
+    opportunities: [],
     participants: [],
     reminders: [],
     description: null,
@@ -113,6 +117,8 @@ export function draftOf(a: ActivityDto, timezone: string): Draft {
     outcomeId: a.outcomeId,
     owner: a.owner,
     customers: a.customers,
+    leads: a.leads,
+    opportunities: a.opportunities,
     participants: a.participants.map((p) => ({
       key: p.id,
       name: p.member?.name ?? p.person?.name ?? p.email ?? '',
@@ -142,6 +148,8 @@ export function toBody(d: Draft, zone: string) {
     direction: d.type === 'call' || d.type === 'email' ? d.direction : null,
     location: d.type === 'meeting' ? d.location.trim() || null : null,
     customerIds: d.customers.map((c) => c.id),
+    leadIds: d.leads.map((c) => c.id),
+    opportunityIds: d.opportunities.map((c) => c.id),
     participants: d.participants.map((p) => p.input),
     description: d.description,
     categoryId: d.categoryId,

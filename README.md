@@ -2,7 +2,7 @@
 
 Producto CRM del ecosistema Veltrix. La planificación completa (producto, UX/UI, arquitectura, datos, etapas, integración con la plataforma, indicadores y decisiones) está en [docs/](docs/README.md).
 
-Estado: E2 aprobada; **E3 — Actividades, agenda y notificaciones** terminada, pendiente de aprobación ([docs/implementacion.md](docs/implementacion.md#e3--actividades-agenda-y-notificaciones-esenciales)).
+Estado: **E6 — Catálogo y propuestas** terminada, pendiente de aprobación ([docs/implementacion.md](docs/implementacion.md#e6--catálogo-y-propuestas)).
 
 ## Arranque local (un comando)
 

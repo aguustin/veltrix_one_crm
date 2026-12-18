@@ -7,6 +7,7 @@ import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { NoteComposer } from '@/components/customers/notes';
+import { customerRef } from '@/lib/records';
 import { CustomerSelect } from '@/components/customers/pickers';
 import { useSession } from '@/components/session';
 import { asksOutcome, toLocal, useActivityActions, useTimezone } from '@/lib/activities';
@@ -205,7 +206,7 @@ function NoteDialog({ record, onClose }: { record: NamedRecord | null; onClose: 
             {...(record ? { selectedLabel: record.name } : {})}
           />
         </Field>
-        {id ? <NoteComposer key={id} customerId={id} onSaved={onClose} /> : null}
+        {id ? <NoteComposer key={id} record={customerRef(id)} onSaved={onClose} /> : null}
       </div>
     </Dialog>
   );

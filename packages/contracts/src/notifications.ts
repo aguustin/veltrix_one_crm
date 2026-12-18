@@ -1,5 +1,8 @@
 import { z } from 'zod';
 import { CustomerRefSchema } from './customers';
+import { LeadRefSchema } from './leads';
+import { OpportunityRefSchema } from './opportunities';
+import { ProposalRefSchema } from './proposals';
 import { pageSchema } from './pagination';
 
 const Id = z.string().uuid();
@@ -11,6 +14,10 @@ export const NotificationType = z.enum([
   'activity_reminder',
   'activity_overdue',
   'team_activity_overdue',
+  'opportunity_stalled',
+  'team_opportunity_closed',
+  'proposal_approval_requested',
+  'proposal_approval_decided',
 ]);
 export const NotificationChannel = z.enum(['in_app', 'email']);
 /** Los resúmenes diario y semanal llegan en E13. */
@@ -30,6 +37,14 @@ export const NOTIFICATION_DEFAULTS: Record<NotificationType, Defaults> = {
   activity_overdue: { in_app: 'immediate', email: 'off' },
   /** Sólo para supervisores: es opcional, así que empieza desactivado. */
   team_activity_overdue: { in_app: 'off', email: 'off' },
+  /** Al responsable, cuando su oportunidad supera los días de la etapa (K12). */
+  opportunity_stalled: { in_app: 'immediate', email: 'off' },
+  /** Sólo para supervisores (F07): opcional, empieza desactivado. */
+  team_opportunity_closed: { in_app: 'off', email: 'off' },
+  /** Al aprobador (F04 paso 3). */
+  proposal_approval_requested: { in_app: 'immediate', email: 'immediate' },
+  /** Al responsable, cuando se aprueba o se piden cambios. */
+  proposal_approval_decided: { in_app: 'immediate', email: 'off' },
 };
 /** Solapa "Asignaciones" de la bandeja. */
 export const ASSIGNMENT_NOTIFICATIONS: readonly NotificationType[] = [
@@ -49,6 +64,9 @@ export const NotificationSchema = z.object({
   subject: z
     .discriminatedUnion('kind', [
       z.object({ kind: z.literal('customer'), customer: CustomerRefSchema }),
+      z.object({ kind: z.literal('lead'), lead: LeadRefSchema }),
+      z.object({ kind: z.literal('opportunity'), opportunity: OpportunityRefSchema }),
+      z.object({ kind: z.literal('proposal'), proposal: ProposalRefSchema }),
       z.object({
         kind: z.literal('activity'),
         id: Id,
@@ -57,6 +75,7 @@ export const NotificationSchema = z.object({
         allDay: z.boolean(),
         timezone: z.string(),
         customer: CustomerRefSchema.nullable(),
+        lead: LeadRefSchema.nullable(),
       }),
     ])
     .nullable(),

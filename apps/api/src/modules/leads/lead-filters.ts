@@ -1,0 +1,122 @@
+import {
+  ErrorCode,
+  FILTER_ME,
+  LEAD_FILTERS,
+  LEAD_SORTS,
+  LEAD_UNCONTACTED_HOURS,
+  type FilterCondition,
+  type FilterType,
+  type LeadTab,
+  type Sort,
+} from '@crm/contracts';
+import type { Prisma } from '@crm/db';
+import {
+  assertIds,
+  assertOp,
+  dateWhere,
+  filterError,
+  selectWhere,
+} from '../../core/db/filter-where';
+import type { KeysetColumn } from '../../core/db/keyset';
+import { AppError } from '../../core/errors/app-error';
+
+type Where = Prisma.LeadWhereInput;
+const HOUR_MS = 60 * 60 * 1000;
+
+export interface FilterContext {
+  memberId: string;
+  now: Date;
+  timezone: string;
+}
+
+/** Traduce el DSL de filtros. Rechaza campos y operadores desconocidos. */
+export function leadWhere(conditions: FilterCondition[], ctx: FilterContext): Where[] {
+  return conditions.map((c, i) => {
+    const type = (LEAD_FILTERS as Record<string, FilterType>)[c.field];
+    if (!type) throw filterError(i, 'unknown_field');
+    assertOp(type, c.op, i);
+    const values = [c.value ?? []].flat().map((v) => (v === FILTER_ME ? ctx.memberId : v));
+    return fieldWhere(c.field as keyof typeof LEAD_FILTERS, c.op, values, ctx, i);
+  });
+}
+
+function fieldWhere(
+  field: keyof typeof LEAD_FILTERS,
+  op: string,
+  values: string[],
+  ctx: FilterContext,
+  i: number,
+): Where {
+  switch (field) {
+    case 'tagId':
+      assertIds(values, i);
+      if (op === 'empty') return { tags: { none: {} } };
+      if (op === 'not_empty') return { tags: { some: {} } };
+      return { tags: { [op === 'eq' ? 'some' : 'none']: { tagId: { in: values } } } };
+    case 'city':
+      if (op === 'empty') return { city: null };
+      if (op === 'not_empty') return { city: { not: null } };
+      if (op === 'eq') return { city: { in: values, mode: 'insensitive' } };
+      return { OR: values.map((v) => ({ city: { contains: v, mode: 'insensitive' as const } })) };
+    case 'countryCode':
+      return selectWhere(field, op, values, true);
+    case 'createdAt':
+    case 'statusChangedAt':
+      return dateWhere(field, op, values[0], ctx, i, false);
+    case 'lastInteractionAt':
+    case 'nextActivityAt':
+      return dateWhere(field, op, values[0], ctx, i, true);
+    default:
+      assertIds(values, i);
+      return selectWhere(field, op, values, field === 'teamId' || field === 'sourceId');
+  }
+}
+
+/**
+ * Pestañas rápidas. "Abiertos" incluye a los calificados: todavía no se convirtieron ni se
+ * descartaron.
+ */
+export function tabWhere(tab: LeadTab, ctx: FilterContext): Where {
+  const active = { status: { category: { in: ['open', 'qualified'] } } } satisfies Where;
+  switch (tab) {
+    case 'open':
+      return active;
+    case 'mine':
+      return { ...active, ownerId: ctx.memberId };
+    case 'uncontacted':
+      return {
+        status: { category: 'open' },
+        firstContactedAt: null,
+        createdAt: { lt: new Date(ctx.now.getTime() - LEAD_UNCONTACTED_HOURS * HOUR_MS) },
+      };
+    case 'converted':
+      return { status: { category: 'converted' } };
+    case 'disqualified':
+      return { status: { category: 'disqualified' } };
+    default:
+      return {};
+  }
+}
+
+const SORT_COLUMNS: Record<(typeof LEAD_SORTS)[number], Omit<KeysetColumn, 'dir'>> = {
+  name: { field: 'nameKey' },
+  createdAt: { field: 'createdAt', date: true },
+  updatedAt: { field: 'updatedAt', date: true },
+  statusChangedAt: { field: 'statusChangedAt', date: true },
+  lastInteractionAt: { field: 'lastInteractionAt', date: true, nullable: true },
+  nextActivityAt: { field: 'nextActivityAt', date: true, nullable: true },
+};
+
+/** Por defecto, los más recientes primero. */
+export function leadSort(sort: Sort[]): KeysetColumn[] {
+  const wanted = sort.length > 0 ? sort : [{ field: 'createdAt', dir: 'desc' as const }];
+  return wanted.map(({ field, dir }, i) => {
+    const column = SORT_COLUMNS[field as keyof typeof SORT_COLUMNS];
+    if (!column || wanted.findIndex((s) => s.field === field) !== i) {
+      throw new AppError(ErrorCode.validationFailed, undefined, [
+        { path: `sort.${i}`, code: 'unknown_field' },
+      ]);
+    }
+    return { ...column, dir };
+  });
+}

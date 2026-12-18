@@ -81,17 +81,23 @@ export function ActivityFields({
   const reminderOptions = [
     ...new Set([...(draft.allDay ? DAY_REMINDERS : TIMED_REMINDERS), ...draft.reminders]),
   ].sort((a, b) => a - b);
+  const linked = draft.customers.length + draft.leads.length + draft.opportunities.length;
   const records = (
     <Field
       label={t('activities.fields.customerIds')}
-      hint={
-        type === 'task' && draft.customers.length === 0 ? t('activities.personalHint') : undefined
-      }
+      hint={type === 'task' && linked === 0 ? t('activities.personalHint') : undefined}
       error={errorOf('customerIds')}
       required={type !== 'task'}
       className="sm:col-span-2"
     >
-      <RecordsField value={draft.customers} onChange={(customers) => set({ customers })} />
+      <RecordsField
+        value={draft.customers}
+        onChange={(customers) => set({ customers })}
+        leads={draft.leads}
+        onLeadsChange={(leads) => set({ leads })}
+        opportunities={draft.opportunities}
+        onOpportunitiesChange={(opportunities) => set({ opportunities })}
+      />
     </Field>
   );
 
@@ -278,7 +284,7 @@ export function ActivityFields({
               />
             </Field>
           ) : null}
-          {type === 'task' && draft.customers.length === 0 ? null : (
+          {type === 'task' && linked === 0 ? null : (
             <Field
               label={t('activities.fields.participants')}
               error={errorOf('participants')}

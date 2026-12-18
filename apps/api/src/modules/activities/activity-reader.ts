@@ -3,6 +3,8 @@ import type {
   ActivityDto,
   ActivityRow,
   CustomerRef,
+  LeadRef,
+  OpportunityRef,
   MemberRef,
   RichTextNode,
 } from '@crm/contracts';
@@ -13,12 +15,17 @@ import type { Tx } from '../../core/db/prisma.service';
 import type { AccessContext } from '../access/access.service';
 import { PartyAccess } from '../customers/party-access';
 import { LookupsService } from '../customization/lookups.service';
+import { LeadAccess } from '../leads/lead-access';
+import { OpportunityAccess } from '../sales/opportunity-access';
 import { ActivityAccess } from './activity-access';
 import { isOverdue, mainTime } from './activity-times';
 import { fromRRule } from './recurrence';
 
 export const ROW_INCLUDE = {
-  links: { orderBy: [{ isPrimary: 'desc' }, { id: 'asc' }], select: { partyId: true } },
+  links: {
+    orderBy: [{ isPrimary: 'desc' }, { id: 'asc' }],
+    select: { partyId: true, leadId: true, opportunityId: true },
+  },
   _count: { select: { participants: true } },
 } satisfies Prisma.ActivityInclude;
 export const DETAIL_INCLUDE = {
@@ -39,6 +46,8 @@ export class ActivityReader {
   constructor(
     private readonly access: ActivityAccess,
     private readonly parties: PartyAccess,
+    private readonly leads: LeadAccess,
+    private readonly opportunities: OpportunityAccess,
     private readonly lookups: LookupsService,
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
@@ -52,6 +61,16 @@ export class ActivityReader {
       tx,
       ctx,
       rows.flatMap((a) => a.links.map((l) => l.partyId)),
+    );
+    const leads = await this.leads.refs(
+      tx,
+      ctx,
+      rows.flatMap((a) => a.links.flatMap((l) => (l.leadId ? [l.leadId] : []))),
+    );
+    const opportunities = await this.opportunities.refs(
+      tx,
+      ctx,
+      rows.flatMap((a) => a.links.map((l) => l.opportunityId)),
     );
     const now = this.clock.now();
     return rows.map((a) => {
@@ -77,8 +96,14 @@ export class ActivityReader {
         owner: members.get(a.ownerId) as MemberRef,
         assignedBy: members.get(a.assignedBy ?? '') ?? null,
         customers: a.links
-          .map((l) => customers.get(l.partyId))
+          .map((l) => customers.get(l.partyId ?? ''))
           .filter((c): c is CustomerRef => c !== undefined),
+        leads: a.links
+          .map((l) => leads.get(l.leadId ?? ''))
+          .filter((c): c is LeadRef => c !== undefined),
+        opportunities: a.links
+          .map((l) => opportunities.get(l.opportunityId ?? ''))
+          .filter((c): c is OpportunityRef => c !== undefined),
         participantCount: a._count.participants,
         recurring: a.recurrenceId !== null,
         createdAt: a.createdAt.toISOString(),
@@ -149,6 +174,7 @@ export class ActivityReader {
           allDay: a.allDay,
           timezone: a.timezone,
           customer: a.customers[0] ?? null,
+          lead: a.leads[0] ?? null,
         },
       ]),
     );

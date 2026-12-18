@@ -196,7 +196,7 @@ export class ActivitiesJobs implements OnModuleInit {
        ORDER BY due_at LIMIT ${BATCH}::int FOR UPDATE SKIP LOCKED`;
     const rows = await tx.activity.findMany({ where: { id: { in: due.map((a) => a.id) } } });
     const owners = [...new Set(rows.map((a) => a.ownerId))];
-    const supervisors = await this.supervisorsOf(tx, owners);
+    const supervisors = await this.notifier.supervisorsOf(tx, owners);
     const names = await this.lookups.memberRefs(tx, owners);
     for (const a of rows) {
       await tx.activity.update({ where: { id: a.id }, data: { overdueNotifiedAt: now } });
@@ -242,18 +242,6 @@ export class ActivitiesJobs implements OnModuleInit {
       );
     }
     return rows.length;
-  }
-
-  private async supervisorsOf(tx: Tx, owners: string[]): Promise<Map<string, string[]>> {
-    const rows = await tx.$queryRaw<{ ownerId: string; memberId: string }[]>`
-      SELECT DISTINCT m.member_id AS "ownerId", s.member_id AS "memberId"
-        FROM team_membership m
-        JOIN team_membership s ON s.team_id = m.team_id AND s.team_role = 'supervisor'
-        JOIN team t ON t.id = m.team_id AND t.is_active
-       WHERE m.member_id = ANY(${owners}::uuid[]) AND s.member_id <> m.member_id`;
-    const out = new Map<string, string[]>();
-    for (const r of rows) out.set(r.ownerId, [...(out.get(r.ownerId) ?? []), r.memberId]);
-    return out;
   }
 
   // ── Diaria ───────────────────────────────────────────────────

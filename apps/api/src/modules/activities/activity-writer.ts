@@ -18,6 +18,10 @@ import type { AccessContext } from '../access/access.service';
 import { TimelineRecorder } from '../collaboration/timeline-recorder';
 import { refreshInteractionDates } from '../customers/interaction-dates';
 import { PartyAccess } from '../customers/party-access';
+import { LeadAccess } from '../leads/lead-access';
+import { refreshLeadDates } from '../leads/lead-dates';
+import { refreshOpportunityDates } from '../sales/opportunity-dates';
+import { OpportunityAccess } from '../sales/opportunity-access';
 import { ActivityAccess } from './activity-access';
 import { reminderTime, type Times } from './activity-times';
 
@@ -41,6 +45,10 @@ export interface Spec {
   durationMinutes: number | null;
   /** El primero es el principal. */
   customerIds: string[];
+  /** Principal si no hay clientes. Ausente en plantillas de series anteriores a E4. */
+  leadIds: string[];
+  /** Ausente en plantillas de series anteriores a E5. */
+  opportunityIds?: string[];
   participants: ParticipantInput[];
   reminders: number[];
 }
@@ -48,6 +56,25 @@ export interface Spec {
 type Input = Omit<UpdateActivity, 'version' | 'scope' | 'recurrence' | 'at' | 'outcomeId'>;
 
 const json = (v: Prisma.JsonValue) => (v === null ? Prisma.DbNull : (v as Prisma.InputJsonValue));
+/** Fechas de interacción de los clientes, leads y oportunidades vinculados. */
+export async function refreshRecordDates(
+  tx: Tx,
+  links: { partyId: string | null; leadId: string | null; opportunityId: string | null }[],
+): Promise<void> {
+  await refreshInteractionDates(
+    tx,
+    links.flatMap((l) => (l.partyId ? [l.partyId] : [])),
+  );
+  await refreshLeadDates(
+    tx,
+    links.flatMap((l) => (l.leadId ? [l.leadId] : [])),
+  );
+  await refreshOpportunityDates(
+    tx,
+    links.flatMap((l) => (l.opportunityId ? [l.opportunityId] : [])),
+  );
+}
+
 const participantKey = (p: ParticipantInput) =>
   p.memberId ?? p.personId ?? (p.email as string).toLowerCase();
 
@@ -56,6 +83,8 @@ export class ActivityWriter {
   constructor(
     private readonly access: ActivityAccess,
     private readonly parties: PartyAccess,
+    private readonly leads: LeadAccess,
+    private readonly opportunities: OpportunityAccess,
     private readonly timeline: TimelineRecorder,
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
@@ -92,6 +121,28 @@ export class ActivityWriter {
       }
       spec.customerIds = input.customerIds;
     }
+    spec.leadIds = base.leadIds ?? [];
+    if (input.leadIds) {
+      const current = new Set(spec.leadIds);
+      const added = input.leadIds.filter((id) => !current.has(id));
+      const visible = await this.leads.refs(tx, ctx, added);
+      for (const id of added) {
+        const ref = visible.get(id);
+        if (!ref || ref.restricted) throw invalid('leadIds', 'not_found');
+      }
+      spec.leadIds = input.leadIds;
+    }
+    spec.opportunityIds = base.opportunityIds ?? [];
+    if (input.opportunityIds) {
+      const current = new Set(spec.opportunityIds);
+      const added = input.opportunityIds.filter((id) => !current.has(id));
+      const visible = await this.opportunities.refs(tx, ctx, added);
+      for (const id of added) {
+        const ref = visible.get(id);
+        if (!ref || ref.restricted) throw invalid('opportunityIds', 'not_found');
+      }
+      spec.opportunityIds = input.opportunityIds;
+    }
     if (input.participants) spec.participants = await this.participants(tx, ctx, base, input);
 
     if (input.ownerId && input.ownerId !== base.ownerId) {
@@ -103,17 +154,33 @@ export class ActivityWriter {
       spec.ownerId = input.ownerId;
       spec.assignedBy = input.ownerId === ctx.memberId ? null : ctx.memberId;
     }
-    if (spec.customerIds.length === 0) {
-      // Sin cliente es una tarea personal (D34).
+    if (
+      spec.customerIds.length === 0 &&
+      spec.leadIds.length === 0 &&
+      spec.opportunityIds.length === 0
+    ) {
+      // Sin cliente, lead ni oportunidad es una tarea personal (D34).
       const personal =
         spec.type === 'task' && spec.ownerId === ctx.memberId && spec.participants.length === 0;
       if (!personal) throw invalid('customerIds', 'required');
     }
-    const primary = spec.customerIds[0];
+    const [primary] = spec.customerIds;
+    const [lead] = spec.leadIds;
+    const [opportunity] = spec.opportunityIds;
     spec.teamId = primary
       ? ((await tx.party.findFirst({ where: { id: primary }, select: { teamId: true } }))?.teamId ??
         null)
-      : null;
+      : opportunity
+        ? ((
+            await tx.opportunity.findFirst({
+              where: { id: opportunity },
+              select: { teamId: true },
+            })
+          )?.teamId ?? null)
+        : lead
+          ? ((await tx.lead.findFirst({ where: { id: lead }, select: { teamId: true } }))?.teamId ??
+            null)
+          : null;
     return spec;
   }
 
@@ -181,7 +248,9 @@ export class ActivityWriter {
       allDay: a.allDay,
       timezone: a.timezone,
       durationMinutes: a.durationMinutes,
-      customerIds: links.map((l) => l.partyId),
+      customerIds: links.flatMap((l) => (l.partyId ? [l.partyId] : [])),
+      leadIds: links.flatMap((l) => (l.leadId ? [l.leadId] : [])),
+      opportunityIds: links.flatMap((l) => (l.opportunityId ? [l.opportunityId] : [])),
       participants: participants.map((p) =>
         p.memberId
           ? { memberId: p.memberId }
@@ -234,25 +303,30 @@ export class ActivityWriter {
         ...extra,
       },
     });
-    await this.setLinks(tx, activity.id, spec.customerIds);
+    await this.setLinks(tx, activity.id, spec);
     await this.setParticipants(tx, activity.id, spec.participants);
     await this.setReminders(tx, activity, spec.reminders);
     return activity;
   }
 
-  async setLinks(tx: Tx, activityId: string, customerIds: string[]): Promise<void> {
+  /** El primer cliente es el principal; sin clientes, la primera oportunidad y luego el primer lead. */
+  async setLinks(
+    tx: Tx,
+    activityId: string,
+    {
+      customerIds,
+      leadIds = [],
+      opportunityIds = [],
+    }: Pick<Spec, 'customerIds'> & Partial<Pick<Spec, 'leadIds' | 'opportunityIds'>>,
+  ): Promise<void> {
     await tx.activityLink.deleteMany({ where: { activityId } });
-    if (customerIds.length === 0) return;
     const organizationId = currentOrganizationId();
-    await tx.activityLink.createMany({
-      data: customerIds.map((partyId, i) => ({
-        id: newId(),
-        organizationId,
-        activityId,
-        partyId,
-        isPrimary: i === 0,
-      })),
-    });
+    const data = [
+      ...customerIds.map((partyId) => ({ partyId })),
+      ...opportunityIds.map((opportunityId) => ({ opportunityId })),
+      ...leadIds.map((leadId) => ({ leadId })),
+    ].map((link, i) => ({ ...link, id: newId(), organizationId, activityId, isPrimary: i === 0 }));
+    if (data.length > 0) await tx.activityLink.createMany({ data });
   }
 
   async setParticipants(tx: Tx, activityId: string, list: ParticipantInput[]): Promise<void> {
@@ -314,22 +388,32 @@ export class ActivityWriter {
    * Deja al día lo que depende de la actividad: su entrada en la línea de tiempo y las fechas de
    * interacción de los registros vinculados (`touched` suma los que dejaron de estarlo).
    */
-  async sync(tx: Tx, a: Activity, touched: string[] = []): Promise<void> {
+  async sync(
+    tx: Tx,
+    a: Activity,
+    touched: Partial<Pick<Spec, 'customerIds' | 'leadIds' | 'opportunityIds'>> = {},
+  ): Promise<void> {
     const links = await tx.activityLink.findMany({
       where: { activityId: a.id },
-      select: { partyId: true },
+      select: { partyId: true, leadId: true, opportunityId: true },
     });
-    const partyIds = links.map((l) => l.partyId);
+    const partyIds = links.flatMap((l) => (l.partyId ? [l.partyId] : []));
+    const leadIds = links.flatMap((l) => (l.leadId ? [l.leadId] : []));
+    const opportunityIds = links.flatMap((l) => (l.opportunityId ? [l.opportunityId] : []));
     await this.timeline.remove(tx, 'activity', a.id);
-    if (a.status === 'completed' && !a.deletedAt && partyIds.length > 0) {
+    if (a.status === 'completed' && !a.deletedAt && links.length > 0) {
       await this.timeline.add(tx, {
         type: a.originalDueAt ? 'activity_completed' : 'activity_logged',
         partyIds,
+        leadIds,
+        opportunityIds,
         source: { type: 'activity', id: a.id },
         occurredAt: a.completedAt as Date,
         memberId: a.completedBy,
       });
     }
-    await refreshInteractionDates(tx, [...partyIds, ...touched]);
+    await refreshInteractionDates(tx, [...partyIds, ...(touched.customerIds ?? [])]);
+    await refreshLeadDates(tx, [...leadIds, ...(touched.leadIds ?? [])]);
+    await refreshOpportunityDates(tx, [...opportunityIds, ...(touched.opportunityIds ?? [])]);
   }
 }

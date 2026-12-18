@@ -16,6 +16,8 @@ import { jobId, QueueName } from '../../core/queue/queues';
 import { Realtime } from '../../core/realtime/realtime';
 import { AccessService, type AccessContext } from '../access/access.service';
 import { PartyAccess } from '../customers/party-access';
+import { LeadAccess } from '../leads/lead-access';
+import { OpportunityAccess } from '../sales/opportunity-access';
 
 export type NotificationSubject = NonNullable<NotificationDto['subject']>;
 /** Lo que el usuario puede ver hoy de los registros indicados; lo demás se omite. */
@@ -33,7 +35,10 @@ export interface NotificationInput {
   /** Sin nombres de registros: se resuelven al leer, con el acceso vigente. */
   params?: Prisma.InputJsonObject;
   partyId?: string;
+  leadId?: string;
+  opportunityId?: string;
   activityId?: string;
+  proposalId?: string;
   /** Identifica el hecho: el mismo no se notifica dos veces al mismo usuario. */
   dedupeKey: string;
   /** Las no leídas del mismo grupo se reúnen en una ("5 registros asignados"). */
@@ -54,10 +59,13 @@ const GROUPED_EMAIL_DELAY_MS = 30_000;
 @Injectable()
 export class Notifier {
   private activities?: SubjectResolver;
+  private proposals?: SubjectResolver;
 
   constructor(
     private readonly access: AccessService,
     private readonly parties: PartyAccess,
+    private readonly leads: LeadAccess,
+    private readonly opportunities: OpportunityAccess,
     private readonly queues: QueueService,
     private readonly realtime: Realtime,
     @Inject(CLOCK) private readonly clock: Clock,
@@ -68,23 +76,46 @@ export class Notifier {
     this.activities = resolver;
   }
 
+  /** Igual para las propuestas. */
+  registerProposals(resolver: SubjectResolver): void {
+    this.proposals = resolver;
+  }
+
   /** Datos de los registros de cada notificación, si el usuario todavía puede verlos. */
   async subjects(
     tx: Tx,
     ctx: AccessContext,
-    rows: { id: string; partyId: string | null; activityId: string | null }[],
+    rows: {
+      id: string;
+      partyId: string | null;
+      leadId: string | null;
+      opportunityId: string | null;
+      activityId: string | null;
+      proposalId?: string | null;
+    }[],
   ): Promise<Map<string, NotificationSubject>> {
     const out = new Map<string, NotificationSubject>();
     if (!ctx.role) return out;
-    const ids = (key: 'partyId' | 'activityId') =>
-      rows.map((r) => r[key]).filter((id): id is string => id !== null);
+    const ids = (key: 'partyId' | 'leadId' | 'opportunityId' | 'activityId' | 'proposalId') =>
+      rows.map((r) => r[key]).filter((id): id is string => typeof id === 'string');
     const customers = await this.parties.refs(tx, ctx, ids('partyId'));
+    const leads = await this.leads.refs(tx, ctx, ids('leadId'));
+    const opportunities = await this.opportunities.refs(tx, ctx, ids('opportunityId'));
     const activities = await this.activities?.(tx, ctx, ids('activityId'));
+    const proposals = await this.proposals?.(tx, ctx, ids('proposalId'));
     for (const r of rows) {
       const activity = activities?.get(r.activityId ?? '');
       const customer = customers.get(r.partyId ?? '');
-      if (activity) out.set(r.id, activity);
-      else if (customer && !customer.restricted) out.set(r.id, { kind: 'customer', customer });
+      const lead = leads.get(r.leadId ?? '');
+      const opportunity = opportunities.get(r.opportunityId ?? '');
+      const proposal = proposals?.get(r.proposalId ?? '');
+      if (proposal) out.set(r.id, proposal);
+      else if (r.proposalId) continue;
+      else if (activity) out.set(r.id, activity);
+      else if (opportunity && !opportunity.restricted) {
+        out.set(r.id, { kind: 'opportunity', opportunity });
+      } else if (customer && !customer.restricted) out.set(r.id, { kind: 'customer', customer });
+      else if (lead && !lead.restricted) out.set(r.id, { kind: 'lead', lead });
     }
     return out;
   }
@@ -120,7 +151,13 @@ export class Notifier {
     if (!wants('in_app') && !wants('email')) return false;
 
     const ctx = await this.contextOf(tx, recipientId);
-    const link = { partyId: input.partyId ?? null, activityId: input.activityId ?? null };
+    const link = {
+      partyId: input.partyId ?? null,
+      leadId: input.leadId ?? null,
+      opportunityId: input.opportunityId ?? null,
+      activityId: input.activityId ?? null,
+      proposalId: input.proposalId ?? null,
+    };
     if (!ctx || (await this.subjects(tx, ctx, [{ id: '', ...link }])).size === 0) return false;
 
     const organizationId = currentOrganizationId();
@@ -195,6 +232,19 @@ export class Notifier {
     await this.queues
       .get(QueueName.email)
       .add(EMAIL_JOB, data, { jobId: jobId('email', data.deliveryId), delay });
+  }
+
+  /** Supervisores de los equipos activos de cada miembro, sin el propio miembro. */
+  async supervisorsOf(tx: Tx, owners: string[]): Promise<Map<string, string[]>> {
+    const rows = await tx.$queryRaw<{ ownerId: string; memberId: string }[]>`
+      SELECT DISTINCT m.member_id AS "ownerId", s.member_id AS "memberId"
+        FROM team_membership m
+        JOIN team_membership s ON s.team_id = m.team_id AND s.team_role = 'supervisor'
+        JOIN team t ON t.id = m.team_id AND t.is_active
+       WHERE m.member_id = ANY(${owners}::uuid[]) AND s.member_id <> m.member_id`;
+    const out = new Map<string, string[]>();
+    for (const r of rows) out.set(r.ownerId, [...(out.get(r.ownerId) ?? []), r.memberId]);
+    return out;
   }
 
   /** Acceso actual del destinatario; null si ya no usa el CRM. */

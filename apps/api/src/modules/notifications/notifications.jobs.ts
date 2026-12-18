@@ -79,6 +79,103 @@ export class NotificationsJobs implements OnModuleInit {
       },
     });
 
+    this.consumers.register({
+      name: 'notifications.lead-assigned',
+      eventTypes: [DomainEventType.leadCreated, DomainEventType.leadOwnerChanged],
+      handle: async (event, tx) => {
+        const change = (event.payload as { ownerId?: { to?: string } | string }).ownerId;
+        const to = typeof change === 'object' ? change.to : undefined;
+        if (event.eventType === DomainEventType.leadOwnerChanged && !to) return;
+        const lead = await tx.lead.findFirst({
+          where: { id: event.entityId, deletedAt: null },
+          select: { ownerId: true },
+        });
+        if (!lead || lead.ownerId === event.actorId) return;
+        if (to && to !== lead.ownerId) return;
+        const actors = await this.lookups.memberRefs(tx, [event.actorId]);
+        await this.notifier.notify(tx, {
+          type: 'record_assigned',
+          titleKey: 'record_assigned',
+          recipientId: lead.ownerId,
+          params: { actor: actors.get(event.actorId ?? '')?.name ?? null },
+          leadId: event.entityId,
+          dedupeKey: `event:${event.id}`,
+          groupKey: 'record_assigned',
+        });
+      },
+    });
+
+    this.consumers.register({
+      name: 'notifications.opportunity-assigned',
+      eventTypes: [DomainEventType.opportunityCreated, DomainEventType.opportunityOwnerChanged],
+      handle: async (event, tx) => {
+        const change = (event.payload as { ownerId?: { to?: string } | string }).ownerId;
+        const to = typeof change === 'object' ? change.to : undefined;
+        if (event.eventType === DomainEventType.opportunityOwnerChanged && !to) return;
+        const opportunity = await tx.opportunity.findFirst({
+          where: { id: event.entityId, deletedAt: null },
+          select: { ownerId: true },
+        });
+        if (!opportunity || opportunity.ownerId === event.actorId) return;
+        if (to && to !== opportunity.ownerId) return;
+        const actors = await this.lookups.memberRefs(tx, [event.actorId]);
+        await this.notifier.notify(tx, {
+          type: 'record_assigned',
+          titleKey: 'record_assigned',
+          recipientId: opportunity.ownerId,
+          params: { actor: actors.get(event.actorId ?? '')?.name ?? null },
+          opportunityId: event.entityId,
+          dedupeKey: `event:${event.id}`,
+          groupKey: 'record_assigned',
+        });
+      },
+    });
+
+    // K12: la detección diaria emite el evento; avisa a quien la tiene a cargo.
+    this.consumers.register({
+      name: 'notifications.opportunity-stalled',
+      eventTypes: [DomainEventType.opportunityStalled],
+      handle: async (event, tx) => {
+        const opportunity = await tx.opportunity.findFirst({
+          where: { id: event.entityId, deletedAt: null, status: 'open', isStalled: true },
+          select: { ownerId: true, stalledSince: true },
+        });
+        if (!opportunity?.stalledSince) return;
+        await this.notifier.notify(tx, {
+          type: 'opportunity_stalled',
+          titleKey: 'opportunity_stalled',
+          recipientId: opportunity.ownerId,
+          opportunityId: event.entityId,
+          dedupeKey: `stalled:${event.entityId}:${opportunity.stalledSince.toISOString()}`,
+          groupKey: 'opportunity_stalled',
+        });
+      },
+    });
+
+    // Cierres del equipo para sus supervisores (desactivado por omisión).
+    this.consumers.register({
+      name: 'notifications.team-opportunity-closed',
+      eventTypes: [DomainEventType.opportunityWon, DomainEventType.opportunityLost],
+      handle: async (event, tx) => {
+        const { ownerId } = event.payload as { ownerId: string };
+        const won = event.eventType === DomainEventType.opportunityWon;
+        const supervisors = (await this.notifier.supervisorsOf(tx, [ownerId])).get(ownerId) ?? [];
+        if (supervisors.length === 0) return;
+        const names = await this.lookups.memberRefs(tx, [ownerId]);
+        for (const recipientId of supervisors) {
+          if (recipientId === event.actorId) continue;
+          await this.notifier.notify(tx, {
+            type: 'team_opportunity_closed',
+            titleKey: won ? 'team_opportunity_won' : 'team_opportunity_lost',
+            recipientId,
+            params: { owner: names.get(ownerId)?.name ?? '' },
+            opportunityId: event.entityId,
+            dedupeKey: `event:${event.id}`,
+          });
+        }
+      },
+    });
+
     this.jobs.register(QueueName.email, EMAIL_JOB, (job) => this.deliver(job));
     this.scheduler.register({
       id: 'notifications-pending',

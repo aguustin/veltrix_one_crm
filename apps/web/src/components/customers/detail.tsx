@@ -37,6 +37,11 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 import { useActivityUi } from '@/components/activities/ui-context';
 import { UpcomingActivities } from '@/components/activities/upcoming';
+import { Composer } from '@/components/activities/composer';
+import { CustomerOpportunities } from '@/components/opportunities/customer-tab';
+import { RecordProposals } from '@/components/proposals/record-tab';
+import { linksOf } from '@/components/activities/draft';
+import { customerRef, customerTarget } from '@/lib/records';
 import { LoadError } from '@/components/load-error';
 import { useSession } from '@/components/session';
 import { api, ApiError } from '@/lib/client-api';
@@ -111,14 +116,51 @@ function Detail({ customer }: { customer: CustomerDto }) {
   const t = useTranslations('customers');
   const params = useSearchParams();
   const isCompany = customer.kind === 'company';
+  const { can } = useSession();
   useEffect(() => {
     knownNames.set(customer.id, customer.name);
     knownNames.set(customer.owner.id, customer.owner.name);
   }, [customer]);
 
   const tabs: TabItem[] = [
-    { value: 'activity', label: t('tabs.activity'), content: <Timeline customer={customer} /> },
+    {
+      value: 'activity',
+      label: t('tabs.activity'),
+      content: (
+        <Timeline
+          record={customerTarget(customer)}
+          composer={
+            <Composer
+              record={customerTarget(customer)}
+              links={{ customers: linksOf(customer), leads: [], opportunities: [] }}
+            />
+          }
+        />
+      ),
+    },
     { value: 'summary', label: t('tabs.summary'), content: <Summary customer={customer} /> },
+    ...(can('opportunities.view')
+      ? [
+          {
+            value: 'opportunities',
+            label: t('tabs.opportunities'),
+            content: (
+              <CustomerOpportunities
+                customer={{ id: customer.id, name: customer.name, canEdit: customer.can.edit }}
+              />
+            ),
+          },
+        ]
+      : []),
+    ...(can('proposals.view')
+      ? [
+          {
+            value: 'proposals',
+            label: t('tabs.proposals'),
+            content: <RecordProposals partyId={customer.id} />,
+          },
+        ]
+      : []),
     {
       value: 'relationships',
       label: t(isCompany ? 'tabs.contacts' : 'tabs.companies'),
@@ -133,7 +175,11 @@ function Detail({ customer }: { customer: CustomerDto }) {
           },
         ]
       : []),
-    { value: 'files', label: t('tabs.files'), content: <Files customer={customer} /> },
+    {
+      value: 'files',
+      label: t('tabs.files'),
+      content: <Files record={customerTarget(customer)} />,
+    },
     ...(customer.can.history
       ? [
           {
@@ -387,8 +433,8 @@ function Summary({ customer }: { customer: CustomerDto }) {
   const key = current.slice(0, 6);
   return (
     <div className="flex flex-col gap-4">
-      {can('activities.view') ? <UpcomingActivities customerId={customer.id} /> : null}
-      <PinnedNotes customerId={customer.id} />
+      {can('activities.view') ? <UpcomingActivities record={customerRef(customer.id)} /> : null}
+      <PinnedNotes record={customerRef(customer.id)} />
       <Card title={t('summary.relationship')}>
         <dl className="grid gap-4 text-sm sm:grid-cols-2 xl:grid-cols-4">
           <div>

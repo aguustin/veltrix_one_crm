@@ -7,6 +7,8 @@ import type { Tx } from '../../core/db/prisma.service';
 import { AppError } from '../../core/errors/app-error';
 import { AccessService, type AccessContext } from '../access/access.service';
 import { PartyAccess } from '../customers/party-access';
+import { LeadAccess } from '../leads/lead-access';
+import { OpportunityAccess } from '../sales/opportunity-access';
 
 type Where = Prisma.ActivityWhereInput;
 
@@ -24,6 +26,8 @@ export class ActivityAccess {
   constructor(
     private readonly access: AccessService,
     private readonly parties: PartyAccess,
+    private readonly leads: LeadAccess,
+    private readonly opportunities: OpportunityAccess,
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
@@ -40,12 +44,28 @@ export class ActivityAccess {
         { ownerId: ctx.memberId, links: { none: {} } },
         {
           // Si todos sus registros están en la papelera, la actividad espera con ellos.
-          links: { some: { party: { deletedAt: null } } },
+          links: {
+            some: {
+              OR: [
+                { party: { deletedAt: null } },
+                { lead: { deletedAt: null } },
+                { opportunity: { deletedAt: null } },
+              ],
+            },
+          },
           OR: [
             { ownerId: ctx.memberId },
             { participants: { some: { memberId: ctx.memberId } } },
             this.access.predicate(ctx, 'activities.view') as Where,
             { links: { some: { party: { AND: [this.parties.where(ctx), { deletedAt: null }] } } } },
+            { links: { some: { lead: { AND: [this.leads.where(ctx), { deletedAt: null }] } } } },
+            {
+              links: {
+                some: {
+                  opportunity: { AND: [this.opportunities.where(ctx), { deletedAt: null }] },
+                },
+              },
+            },
           ],
         },
       ],

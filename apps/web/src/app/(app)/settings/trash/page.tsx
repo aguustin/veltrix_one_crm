@@ -8,7 +8,7 @@ export async function generateMetadata() {
 
 export default function Page() {
   return (
-    <Gate anyOf={['customers.delete']}>
+    <Gate anyOf={['customers.delete', 'leads.delete', 'opportunities.delete', 'proposals.delete']}>
       <TrashPage />
     </Gate>
   );

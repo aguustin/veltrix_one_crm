@@ -37,6 +37,7 @@ import {
 } from '@/components/customers/bits';
 import { History } from '@/components/customers/history';
 import { PinnedNotes } from '@/components/customers/notes';
+import { customerRef } from '@/lib/records';
 import { useListValues } from '@/components/customers/pickers';
 import { LoadError } from '@/components/load-error';
 import { useSession } from '@/components/session';
@@ -47,6 +48,7 @@ import { useFormat } from '@/lib/use-format';
 import { useLabel } from '@/lib/use-label';
 import {
   ActivityLink,
+  OpportunityLink,
   PriorityBadge,
   StatusBadge,
   TypeIcon,
@@ -242,6 +244,17 @@ function Details({ activity: a }: { activity: ActivityDto }) {
             t('personal')
           )}
         </Row>
+        {a.opportunities.length > 0 ? (
+          <Row label={t('fields.opportunityIds')}>
+            <ul className="flex flex-col gap-1">
+              {a.opportunities.map((o) => (
+                <li key={o.id}>
+                  <OpportunityLink opportunity={o} />
+                </li>
+              ))}
+            </ul>
+          </Row>
+        ) : null}
         <Row label={t('fields.ownerId')}>
           <Member member={a.owner} />
         </Row>
@@ -324,7 +337,7 @@ function Context({ customerId, activityId }: { customerId: string; activityId: s
         <Member member={c.owner} />
       </div>
       <ContextContact customer={c} />
-      <PinnedNotes customerId={customerId} />
+      <PinnedNotes record={customerRef(customerId)} />
       <section>
         <h3 className="mb-2 text-sm font-semibold">{t('recent')}</h3>
         {items.length === 0 ? (
@@ -350,7 +363,7 @@ function Context({ customerId, activityId }: { customerId: string; activityId: s
           </ul>
         )}
       </section>
-      <UpcomingActivities customerId={customerId} exclude={activityId} />
+      <UpcomingActivities record={customerRef(customerId)} exclude={activityId} />
     </div>
   );
 }

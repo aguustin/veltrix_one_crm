@@ -60,6 +60,16 @@ function fieldWhere(
       if (op === 'empty') return { links: { none: {} } };
       if (op === 'not_empty') return { links: { some: {} } };
       return { links: { [op === 'eq' ? 'some' : 'none']: { partyId: { in: values } } } };
+    case 'leadId':
+      assertIds(values, i);
+      if (op === 'empty') return { links: { none: { leadId: { not: null } } } };
+      if (op === 'not_empty') return { links: { some: { leadId: { not: null } } } };
+      return { links: { [op === 'eq' ? 'some' : 'none']: { leadId: { in: values } } } };
+    case 'opportunityId':
+      assertIds(values, i);
+      if (op === 'empty') return { links: { none: { opportunityId: { not: null } } } };
+      if (op === 'not_empty') return { links: { some: { opportunityId: { not: null } } } };
+      return { links: { [op === 'eq' ? 'some' : 'none']: { opportunityId: { in: values } } } };
     case 'dueAt':
     case 'completedAt':
       return dateWhere(field, op, values[0], ctx, i, true);

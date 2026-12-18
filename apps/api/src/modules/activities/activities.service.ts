@@ -18,13 +18,12 @@ import { Outbox } from '../../core/outbox/outbox';
 import { Realtime } from '../../core/realtime/realtime';
 import type { AccessContext } from '../access/access.service';
 import { AuditService, diff } from '../audit/audit.service';
-import { refreshInteractionDates } from '../customers/interaction-dates';
 import { PreferencesService } from '../settings/preferences.service';
 import { ActivityAccess } from './activity-access';
 import { ActivityReader } from './activity-reader';
 import { ActivitySeries } from './activity-series';
 import { loggedTimes, mainTime, plannedTimes, type Times } from './activity-times';
-import { ActivityWriter, invalid, type Spec } from './activity-writer';
+import { ActivityWriter, invalid, refreshRecordDates, type Spec } from './activity-writer';
 import { shiftRule } from './recurrence';
 
 type Fields = Record<string, unknown>;
@@ -78,6 +77,8 @@ export class ActivitiesService {
             timezone: (await this.preferences.effective(tx, ctx.memberId)).timezone,
             durationMinutes: null,
             customerIds: [],
+            leadIds: [],
+            opportunityIds: [],
             participants: [],
             reminders: [],
           },
@@ -156,7 +157,7 @@ export class ActivitiesService {
           }
         }
         const after = await tx.activity.findFirstOrThrow({ where: { id } });
-        await this.writer.sync(tx, after, current.customerIds);
+        await this.writer.sync(tx, after, current);
 
         const changes = diff<Fields>(
           this.auditable(current, previousAt),
@@ -321,7 +322,7 @@ export class ActivitiesService {
         version: { increment: 1 },
       },
     });
-    await this.writer.setLinks(tx, saved.id, spec.customerIds);
+    await this.writer.setLinks(tx, saved.id, spec);
     await this.writer.setParticipants(tx, saved.id, spec.participants);
     await this.writer.setReminders(tx, saved, spec.reminders);
   }
@@ -382,12 +383,9 @@ export class ActivitiesService {
     for (const a of completed) await this.writer.sync(tx, a);
     const links = await tx.activityLink.findMany({
       where: { activityId: { in: ids } },
-      select: { partyId: true },
+      select: { partyId: true, leadId: true, opportunityId: true },
     });
-    await refreshInteractionDates(
-      tx,
-      links.map((l) => l.partyId),
-    );
+    await refreshRecordDates(tx, links);
   }
 
   private async assigned(tx: Tx, a: Activity, from: string | null): Promise<void> {

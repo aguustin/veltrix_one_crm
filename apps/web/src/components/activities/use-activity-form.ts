@@ -87,8 +87,10 @@ export function useActivityForm({
   const suggested =
     draft.type === 'task'
       ? ''
-      : draft.customers[0]
-        ? t(`activities.defaultSubjects.${draft.type}`, { name: draft.customers[0].name })
+      : (draft.customers[0] ?? draft.leads[0])
+        ? t(`activities.defaultSubjects.${draft.type}`, {
+            name: (draft.customers[0] ?? draft.leads[0])!.name,
+          })
         : t(`activities.types.${draft.type}`);
 
   const submit = (scope?: SeriesScope) => {

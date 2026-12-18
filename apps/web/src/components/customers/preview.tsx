@@ -9,6 +9,7 @@ import { useCustomer } from '@/lib/customers';
 import { AttributesPanel } from './attributes';
 import { customerHref, KindIcon, Member, StatusBadge } from './bits';
 import { PinnedNotes } from './notes';
+import { customerRef } from '@/lib/records';
 
 /** Vista previa desde el listado, sin perder la posición. */
 export function CustomerPreview({
@@ -71,7 +72,7 @@ export function CustomerPreview({
             <Member member={data.owner} />
             {data.team ? <span className="text-ink-2">{data.team.name}</span> : null}
           </div>
-          <PinnedNotes customerId={id} />
+          <PinnedNotes record={customerRef(id)} />
           <AttributesPanel customer={data} />
         </>
       ) : (

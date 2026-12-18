@@ -10,6 +10,8 @@ export const QueueName = {
   scheduled: 'scheduled',
   /** Correos del sistema. */
   email: 'email',
+  /** Documentos generados (PDF de propuestas con Chromium). */
+  documents: 'documents',
 } as const;
 
 export type QueueName = (typeof QueueName)[keyof typeof QueueName];

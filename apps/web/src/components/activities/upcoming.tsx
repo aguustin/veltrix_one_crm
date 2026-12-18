@@ -3,14 +3,15 @@
 import { Button } from '@crm/ui';
 import { useTranslations } from 'next-intl';
 import { useActivities } from '@/lib/activities';
+import type { RecordTarget } from '@/lib/records';
 import { ActivityItem } from './item';
 
-/** Lo pendiente con un cliente. No ocupa lugar si no hay. */
+/** Lo pendiente con un cliente o un lead. No ocupa lugar si no hay. */
 export function UpcomingActivities({
-  customerId,
+  record,
   exclude,
 }: {
-  customerId: string;
+  record: Pick<RecordTarget, 'type' | 'id'>;
   exclude?: string;
 }) {
   const t = useTranslations();
@@ -18,7 +19,16 @@ export function UpcomingActivities({
     {
       tab: 'all',
       filters: [
-        { field: 'customerId', op: 'eq', value: customerId },
+        {
+          field:
+            record.type === 'customer'
+              ? 'customerId'
+              : record.type === 'lead'
+                ? 'leadId'
+                : 'opportunityId',
+          op: 'eq',
+          value: record.id,
+        },
         { field: 'status', op: 'eq', value: 'planned' },
       ],
       sort: [{ field: 'dueAt', dir: 'asc' }],

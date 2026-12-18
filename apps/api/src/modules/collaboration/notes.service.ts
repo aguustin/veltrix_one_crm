@@ -15,17 +15,13 @@ import { currentOrganizationId, type Tx } from '../../core/db/prisma.service';
 import { TenantDb } from '../../core/db/tenant-db';
 import { AppError } from '../../core/errors/app-error';
 import type { AccessContext } from '../access/access.service';
-import type { RecordAccess } from '../access/evaluate';
 import { AuditService } from '../audit/audit.service';
-import { PartyAccess } from '../customers/party-access';
 import { LookupsService } from '../customization/lookups.service';
+import { RecordAccessResolver, type LinkAccess } from './record-access';
+import { linkColumn, linkRefs, timelineTargets, type RecordRef } from './record-key';
 import { TimelineRecorder } from './timeline-recorder';
 
-/** Lo que el miembro puede hacer en los registros a los que está vinculada la nota. */
-export interface LinkAccess {
-  edit: boolean;
-  delete: boolean;
-}
+export type { LinkAccess } from './record-access';
 
 /**
  * Notas de un registro. Las privadas sólo las ve su autor, incluso frente a un administrador; las
@@ -35,35 +31,35 @@ export interface LinkAccess {
 export class NotesService {
   constructor(
     private readonly tenantDb: TenantDb,
-    private readonly access: PartyAccess,
+    private readonly access: RecordAccessResolver,
     private readonly lookups: LookupsService,
     private readonly timeline: TimelineRecorder,
     private readonly audit: AuditService,
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
-  pinned(partyId: string): Promise<{ items: NoteDto[] }> {
+  pinned(ref: RecordRef): Promise<{ items: NoteDto[] }> {
     const ctx = this.access.current();
     return this.tenantDb.run(async (tx) => {
-      const { record } = await this.access.load(tx, ctx, partyId);
+      const can = await this.access.load(tx, ctx, ref);
       const notes = await tx.note.findMany({
         where: {
           AND: [
             this.visible(ctx),
-            { deletedAt: null, isPinned: true, links: { some: { partyId } } },
+            { deletedAt: null, isPinned: true, links: { some: linkColumn(ref) } },
           ],
         },
         orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
         take: 20,
       });
-      return { items: await this.toDto(tx, ctx, notes, this.linkAccess(ctx, record)) };
+      return { items: await this.toDto(tx, ctx, notes, can) };
     });
   }
 
-  create(partyId: string, input: CreateNote): Promise<NoteDto> {
+  create(ref: RecordRef, input: CreateNote): Promise<NoteDto> {
     const ctx = this.access.current();
     return this.tenantDb.run(async (tx) => {
-      const { record } = await this.access.load(tx, ctx, partyId, 'customers.edit');
+      const can = await this.access.load(tx, ctx, ref, 'edit');
       const id = newId();
       const organizationId = currentOrganizationId();
       const note = await tx.note.create({
@@ -77,22 +73,24 @@ export class NotesService {
           authorId: ctx.memberId,
         },
       });
-      await tx.noteLink.create({ data: { id: newId(), organizationId, noteId: id, partyId } });
+      await tx.noteLink.create({
+        data: { id: newId(), organizationId, noteId: id, ...linkColumn(ref) },
+      });
       await this.timeline.add(tx, {
         type: 'note_added',
-        partyIds: [partyId],
+        ...timelineTargets([ref]),
         source: { type: 'note', id },
         ...(input.visibility === 'private' ? { privateTo: ctx.memberId } : {}),
       });
-      await this.record(tx, 'note.created', partyId, note);
-      return this.one(tx, ctx, note, this.linkAccess(ctx, record));
+      await this.record(tx, 'note.created', ref, note);
+      return this.one(tx, ctx, note, can);
     });
   }
 
   update(id: string, { version, ...input }: UpdateNote): Promise<NoteDto> {
     const ctx = this.access.current();
     return this.tenantDb.run(async (tx) => {
-      const { note, partyId, can } = await this.load(tx, ctx, id);
+      const { note, ref, can } = await this.load(tx, ctx, id);
       if (note.version !== version) throw new AppError(ErrorCode.versionConflict);
       const isAuthor = note.authorId === ctx.memberId;
       // Fijar una nota lo puede hacer quien edita el registro; el contenido, sólo su autor.
@@ -120,7 +118,7 @@ export class NotesService {
           },
         });
       }
-      await this.record(tx, 'note.updated', partyId, saved);
+      await this.record(tx, 'note.updated', ref, saved);
       return this.one(tx, ctx, saved, can);
     });
   }
@@ -128,13 +126,13 @@ export class NotesService {
   delete(id: string): Promise<void> {
     const ctx = this.access.current();
     return this.tenantDb.run(async (tx) => {
-      const { note, partyId, can } = await this.load(tx, ctx, id);
+      const { note, ref, can } = await this.load(tx, ctx, id);
       if (note.authorId !== ctx.memberId && !can.delete) throw new AppError(ErrorCode.forbidden);
       await tx.note.update({
         where: { id },
         data: { deletedAt: this.clock.now(), deletedBy: ctx.memberId },
       });
-      await this.record(tx, 'note.deleted', partyId, note);
+      await this.record(tx, 'note.deleted', ref, note);
     });
   }
 
@@ -142,23 +140,16 @@ export class NotesService {
   restore(id: string): Promise<void> {
     const ctx = this.access.current();
     return this.tenantDb.run(async (tx) => {
-      const { note, partyId } = await this.load(tx, ctx, id, true);
+      const { note, ref } = await this.load(tx, ctx, id, true);
       if (note.deletedBy !== ctx.memberId) throw new AppError(ErrorCode.forbidden);
       await tx.note.update({ where: { id }, data: { deletedAt: null, deletedBy: null } });
-      await this.record(tx, 'note.restored', partyId, note);
+      await this.record(tx, 'note.restored', ref, note);
     });
   }
 
   // ── Compartido con la línea de tiempo ────────────────────────
   visible(ctx: AccessContext): Prisma.NoteWhereInput {
     return { OR: [{ visibility: 'shared' }, { authorId: ctx.memberId }] };
-  }
-
-  linkAccess(ctx: AccessContext, record: RecordAccess): LinkAccess {
-    return {
-      edit: this.access.allows(ctx, 'customers.edit', record),
-      delete: this.access.allows(ctx, 'customers.delete', record),
-    };
   }
 
   async toDto(tx: Tx, ctx: AccessContext, notes: Note[], can: LinkAccess): Promise<NoteDto[]> {
@@ -187,18 +178,14 @@ export class NotesService {
   private async load(tx: Tx, ctx: AccessContext, id: string, deleted = false) {
     const note = await tx.note.findFirst({
       where: { AND: [this.visible(ctx), { id, deletedAt: deleted ? { not: null } : null }] },
-      include: { links: { select: { partyId: true } } },
+      include: { links: { select: { partyId: true, leadId: true, opportunityId: true } } },
     });
     if (!note) throw new AppError(ErrorCode.notFound);
     const { links, ...rest } = note;
-    const party = await tx.party.findFirst({
-      where: {
-        AND: [this.access.where(ctx), { deletedAt: null, id: { in: links.map((l) => l.partyId) } }],
-      },
-    });
-    if (!party) throw new AppError(ErrorCode.notFound);
-    const record = await this.access.record(tx, ctx, party);
-    return { note: rest, partyId: party.id, can: this.linkAccess(ctx, record) };
+    const { visible, can } = await this.access.ofLinks(tx, ctx, links);
+    const [ref] = visible;
+    if (!ref) throw new AppError(ErrorCode.notFound);
+    return { note: rest, ref, can, refs: linkRefs(links) };
   }
 
   private async one(tx: Tx, ctx: AccessContext, note: Note, can: LinkAccess): Promise<NoteDto> {
@@ -207,13 +194,13 @@ export class NotesService {
   }
 
   /** La auditoría deja constancia del hecho, nunca del contenido. */
-  private record(tx: Tx, action: string, partyId: string, note: Note): Promise<void> {
+  private record(tx: Tx, action: string, ref: RecordRef, note: Note): Promise<void> {
     return this.audit.record(tx, {
       category: 'data',
       action,
       entityType: 'note',
       entityId: note.id,
-      context: { partyId, visibility: note.visibility },
+      context: { ...linkColumn(ref), visibility: note.visibility },
     });
   }
 }

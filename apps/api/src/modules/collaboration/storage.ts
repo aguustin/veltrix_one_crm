@@ -32,6 +32,8 @@ export interface ObjectStorage {
   /** null si el objeto no existe. */
   size(key: string): Promise<number | null>;
   read(key: string): Promise<Readable>;
+  /** Escritura desde el servidor (archivos que genera el CRM, como el PDF de una propuesta). */
+  put(key: string, body: Buffer, file: { filename: string; mimeType: string }): Promise<void>;
   delete(key: string): Promise<void>;
 }
 export const OBJECT_STORAGE = Symbol('ObjectStorage');
@@ -113,6 +115,23 @@ export class S3Storage implements ObjectStorage {
   async read(key: string): Promise<Readable> {
     const object = await this.client.send(new GetObjectCommand({ Bucket: this.bucket, Key: key }));
     return object.Body as Readable;
+  }
+
+  async put(
+    key: string,
+    body: Buffer,
+    file: { filename: string; mimeType: string },
+  ): Promise<void> {
+    await this.client.send(
+      new PutObjectCommand({
+        Bucket: this.bucket,
+        Key: key,
+        Body: body,
+        ContentType: file.mimeType,
+        ContentLength: body.length,
+        ContentDisposition: attachment(file.filename),
+      }),
+    );
   }
 
   async delete(key: string): Promise<void> {

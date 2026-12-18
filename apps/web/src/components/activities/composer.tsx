@@ -1,15 +1,16 @@
 'use client';
 
-import type { ActivityRow, ActivityType, CustomerDto } from '@crm/contracts';
+import type { ActivityRow, ActivityType } from '@crm/contracts';
 import { Button, Segmented } from '@crm/ui';
 import { StickyNote } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { NoteComposer } from '@/components/customers/notes';
 import { useSession } from '@/components/session';
+import type { RecordTarget } from '@/lib/records';
 import { TYPE_ICON } from './bits';
 import { FollowUpBanner } from './complete';
-import { blankDraft, linksOf } from './draft';
+import { blankDraft, type Draft } from './draft';
 import { ActivityFields, LoggedSwitch } from './form';
 import { useActivityForm } from './use-activity-form';
 import { useDraftDefaults } from './use-draft-defaults';
@@ -18,10 +19,17 @@ type Tab = 'note' | ActivityType;
 const TABS: ActivityType[] = ['call', 'meeting', 'email', 'task'];
 
 /** Compositor de la ficha: Nota · Llamada · Reunión · Correo · Tarea (docs/ux-ui.md §6.4). */
-export function Composer({ customer }: { customer: CustomerDto }) {
+export function Composer({
+  record,
+  links,
+}: {
+  record: RecordTarget;
+  /** Lo que se vincula a cada actividad nueva. */
+  links: Pick<Draft, 'customers' | 'leads' | 'opportunities'>;
+}) {
   const t = useTranslations('activities');
   const { can } = useSession();
-  const canNote = customer.can.edit;
+  const canNote = record.canEdit;
   const canLog = can('activities.create');
   const [tab, setTab] = useState<Tab>(canNote ? 'note' : 'call');
   const [logged, setLogged] = useState<ActivityRow | null>(null);
@@ -46,9 +54,9 @@ export function Composer({ customer }: { customer: CustomerDto }) {
       </div>
       {logged ? <FollowUpBanner activity={logged} onClose={() => setLogged(null)} /> : null}
       {tab === 'note' ? (
-        <NoteComposer customerId={customer.id} />
+        <NoteComposer record={record} />
       ) : (
-        <ActivityComposer key={tab} type={tab} customer={customer} onLogged={setLogged} />
+        <ActivityComposer key={tab} type={tab} links={links} onLogged={setLogged} />
       )}
     </section>
   );
@@ -56,17 +64,16 @@ export function Composer({ customer }: { customer: CustomerDto }) {
 
 function ActivityComposer({
   type,
-  customer,
+  links,
   onLogged,
 }: {
   type: ActivityType;
-  customer: CustomerDto;
+  links: Pick<Draft, 'customers' | 'leads' | 'opportunities'>;
   onLogged: (activity: ActivityRow | null) => void;
 }) {
   const t = useTranslations('activities');
   const defaults = useDraftDefaults();
-  const blank = (logged: boolean) =>
-    blankDraft({ type, logged, customers: linksOf(customer) }, defaults);
+  const blank = (logged: boolean) => blankDraft({ type, logged, ...links }, defaults);
   const form = useActivityForm({
     initial: blank(type !== 'task'),
     onSaved: (saved) => {

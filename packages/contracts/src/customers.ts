@@ -496,13 +496,33 @@ export const MergeRecordSchema = z.object({
 });
 
 // ── Búsqueda global ────────────────────────────────────────────
-export const SearchResultSchema = z.object({
-  entityType: z.enum(['customer']),
-  id: Id,
-  kind: PartyKind,
-  title: z.string(),
-  subtitle: z.string().nullable(),
-});
+export const SearchResultSchema = z.discriminatedUnion('entityType', [
+  z.object({
+    entityType: z.literal('customer'),
+    id: Id,
+    kind: PartyKind,
+    title: z.string(),
+    subtitle: z.string().nullable(),
+  }),
+  z.object({
+    entityType: z.literal('lead'),
+    id: Id,
+    title: z.string(),
+    subtitle: z.string().nullable(),
+  }),
+  z.object({
+    entityType: z.literal('opportunity'),
+    id: Id,
+    title: z.string(),
+    subtitle: z.string().nullable(),
+  }),
+  z.object({
+    entityType: z.literal('proposal'),
+    id: Id,
+    title: z.string(),
+    subtitle: z.string().nullable(),
+  }),
+]);
 
 export type PartyKind = z.infer<typeof PartyKind>;
 export type RelationshipStatus = z.infer<typeof RelationshipStatus>;

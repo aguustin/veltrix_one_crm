@@ -10,11 +10,15 @@ import {
   CalendarPlus,
   CheckCheck,
   CircleAlert,
+  Handshake,
+  Hourglass,
   Mail,
   MailOpen,
   Settings,
   UserRoundPen,
   type LucideIcon,
+  FileCheck,
+  FileClock,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
@@ -40,6 +44,10 @@ const ICON: Record<NotificationDto['type'], LucideIcon> = {
   activity_reminder: AlarmClock,
   activity_overdue: CircleAlert,
   team_activity_overdue: CircleAlert,
+  opportunity_stalled: Hourglass,
+  team_opportunity_closed: Handshake,
+  proposal_approval_requested: FileClock,
+  proposal_approval_decided: FileCheck,
 };
 
 /** Avisos por día. Se usa en el panel del encabezado y en la página completa. */

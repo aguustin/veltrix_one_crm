@@ -3,13 +3,19 @@
 import type { CustomerDto } from '@crm/contracts';
 import { Avatar, Combobox, cn } from '@crm/ui';
 import { useQueryClient } from '@tanstack/react-query';
-import { X } from 'lucide-react';
+import { Handshake, Target, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { KindIcon } from '@/components/customers/bits';
 import { CustomerSelect } from '@/components/customers/pickers';
 import { api } from '@/lib/client-api';
-import { knownNames, useCustomerSearch, useDirectory } from '@/lib/customers';
+import {
+  knownNames,
+  useCustomerSearch,
+  useDirectory,
+  useLeadSearch,
+  useOpportunitySearch,
+} from '@/lib/customers';
 import { useDebounced } from '@/lib/use-debounced';
 import { linksOf, type NamedRecord, type ParticipantDraft } from './draft';
 
@@ -44,13 +50,21 @@ function Chips({
   );
 }
 
-/** Registros vinculados. El primero es el principal. */
+/** Registros vinculados: clientes, oportunidades y leads. El primero es el principal. */
 export function RecordsField({
   value,
   onChange,
+  leads,
+  onLeadsChange,
+  opportunities,
+  onOpportunitiesChange,
 }: {
   value: NamedRecord[];
   onChange: (value: NamedRecord[]) => void;
+  leads: NamedRecord[];
+  onLeadsChange: (value: NamedRecord[]) => void;
+  opportunities: NamedRecord[];
+  onOpportunitiesChange: (value: NamedRecord[]) => void;
 }) {
   const t = useTranslations('activities');
   const client = useQueryClient();
@@ -70,18 +84,115 @@ export function RecordsField({
     onChange(all.filter((x, i) => all.findIndex((y) => y.id === x.id) === i));
   };
   return (
-    <div className={cn('flex flex-col', value.length > 0 && 'gap-1.5')}>
+    <div
+      className={cn(
+        'flex flex-col',
+        value.length + leads.length + opportunities.length > 0 && 'gap-1.5',
+      )}
+    >
       <Chips
-        items={value.map((x) => ({ key: x.id, name: x.name }))}
-        onRemove={(id) => onChange(value.filter((x) => x.id !== id))}
+        items={[
+          ...value.map((x) => ({ key: x.id, name: x.name })),
+          ...opportunities.map((x) => ({ key: x.id, name: `${x.name} · ${t('opportunity')}` })),
+          ...leads.map((x) => ({ key: x.id, name: `${x.name} · ${t('lead')}` })),
+        ]}
+        onRemove={(id) => {
+          onChange(value.filter((x) => x.id !== id));
+          onLeadsChange(leads.filter((x) => x.id !== id));
+          onOpportunitiesChange(opportunities.filter((x) => x.id !== id));
+        }}
       />
-      <CustomerSelect
-        value={null}
-        exclude={value.map((x) => x.id)}
-        placeholder={t(value.length > 0 ? 'addRecord' : 'searchRecord')}
-        onChange={(id) => id && void add(id)}
-      />
+      <div className="flex flex-wrap gap-2">
+        <div className="min-w-48 flex-1">
+          <CustomerSelect
+            value={null}
+            exclude={value.map((x) => x.id)}
+            placeholder={t(value.length > 0 ? 'addRecord' : 'searchRecord')}
+            onChange={(id) => id && void add(id)}
+          />
+        </div>
+        <div className="min-w-48 flex-1">
+          <OpportunitySelect
+            exclude={opportunities.map((x) => x.id)}
+            onChange={(o) => onOpportunitiesChange([...opportunities, o])}
+          />
+        </div>
+        <div className="min-w-48 flex-1">
+          <LeadSelect
+            exclude={leads.map((x) => x.id)}
+            onChange={(lead) => onLeadsChange([...leads, lead])}
+          />
+        </div>
+      </div>
     </div>
+  );
+}
+
+/** Busca una oportunidad para vincularla. */
+function OpportunitySelect({
+  exclude,
+  onChange,
+}: {
+  exclude: string[];
+  onChange: (opportunity: NamedRecord) => void;
+}) {
+  const t = useTranslations('activities');
+  const [query, setQuery] = useState('');
+  const search = useDebounced(query.trim());
+  const results = useOpportunitySearch(search);
+  return (
+    <Combobox
+      value={null}
+      placeholder={t('searchOpportunity')}
+      options={(results.data ?? [])
+        .filter((r) => !exclude.includes(r.id))
+        .map((r) => ({
+          value: r.id,
+          label: r.title,
+          ...(r.subtitle ? { hint: r.subtitle } : {}),
+          icon: <Handshake size={16} strokeWidth={1.5} aria-hidden className="text-ink-3" />,
+        }))}
+      onSearch={setQuery}
+      loading={results.isFetching}
+      onChange={(id) => {
+        const found = results.data?.find((r) => r.id === id);
+        if (found) onChange({ id: found.id, name: found.title });
+      }}
+    />
+  );
+}
+
+/** Busca un lead para vincularlo. */
+function LeadSelect({
+  exclude,
+  onChange,
+}: {
+  exclude: string[];
+  onChange: (lead: NamedRecord) => void;
+}) {
+  const t = useTranslations('activities');
+  const [query, setQuery] = useState('');
+  const search = useDebounced(query.trim());
+  const results = useLeadSearch(search);
+  return (
+    <Combobox
+      value={null}
+      placeholder={t('searchLead')}
+      options={(results.data ?? [])
+        .filter((r) => !exclude.includes(r.id))
+        .map((r) => ({
+          value: r.id,
+          label: r.title,
+          ...(r.subtitle ? { hint: r.subtitle } : {}),
+          icon: <Target size={16} strokeWidth={1.5} aria-hidden className="text-ink-3" />,
+        }))}
+      onSearch={setQuery}
+      loading={results.isFetching}
+      onChange={(id) => {
+        const found = results.data?.find((r) => r.id === id);
+        if (found) onChange({ id: found.id, name: found.title });
+      }}
+    />
   );
 }
 

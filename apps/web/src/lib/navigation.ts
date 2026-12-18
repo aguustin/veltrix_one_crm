@@ -117,7 +117,8 @@ export interface CreateAction {
     | 'createCompany'
     | 'createPerson'
     | 'createTeam'
-    | 'createRole';
+    | 'createRole'
+    | 'createLead';
   /** Página que abre, o diálogo que se muestra sin salir de la actual. */
   target: { href: string } | { dialog: 'call' | 'meeting' | 'task' | 'note' };
   permission: PermissionKey;
@@ -134,6 +135,12 @@ export const CREATE_ACTIONS: CreateAction[] = [
   },
   { id: 'task', label: 'createTask', target: { dialog: 'task' }, permission: 'activities.create' },
   { id: 'note', label: 'createNote', target: { dialog: 'note' }, permission: 'customers.edit' },
+  {
+    id: 'lead',
+    label: 'createLead',
+    target: { href: '/leads?new=1' },
+    permission: 'leads.create',
+  },
   {
     id: 'company',
     label: 'createCompany',
@@ -172,9 +179,13 @@ export type SettingsPage =
   | 'fields'
   | 'lists'
   | 'tags'
+  | 'leadStatuses'
+  | 'pipelines'
   | 'templates'
   | 'currencies'
-  | 'trash';
+  | 'proposals'
+  | 'trash'
+  | 'audit';
 
 export interface SettingsEntry {
   id: SettingsPage;
@@ -226,14 +237,25 @@ export const SETTINGS_GROUPS: { id: string; entries: SettingsEntry[] }[] = [
       { id: 'fields', href: '/settings/fields', anyOf: ['settings.fields.manage'] },
       { id: 'lists', href: '/settings/lists', anyOf: ['settings.lists.manage'] },
       { id: 'tags', href: '/settings/tags', anyOf: ['settings.lists.manage'] },
+      { id: 'leadStatuses', href: '/settings/lead-statuses', anyOf: ['settings.lists.manage'] },
+      { id: 'pipelines', href: '/settings/pipelines', anyOf: ['settings.pipelines.manage'] },
       {
         id: 'templates',
         href: '/settings/activity-templates',
         anyOf: ['settings.lists.manage'],
       },
       { id: 'currencies', href: '/settings/currencies', anyOf: ['settings.currencies.manage'] },
-      { id: 'trash', href: '/settings/trash', anyOf: ['customers.delete'] },
+      { id: 'proposals', href: '/settings/proposals', anyOf: ['settings.proposals.manage'] },
+      {
+        id: 'trash',
+        href: '/settings/trash',
+        anyOf: ['customers.delete', 'leads.delete', 'opportunities.delete', 'proposals.delete'],
+      },
     ],
+  },
+  {
+    id: 'control',
+    entries: [{ id: 'audit', href: '/settings/audit', anyOf: ['audit.view'] }],
   },
 ];
 

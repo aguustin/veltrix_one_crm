@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
   ErrorCode,
+  minScope,
   isReadPermission,
   PERMISSION_KEYS,
   PERMISSIONS,
@@ -53,6 +54,23 @@ export class AccessService {
     const ctx = this.byRequest.get(requestContext.require());
     if (!ctx) throw new Error('AccessContext no inicializado: la ruta no pasó por AccessGuard');
     return ctx;
+  }
+
+  /**
+   * Ejecuta `fn` con permisos reducidos: cada permiso queda en el menor alcance entre el actual y
+   * el límite (p. ej. ver acotado por exportar). Usa un contexto propio: el del request no cambia.
+   */
+  narrowed<T>(limits: Partial<Record<PermissionKey, PermissionScope>>, fn: () => T): T {
+    const base = this.current();
+    const permissions = { ...base.permissions };
+    for (const [key, limit] of Object.entries(limits) as [PermissionKey, PermissionScope][]) {
+      permissions[key] = { ...permissions[key], scope: minScope(permissions[key].scope, limit) };
+    }
+    const req = { ...requestContext.require() };
+    return requestContext.run(req, () => {
+      this.byRequest.set(req, { ...base, permissions });
+      return fn();
+    });
   }
 
   async prepare(): Promise<AccessContext> {

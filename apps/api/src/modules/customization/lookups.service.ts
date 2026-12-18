@@ -19,6 +19,8 @@ import { AppError } from '../../core/errors/app-error';
 import { AccessService } from '../access/access.service';
 import { CustomFieldsService } from './custom-fields.service';
 import { toTag } from './tags.service';
+import { toStatusDto } from '../leads/lead-status-defaults';
+import { loadPipelines } from '../sales/pipeline-defaults';
 
 const MEMBER_SELECT = { id: true, displayName: true, avatarUrl: true, status: true } as const;
 
@@ -85,6 +87,9 @@ export class LookupsService {
         }),
         await tx.currencySetting.findMany({ where: { isEnabled: true } }),
       ];
+      const leadStatuses = await tx.leadStatus.findMany({
+        orderBy: [{ sort: 'asc' }, { id: 'asc' }],
+      });
       return {
         lists,
         teams,
@@ -94,6 +99,8 @@ export class LookupsService {
           (c): c is string => c !== null,
         ),
         defaultReminderMinutes: settings.defaultReminderMinutes,
+        leadStatuses: leadStatuses.map(toStatusDto),
+        pipelines: await loadPipelines(tx),
       };
     });
   }

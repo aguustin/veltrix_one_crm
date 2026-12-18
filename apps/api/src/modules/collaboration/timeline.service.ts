@@ -11,10 +11,11 @@ import type { Tx } from '../../core/db/prisma.service';
 import { TenantDb } from '../../core/db/tenant-db';
 import type { AccessContext } from '../access/access.service';
 import { ActivityReader } from '../activities/activity-reader';
-import { PartyAccess } from '../customers/party-access';
 import { LookupsService } from '../customization/lookups.service';
 import { FilesService } from './files.service';
 import { NotesService } from './notes.service';
+import { RecordAccessResolver } from './record-access';
+import type { RecordRef } from './record-key';
 
 const ORDER = 'occurred_at.desc,id.desc';
 const MAX_RELATED = 500;
@@ -28,6 +29,7 @@ interface EntryRow {
   sourceType: string | null;
   sourceId: string | null;
   payload: Prisma.JsonValue;
+  /** El cliente o el lead desde el que se ve la entrada. */
   partyId: string;
 }
 
@@ -36,22 +38,24 @@ interface EntryRow {
 export class TimelineService {
   constructor(
     private readonly tenantDb: TenantDb,
-    private readonly access: PartyAccess,
+    private readonly access: RecordAccessResolver,
     private readonly lookups: LookupsService,
     private readonly notes: NotesService,
     private readonly files: FilesService,
     private readonly activities: ActivityReader,
   ) {}
 
-  list(partyId: string, query: TimelineQuery): Promise<TimelinePage> {
+  list(ref: RecordRef, query: TimelineQuery): Promise<TimelinePage> {
     const ctx = this.access.current();
     return this.tenantDb.run(async (tx) => {
-      const { record } = await this.access.load(tx, ctx, partyId);
-      const can = this.notes.linkAccess(ctx, record);
+      const can = await this.access.load(tx, ctx, ref);
+      const mainId = ref.id;
+      // Un lead no tiene registros relacionados.
       const related =
-        query.related === 'true' ? await this.related(tx, ctx, partyId) : new Map<string, string>();
-      const partyIds = [partyId, ...related.keys()];
-      const rows = await this.page(tx, ctx, partyIds, partyId, query);
+        query.related === 'true' && ref.kind === 'party'
+          ? await this.related(tx, ctx, mainId)
+          : new Map<string, string>();
+      const rows = await this.page(tx, ctx, ref, [mainId, ...related.keys()], query);
       const page = toPage(rows, query.limit, ORDER, (r) => [r.occurredAt.toISOString(), r.id]);
 
       const ids = (type: string) =>
@@ -84,7 +88,7 @@ export class TimelineService {
           if (['note', 'file', 'activity'].includes(r.sourceType ?? '')) {
             if (!note && !file && !activity) return [];
           }
-          const other = r.partyId !== partyId;
+          const other = r.partyId !== mainId;
           if (other && file?.visibility === 'restricted') return [];
           const own = note?.author.id === ctx.memberId;
           return [
@@ -109,10 +113,13 @@ export class TimelineService {
   private page(
     tx: Tx,
     ctx: AccessContext,
-    partyIds: string[],
-    mainId: string,
+    ref: RecordRef,
+    ids: string[],
     query: TimelineQuery,
   ): Promise<EntryRow[]> {
+    const column = Prisma.raw(
+      ref.kind === 'party' ? 'l.party_id' : ref.kind === 'lead' ? 'l.lead_id' : 'l.opportunity_id',
+    );
     let after = Prisma.empty;
     if (query.cursor) {
       const [at, id] = decodeCursor(query.cursor, ORDER).k;
@@ -128,11 +135,11 @@ export class TimelineService {
       SELECT e.id, e.occurred_at AS "occurredAt", e.entry_type AS "entryType",
              e.actor_type AS "actorType", e.actor_id AS "actorId", e.source_type AS "sourceType",
              e.source_id AS "sourceId", e.payload,
-             (array_agg(l.party_id ORDER BY (l.party_id = ${mainId}::uuid) DESC, l.party_id))[1]
+             (array_agg(${column} ORDER BY (${column} = ${ref.id}::uuid) DESC, ${column}))[1]
                AS "partyId"
         FROM timeline_entry_link l
         JOIN timeline_entry e ON e.id = l.entry_id AND e.occurred_at = l.occurred_at
-       WHERE l.party_id = ANY(${partyIds}::uuid[])
+       WHERE ${column} = ANY(${ids}::uuid[])
          AND (e.author_private_member_id IS NULL OR e.author_private_member_id = ${ctx.memberId}::uuid)
          ${types} ${after}
        GROUP BY e.id, e.occurred_at
@@ -157,7 +164,7 @@ export class TimelineService {
       ...children.map((c) => c.partyId),
     ];
     const rows = await tx.party.findMany({
-      where: { AND: [this.access.where(ctx), { deletedAt: null, id: { in: ids } }] },
+      where: { AND: [this.access.partyWhere(ctx), { deletedAt: null, id: { in: ids } }] },
       select: { id: true, displayName: true },
     });
     return new Map(rows.map((r) => [r.id, r.displayName]));

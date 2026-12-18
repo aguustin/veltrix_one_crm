@@ -10,7 +10,9 @@ import { InvalidCursorError } from '@crm/shared';
 import { Prisma } from '@crm/db';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { ZodError } from 'zod';
+import { requestContext } from '../context/request-context';
 import { AppError, statusFor, titles } from './app-error';
+import { DenialHub } from './denials';
 import { ErrorReporter } from './error-reporter';
 
 const HTTP_TO_CODE: Partial<Record<number, ErrorCode>> = {
@@ -37,13 +39,26 @@ export function zodFieldErrors(error: ZodError): FieldError[] {
 /** Convierte cualquier error en application/problem+json (RFC 9457). */
 @Catch()
 export class ProblemDetailsFilter implements ExceptionFilter {
-  constructor(private readonly reporter: ErrorReporter) {}
+  constructor(
+    private readonly reporter: ErrorReporter,
+    private readonly denials: DenialHub,
+  ) {}
 
   catch(exception: unknown, host: ArgumentsHost): void {
     const http = host.switchToHttp();
     const reply = http.getResponse<FastifyReply>();
     const request = http.getRequest<FastifyRequest>();
     const problem = this.toProblem(exception, String(request.id));
+
+    const ctx = requestContext.get();
+    if (problem.status === 403 && ctx?.organizationId && ctx.memberId) {
+      this.denials.emit({
+        organizationId: ctx.organizationId,
+        memberId: ctx.memberId,
+        method: request.method,
+        path: request.routeOptions.url ?? request.url,
+      });
+    }
 
     if (problem.status >= 500) {
       this.reporter.report(exception, { requestId: problem.requestId, url: request.url });

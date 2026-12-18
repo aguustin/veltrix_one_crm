@@ -42,7 +42,7 @@ activity_link (
 )
 ```
 
-Cada etapa agrega su columna. En E2 sólo existe `party_id`, obligatoria; pasa a nullable con el `CHECK` cuando llegue el segundo tipo de registro (E4).
+Cada etapa agrega su columna. En E2 sólo existía `party_id`, obligatoria; desde E4 hay `party_id` y `lead_id`, ambas nullable, con el `CHECK`.
 
 Ventaja frente a `(entity_type, entity_id)`: integridad referencial real, `ON DELETE` correcto e índices por FK. Costo: agregar un tipo de registro vinculable requiere una migración (aceptable: el conjunto es estable).
 
@@ -132,7 +132,7 @@ Cardinalidades: Member N:1 Role · Member N:M Team · Role 1:N RolePermission ·
 
 **CurrencySetting**: `currency`, `is_enabled`. **ExchangeRate**: `currency`, `rate_date date`, `rate_to_base NUMERIC(20,10)`, `source` (manual | provider). Único `(organization_id, currency, rate_date)`.
 
-**OrgSequence**: `key` (p. ej., `proposal_number`), `prefix`, `next_value`. Incremento con `UPDATE … RETURNING` en la transacción de creación.
+**OrgSequence**: `key` (p. ej., `proposal_number`), `period` (año), `next_value`; clave `(organization_id, key, period)`. Incremento con `UPDATE … RETURNING` en la transacción de creación. `D08`: el número es `prefijo-año-0001`, el prefijo está en `OrgSettings.proposal_number_prefix` y el contador vuelve a 1 cada año. El número se asigna al crear la propuesta, así que una eliminada deja un hueco.
 
 ### 3.4. Clientes y contactos
 
@@ -173,7 +173,7 @@ Cardinalidades: Party 1:1 Company|Person · Company 1:N Company (hijas) · Perso
 - `status_id → LeadStatus`, `status_changed_at`, `source_id → ListValue(lead_source)`, `source_detail`.
 - `first_contacted_at`, `qualified_at`.
 - `disqualify_reason_id → ListValue`, `disqualify_comment`, `disqualified_at`.
-- `converted_at`, `converted_by`, `converted_person_id → Person`, `converted_company_id → Company`, `converted_opportunity_id → Opportunity`.
+- `converted_at`, `converted_by`, `converted_person_id → Person`, `converted_company_id → Company`, `converted_opportunity_id → Opportunity` (la columna se agrega en E5, con la tabla de oportunidades).
 - Datos de contacto en `ContactPoint (lead_id)`.
 
 **LeadStatus**: `name jsonb`, `category` (open | qualified | converted | disqualified), `sort`, `is_default` (estado inicial), `color`, `is_system`.
@@ -181,7 +181,7 @@ Cardinalidades: Party 1:1 Company|Person · Company 1:N Company (hijas) · Perso
 
 **LeadStatusHistory**: `lead_id`, `from_status_id`, `to_status_id`, `changed_at`, `changed_by`.
 
-Reglas: un lead `converted` es de sólo lectura (salvo notas). Reabrir un descartado vuelve al estado por defecto u otro abierto.
+Reglas: un lead `converted` es de sólo lectura (salvo notas). Reabrir un descartado vuelve al estado por defecto u otro abierto. Un lead convertido no se elimina. La conversión produce al menos una persona o empresa; si después se purga ese registro, su columna `converted_*_id` queda en null y el lead sigue convertido.
 
 ### 3.6. Oportunidades y pipelines
 
@@ -189,6 +189,7 @@ Reglas: un lead `converted` es de sólo lectura (salvo notas). Reabrir un descar
 **PipelineTeam**: `pipeline_id`, `team_id` (si no hay filas, disponible para todos).
 **PipelineStage**: `pipeline_id`, `name jsonb`, `sort`, `category` (open | won | lost), `probability smallint 0–100`, `stall_after_days null`, `is_commit bool`, `color`.
 - Invariantes: exactamente una etapa `won` y una `lost` por pipeline; al menos una `open`; `won` = 100 y `lost` = 0.
+- Pipeline inicial de cada organización (aprobado el 2026-12-17): «Ventas», con Calificación 10 % (estancada a los 14 días), Necesidad confirmada 30 % (21), Propuesta enviada 60 % (21), Negociación 80 % (14, compromiso), Ganada y Perdida.
 
 **Opportunity** (registro comercial)
 - `name`, `party_id → Party` (cliente: empresa o persona), `primary_contact_id → Person null`.
@@ -216,10 +217,11 @@ Reglas: un lead `converted` es de sólo lectura (salvo notas). Reabrir un descar
 **PriceList**: `name`, `currency`, `is_default` (una por moneda), `valid_from`, `valid_to`, `is_active`.
 **PriceListAssignment**: `price_list_id`, `party_id null` | `segment_id null` (exactamente uno).
 **ProductPrice**: `price_list_id`, `product_id`, `unit_price NUMERIC(18,4)`, `valid_from date`, `valid_to date null`.
-- Restricción de exclusión (GiST) para que no se superpongan rangos de vigencia por `(price_list_id, product_id)`: un precio temporal se modela como una fila con rango acotado que **tiene prioridad** sobre el precio abierto (resolución: el rango más específico vigente). Alternativa más simple si la exclusión complica: columna `priority` (`D33`).
+- `D33` (2026-12-18): por `(price_list_id, product_id)` hay a lo sumo un precio habitual (`valid_to` nulo) y precios temporales con `valid_to` que no se superponen entre sí (restricción de exclusión GiST sobre las filas con fin). En sus fechas, el temporal reemplaza al habitual.
+- Sin impuestos (`D42`): precios y totales son netos.
 **DiscountRule**: `name`, `scope_type` (all | product | category | price_list | segment | party), `scope_id`, `discount_type` (percent | amount), `value`, `max_without_approval_pct null`, `valid_from`, `valid_to`, `priority`, `is_stackable`, `is_active`.
 
-**Resolución de precio** (dominio puro, módulo `catalog`): cliente → lista asignada al cliente › lista de su segmento › lista predeterminada de la moneda → precio vigente a la fecha de la propuesta → descuentos aplicables por prioridad.
+**Resolución de precio** (dominio puro en `@crm/shared/commerce`, compartido por API y editor): cliente → lista asignada al cliente › lista de su segmento › lista predeterminada de la moneda → precio vigente a la fecha de la propuesta → descuentos aplicables por prioridad.
 
 ### 3.8. Propuestas
 
@@ -234,8 +236,8 @@ Reglas: un lead `converted` es de sólo lectura (salvo notas). Reabrir un descar
 - `currency`, `price_list_id`, `fx_rate_to_base`, `valid_until date`, `template_id`, `locale`.
 - Contenido: `intro`, `terms` (snapshot del texto de condiciones), `notes_to_customer`, `global_discount_type`, `global_discount_value`.
 - Totales: `subtotal`, `discount_total`, `total`, `total_base` (calculados en dominio y persistidos).
-- `pdf_file_id → File null`, `sent_at`, `sent_by`, `locked_at`.
-- **Invariante de inmutabilidad**: con `locked_at` no nulo (al enviarse), ni la versión ni sus líneas se modifican (verificado en aplicación + trigger de protección).
+- `pdf_file_id → File null` (se fija una sola vez; un archivo de propuesta no se puede eliminar), `pdf_requested_at`, `sent_at`, `sent_by`, `locked_at`.
+- **Invariante de inmutabilidad**: con `locked_at` no nulo (al enviarse), ni la versión ni sus secciones y líneas se modifican (verificado en aplicación + triggers `proposal_version_guard` y `proposal_content_guard`). En una versión bloqueada sólo cambian `status` (a `superseded`), `pdf_file_id` (una vez) y `pdf_requested_at`; se borra sólo al purgar su propuesta.
 
 **ProposalSection**: `version_id`, `title`, `sort`.
 **ProposalLine**: `version_id`, `section_id null`, `sort`, `line_type` (product | bundle | bundle_component | custom), `product_id null`, `parent_line_id null` (componentes de paquete), `name`, `description`, `quantity NUMERIC(18,4)`, `unit_label`, `list_unit_price` (snapshot), `unit_price`, `discount_type`, `discount_value`, `discount_rule_id null`, `line_subtotal`, `line_total`, `recurrence` (snapshot del producto, P2).
@@ -244,8 +246,10 @@ Reglas: un lead `converted` es de sólo lectura (salvo notas). Reabrir un descar
 **ApprovalRule**: `name`, `conditions jsonb` (descuento máximo de línea/global > X %, total base > Y, contiene conceptos libres), `approver_type` (member | role | team_supervisor | owner_supervisor), `approver_ref`, `sort`, `is_active`.
 **ProposalApproval**: `version_id`, `approval_rule_id`, `approver_member_id`, `step`, `status` (pending | approved | rejected), `comment`, `decided_at`.
 **ProposalDecision**: `proposal_id`, `version_id`, `decision` (accepted | declined), `decided_by_person_id null`, `decided_by_name`, `decided_at`, `evidence_file_id null`, `reason_id null`, `comment`, `recorded_by`.
-**ProposalTemplate**: `name`, `layout jsonb` (bloques), `branding jsonb` (logo `file_id`, colores, tipografía), `page_size`, `default_terms_template_id`, `is_default`.
+**ProposalTemplate**: `name`, `layout jsonb` (bloques), `branding jsonb` (logo como imagen embebida, colores, tipografía; `DP10`: la marca vive en la plantilla hasta que exista el contrato C10 de la plataforma), `page_size`, `default_terms_template_id`, `is_default`.
 **TermsTemplate**: `name`, `body jsonb` (por idioma), `is_default`.
+
+Totales (`D42`, sin impuestos): el descuento de línea se aplica sobre cantidad × precio, el global sobre la suma de líneas, y cada importe se redondea a los decimales de la moneda. Una regla de aprobación aplica si se cumple cualquiera de sus condiciones; cada regla aplicable agrega un paso con su aprobador, que no puede ser quien la envía a aprobar ni su responsable.
 
 Reglas: sólo una propuesta `accepted` por oportunidad (índice parcial); aceptar con "marcar ganada" ejecuta el cierre ganado de la oportunidad en la misma transacción y marca las otras propuestas abiertas como `superseded` si el usuario lo elige.
 

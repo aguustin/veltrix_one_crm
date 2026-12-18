@@ -5,8 +5,10 @@ import { addDays, localDate, localTime, newId, zonedTime, type Clock } from '@cr
 import { CLOCK } from '../../core/clock/clock';
 import { currentOrganizationId, type Tx } from '../../core/db/prisma.service';
 import { refreshInteractionDates } from '../customers/interaction-dates';
+import { refreshLeadDates } from '../leads/lead-dates';
+import { refreshOpportunityDates } from '../sales/opportunity-dates';
 import { mainTime, plannedTimes } from './activity-times';
-import { ActivityWriter, invalid, type Spec } from './activity-writer';
+import { ActivityWriter, invalid, refreshRecordDates, type Spec } from './activity-writer';
 import { continuesFrom, fromRRule, occurrences, toRRule, type SeriesRule } from './recurrence';
 
 const day = (d: Date) => d.toISOString().slice(0, 10);
@@ -145,17 +147,27 @@ export class ActivitySeries {
       select: { id: true },
     });
     const customerIds = await this.currentCustomers(tx, template.customerIds);
+    const leadIds = await this.currentLeads(tx, template.leadIds ?? []);
+    const opportunityIds = await this.currentOpportunities(tx, template.opportunityIds ?? []);
     const stop = { where: { id: series.id }, data: { endedAt: this.clock.now() } };
-    if (!owner || (template.customerIds.length > 0 && customerIds.length === 0)) {
+    const hadRecords =
+      template.customerIds.length +
+        (template.leadIds ?? []).length +
+        (template.opportunityIds ?? []).length >
+      0;
+    const current = customerIds.length + leadIds.length + opportunityIds.length;
+    if (!owner || (hadRecords && current === 0)) {
       // Sin responsable o sin ningún cliente vigente ya no tiene sentido seguir.
       await tx.activityRecurrence.update(stop);
       return 0;
     }
     const from = addDays(day(series.generatedUntil), 1);
     const dates = occurrences(this.rule(series), from, horizon);
-    const spec = { ...template, customerIds };
+    const spec = { ...template, customerIds, leadIds, opportunityIds };
     for (const date of dates) await this.insertAt(tx, series, spec, date, series.createdBy);
     await refreshInteractionDates(tx, customerIds);
+    await refreshLeadDates(tx, leadIds);
+    await refreshOpportunityDates(tx, opportunityIds);
     await tx.activityRecurrence.update({
       where: { id: series.id },
       data: {
@@ -178,6 +190,26 @@ export class ActivitySeries {
       return target && !target.deletedAt ? [target.id] : [];
     });
     return [...new Set(current)];
+  }
+
+  /** Los leads de la plantilla que siguen vigentes. */
+  private async currentLeads(tx: Tx, ids: string[]): Promise<string[]> {
+    if (ids.length === 0) return [];
+    const rows = await tx.lead.findMany({
+      where: { id: { in: ids }, deletedAt: null },
+      select: { id: true },
+    });
+    return ids.filter((id) => rows.some((r) => r.id === id));
+  }
+
+  /** Las oportunidades de la plantilla que siguen vigentes. */
+  private async currentOpportunities(tx: Tx, ids: string[]): Promise<string[]> {
+    if (ids.length === 0) return [];
+    const rows = await tx.opportunity.findMany({
+      where: { id: { in: ids }, deletedAt: null },
+      select: { id: true },
+    });
+    return ids.filter((id) => rows.some((r) => r.id === id));
   }
 
   private async create(
@@ -254,11 +286,13 @@ export class ActivitySeries {
           version: { increment: 1 },
         },
       });
-      await this.writer.setLinks(tx, saved.id, spec.customerIds);
+      await this.writer.setLinks(tx, saved.id, spec);
       await this.writer.setParticipants(tx, saved.id, spec.participants);
       await this.writer.setReminders(tx, saved, spec.reminders);
     }
     await refreshInteractionDates(tx, spec.customerIds);
+    await refreshLeadDates(tx, spec.leadIds ?? []);
+    await refreshOpportunityDates(tx, spec.opportunityIds ?? []);
   }
 
   private insertAt(
@@ -305,10 +339,7 @@ export class ActivitySeries {
     const ids = rows.map((a) => a.id);
     const links = await tx.activityLink.findMany({ where: { activityId: { in: ids } } });
     await tx.activity.deleteMany({ where: { id: { in: ids } } });
-    await refreshInteractionDates(
-      tx,
-      links.map((l) => l.partyId),
-    );
+    await refreshRecordDates(tx, links);
   }
 
   private rule(series: ActivityRecurrence): SeriesRule {

@@ -1,10 +1,19 @@
 'use client';
 
-import type { CustomerDto, TimelineEntryDto, TimelinePage } from '@crm/contracts';
+import type { TimelineEntryDto, TimelinePage } from '@crm/contracts';
 import { Button, EmptyState, Segmented, Skeleton, Switch } from '@crm/ui';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import {
+  ArrowRightLeft,
+  Ban,
+  ChevronsRight,
   CircleDot,
+  FileCheck,
+  FileClock,
+  FileText,
+  FileX,
+  Handshake,
+  Send,
   Link2,
   Link2Off,
   Merge,
@@ -13,8 +22,11 @@ import {
   Pencil,
   Plus,
   RotateCcw,
+  ThumbsDown,
   Trash2,
+  Trophy,
   UserRoundPen,
+  Workflow,
   type LucideIcon,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -22,12 +34,14 @@ import { useTranslations } from 'next-intl';
 import { useState, type ReactNode } from 'react';
 import { ActivityCard } from '@/components/activities/card';
 import { TYPE_ICON } from '@/components/activities/bits';
-import { Composer } from '@/components/activities/composer';
 import { UpcomingActivities } from '@/components/activities/upcoming';
 import { LoadError } from '@/components/load-error';
 import { useSession } from '@/components/session';
 import { api } from '@/lib/client-api';
+import { useLookups } from '@/lib/customers';
+import { recordKey, recordPath, type RecordTarget } from '@/lib/records';
 import { useFormat } from '@/lib/use-format';
+import { useLabel } from '@/lib/use-label';
 import { customerHref } from './bits';
 import { FileRow } from './files';
 import { NoteCard } from './notes';
@@ -45,12 +59,30 @@ const ICON: Record<string, LucideIcon> = {
   merge_reverted: RotateCcw,
   deleted: Trash2,
   restored: RotateCcw,
+  disqualified: Ban,
+  reopened: RotateCcw,
+  converted: ArrowRightLeft,
+  created_from_lead: ArrowRightLeft,
+  opportunity_added: Handshake,
+  stage_changed: ChevronsRight,
+  pipeline_changed: Workflow,
+  won: Trophy,
+  lost: ThumbsDown,
+  proposal_created: FileText,
+  proposal_sent: Send,
+  proposal_accepted: FileCheck,
+  proposal_declined: FileX,
+  proposal_withdrawn: FileX,
+  proposal_expired: FileClock,
 };
 const GROUPS = ['all', 'activities', 'notes', 'files', 'changes'] as const;
 type Group = (typeof GROUPS)[number];
 
-/** Línea de tiempo de la ficha, con el compositor y lo pendiente. */
-export function Timeline({ customer }: { customer: CustomerDto }) {
+/**
+ * Línea de tiempo de la ficha, con el compositor y lo pendiente. `links`: lo que se vincula a una
+ * actividad nueva (un cliente y su empresa, o el lead).
+ */
+export function Timeline({ record, composer }: { record: RecordTarget; composer?: ReactNode }) {
   const t = useTranslations('timeline');
   const ui = useTranslations('ui');
   const format = useFormat();
@@ -58,13 +90,13 @@ export function Timeline({ customer }: { customer: CustomerDto }) {
   const [group, setGroup] = useState<Group>('all');
   const [related, setRelated] = useState(false);
   const timeline = useInfiniteQuery({
-    queryKey: ['customer', customer.id, 'timeline', { group, related }],
+    queryKey: [...recordKey(record), 'timeline', { group, related }],
     queryFn: ({ pageParam }) => {
       const params = new URLSearchParams({ limit: '30' });
       if (group !== 'all') params.set('group', group);
       if (related) params.set('related', 'true');
       if (pageParam) params.set('cursor', pageParam);
-      return api<TimelinePage>(`customers/${customer.id}/timeline?${params}`);
+      return api<TimelinePage>(`${recordPath(record)}/timeline?${params}`);
     },
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.nextCursor,
@@ -81,8 +113,8 @@ export function Timeline({ customer }: { customer: CustomerDto }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <Composer customer={customer} />
-      {can('activities.view') ? <UpcomingActivities customerId={customer.id} /> : null}
+      {composer}
+      {can('activities.view') ? <UpcomingActivities record={record} /> : null}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Segmented
           label={t('filter')}
@@ -93,10 +125,12 @@ export function Timeline({ customer }: { customer: CustomerDto }) {
             label: t(`groups.${g}`),
           }))}
         />
-        <label className="flex items-center gap-2 text-sm">
-          <Switch checked={related} onCheckedChange={setRelated} />
-          {t(customer.kind === 'company' ? 'relatedCompany' : 'relatedPerson')}
-        </label>
+        {record.kind ? (
+          <label className="flex items-center gap-2 text-sm">
+            <Switch checked={related} onCheckedChange={setRelated} />
+            {t(record.kind === 'company' ? 'relatedCompany' : 'relatedPerson')}
+          </label>
+        ) : null}
       </div>
       {timeline.error && !timeline.data ? (
         <LoadError error={timeline.error} retry={timeline.refetch} />
@@ -114,7 +148,7 @@ export function Timeline({ customer }: { customer: CustomerDto }) {
             <h3 className="text-ink-3 mb-2 text-xs font-medium">{day}</h3>
             <ol className="flex flex-col gap-3">
               {list.map((entry) => (
-                <Entry key={entry.id} entry={entry} customer={customer} />
+                <Entry key={entry.id} entry={entry} record={record} />
               ))}
             </ol>
           </section>
@@ -134,7 +168,7 @@ export function Timeline({ customer }: { customer: CustomerDto }) {
   );
 }
 
-function Entry({ entry, customer }: { entry: TimelineEntryDto; customer: CustomerDto }) {
+function Entry({ entry, record }: { entry: TimelineEntryDto; record: RecordTarget }) {
   const format = useFormat();
   const Icon = entry.activity ? TYPE_ICON[entry.activity.type] : (ICON[entry.type] ?? CircleDot);
   const source = entry.customer ? (
@@ -143,10 +177,9 @@ function Entry({ entry, customer }: { entry: TimelineEntryDto; customer: Custome
     </Link>
   ) : null;
   let detail: ReactNode = null;
-  if (entry.note)
-    detail = <NoteCard key={entry.note.version} note={entry.note} customerId={customer.id} />;
+  if (entry.note) detail = <NoteCard key={entry.note.version} note={entry.note} record={record} />;
   else if (entry.activity) detail = <ActivityCard activity={entry.activity} />;
-  else if (entry.file) detail = <FileRow file={entry.file} customerId={customer.id} />;
+  else if (entry.file) detail = <FileRow file={entry.file} record={record} />;
 
   return (
     <li className="flex gap-3">
@@ -177,8 +210,19 @@ function EntryText({ entry }: { entry: TimelineEntryDto }) {
   const { payload, type } = entry;
   const actor = entry.actor?.name ?? t('timeline.system');
   const text = (key: string) => (typeof payload[key] === 'string' ? payload[key] : '');
-  const status = (key: string) =>
-    t.has(`customers.statuses.${text(key)}`) ? t(`customers.statuses.${text(key)}`) : text(key);
+  const label = useLabel();
+  const format = useFormat();
+  const { data: lookups } = useLookups();
+  // Clientes guardan la clave del estado; leads, el nombre configurable del estado ({ es, en }).
+  const status = (key: string) => {
+    const value = payload[key];
+    if (value && typeof value === 'object' && 'es' in value) {
+      return label(value as { es: string; en?: string });
+    }
+    return t.has(`customers.statuses.${text(key)}`)
+      ? t(`customers.statuses.${text(key)}`)
+      : text(key);
+  };
   switch (type) {
     case 'status_changed':
       return t('timeline.entries.status_changed', {
@@ -207,6 +251,55 @@ function EntryText({ entry }: { entry: TimelineEntryDto }) {
     case 'activity_logged':
     case 'activity_completed':
       return t(`timeline.entries.${type}`, { actor, type: entry.activity?.type ?? 'task' });
+    case 'converted':
+    case 'created_from_lead':
+      return t(`timeline.entries.${type}`, {
+        actor,
+        lead: text('lead'),
+        records: [text('person'), text('company')].filter(Boolean).join(' · '),
+      });
+    case 'disqualified':
+      return t('timeline.entries.disqualified', { actor });
+    case 'stage_changed':
+    case 'pipeline_changed':
+      return t(`timeline.entries.${type}`, { actor, from: status('from'), to: status('to') });
+    case 'proposal_created':
+    case 'proposal_sent':
+    case 'proposal_accepted':
+    case 'proposal_declined':
+    case 'proposal_withdrawn':
+    case 'proposal_expired':
+      return t(`timeline.entries.${type}`, {
+        actor,
+        number: text('number'),
+        version: String(payload.version ?? payload.versionNumber ?? ''),
+      });
+    case 'opportunity_added':
+      return t('timeline.entries.opportunity_added', { actor, name: text('name') });
+    case 'won': {
+      const amount = text('amount');
+      return amount
+        ? t('timeline.entries.won_amount', {
+            actor,
+            name: text('name'),
+            amount: format.money(amount, text('currency') || null),
+          })
+        : t('timeline.entries.won', { actor, name: text('name') });
+    }
+    case 'lost': {
+      const reason = lookups?.lists.lost_reason?.find((v) => v.id === text('reasonId'));
+      return reason
+        ? t('timeline.entries.lost_reason', {
+            actor,
+            name: text('name'),
+            reason: label(reason.label),
+          })
+        : t('timeline.entries.lost', { actor, name: text('name') });
+    }
+    case 'reopened':
+      return typeof payload.from === 'string'
+        ? t('timeline.entries.reopened_opportunity', { actor })
+        : t('timeline.entries.reopened', { actor });
     case 'merged':
     case 'merge_reverted':
       return t(`timeline.entries.${type}`, { actor, name: text('name') });

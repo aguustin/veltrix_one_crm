@@ -4,7 +4,6 @@ import {
   FILE_TYPES,
   fileType,
   MAX_FILE_BYTES,
-  type CustomerDto,
   type FileDto,
   type FileUpload,
 } from '@crm/contracts';
@@ -15,6 +14,7 @@ import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { LoadError } from '@/components/load-error';
 import { api } from '@/lib/client-api';
+import { recordKey, recordPath, type RecordTarget } from '@/lib/records';
 import { useErrors } from '@/lib/use-errors';
 import { useFormat } from '@/lib/use-format';
 import { When } from './bits';
@@ -44,7 +44,7 @@ const send = (
     request.send(file);
   });
 
-export function Files({ customer }: { customer: CustomerDto }) {
+export function Files({ record }: { record: RecordTarget }) {
   const t = useTranslations('files');
   const format = useFormat();
   const client = useQueryClient();
@@ -52,8 +52,8 @@ export function Files({ customer }: { customer: CustomerDto }) {
   const [uploads, setUploads] = useState<Upload[]>([]);
   const [restricted, setRestricted] = useState(false);
   const files = useQuery({
-    queryKey: ['customer', customer.id, 'files'],
-    queryFn: () => api<{ items: FileDto[] }>(`customers/${customer.id}/files`),
+    queryKey: [...recordKey(record), 'files'],
+    queryFn: () => api<{ items: FileDto[] }>(`${recordPath(record)}/files`),
     select: (d) => d.items,
     // Mientras se analizan, se consulta el resultado.
     refetchInterval: (q) =>
@@ -62,7 +62,7 @@ export function Files({ customer }: { customer: CustomerDto }) {
   const refresh = () =>
     Promise.all(
       ['files', 'timeline', 'history'].map((part) =>
-        client.invalidateQueries({ queryKey: ['customer', customer.id, part] }),
+        client.invalidateQueries({ queryKey: [...recordKey(record), part] }),
       ),
     );
 
@@ -83,7 +83,7 @@ export function Files({ customer }: { customer: CustomerDto }) {
     ]);
     if (error) return;
     try {
-      const created = await api<FileUpload>(`customers/${customer.id}/files`, {
+      const created = await api<FileUpload>(`${recordPath(record)}/files`, {
         method: 'POST',
         body: {
           filename: file.name,
@@ -106,7 +106,7 @@ export function Files({ customer }: { customer: CustomerDto }) {
 
   return (
     <div className="flex flex-col gap-4">
-      {customer.can.edit ? (
+      {record.canEdit ? (
         <div className="flex flex-col gap-2">
           <Dropzone
             label={t('drop')}
@@ -163,7 +163,7 @@ export function Files({ customer }: { customer: CustomerDto }) {
         <ul className="flex flex-col gap-2">
           {files.data.map((f) => (
             <li key={f.id}>
-              <FileRow file={f} customerId={customer.id} />
+              <FileRow file={f} record={record} />
             </li>
           ))}
         </ul>
@@ -178,12 +178,18 @@ export function Files({ customer }: { customer: CustomerDto }) {
 const SCAN_TONE = { pending: 'neutral', infected: 'danger', failed: 'warn' } as const;
 
 /** Un documento. Sólo se descarga después de resultar limpio (D23). */
-export function FileRow({ file, customerId }: { file: FileDto; customerId: string }) {
+export function FileRow({
+  file,
+  record,
+}: {
+  file: FileDto;
+  record: Pick<RecordTarget, 'type' | 'id'>;
+}) {
   const t = useTranslations();
   const format = useFormat();
   const client = useQueryClient();
   const { showError } = useErrors();
-  const refresh = () => client.invalidateQueries({ queryKey: ['customer', customerId] });
+  const refresh = () => client.invalidateQueries({ queryKey: recordKey(record) });
   const download = useMutation({
     mutationFn: () => api<{ url: string }>(`files/${file.id}/download`),
     onSuccess: ({ url }) => window.location.assign(url),

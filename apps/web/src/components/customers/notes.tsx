@@ -18,37 +18,34 @@ import { Ellipsis, Lock, Pencil, Pin, PinOff, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { api } from '@/lib/client-api';
+import { recordKey, recordPath, type RecordTarget } from '@/lib/records';
 import { useErrors } from '@/lib/use-errors';
 import { Member, When } from './bits';
 
 /** Una nota cambia la línea de tiempo y las fijadas de la ficha. */
-function useNotesRefresh(customerId: string) {
+type Target = Pick<RecordTarget, 'type' | 'id'>;
+
+function useNotesRefresh(record: Target) {
   const client = useQueryClient();
   return () =>
     Promise.all(
       ['timeline', 'pinned', 'history'].map((part) =>
-        client.invalidateQueries({ queryKey: ['customer', customerId, part] }),
+        client.invalidateQueries({ queryKey: [...recordKey(record), part] }),
       ),
     );
 }
 
-export function NoteComposer({
-  customerId,
-  onSaved,
-}: {
-  customerId: string;
-  onSaved?: () => void;
-}) {
+export function NoteComposer({ record, onSaved }: { record: Target; onSaved?: () => void }) {
   const t = useTranslations('notes');
   const { showError } = useErrors();
-  const refresh = useNotesRefresh(customerId);
+  const refresh = useNotesRefresh(record);
   // Al guardar se monta un editor nuevo y vacío.
   const [round, setRound] = useState(0);
   const [body, setBody] = useState<RichTextNode | null>(null);
   const [isPrivate, setPrivate] = useState(false);
   const create = useMutation({
     mutationFn: () =>
-      api<NoteDto>(`customers/${customerId}/notes`, {
+      api<NoteDto>(`${recordPath(record)}/notes`, {
         method: 'POST',
         body: { body, visibility: isPrivate ? 'private' : 'shared' },
       }),
@@ -85,10 +82,10 @@ export function NoteComposer({
   );
 }
 
-export function NoteCard({ note, customerId }: { note: NoteDto; customerId: string }) {
+export function NoteCard({ note, record }: { note: NoteDto; record: Target }) {
   const t = useTranslations();
   const { showError } = useErrors();
-  const refresh = useNotesRefresh(customerId);
+  const refresh = useNotesRefresh(record);
   const [editing, setEditing] = useState(false);
   const [body, setBody] = useState<RichTextNode | null>(note.body);
   const [isPrivate, setPrivate] = useState(note.visibility === 'private');
@@ -206,11 +203,11 @@ export function NoteCard({ note, customerId }: { note: NoteDto; customerId: stri
 }
 
 /** Notas fijadas. No ocupa lugar si no hay. */
-export function PinnedNotes({ customerId }: { customerId: string }) {
+export function PinnedNotes({ record }: { record: Target }) {
   const t = useTranslations('notes');
   const { data } = useQuery({
-    queryKey: ['customer', customerId, 'pinned'],
-    queryFn: () => api<{ items: NoteDto[] }>(`customers/${customerId}/notes/pinned`),
+    queryKey: [...recordKey(record), 'pinned'],
+    queryFn: () => api<{ items: NoteDto[] }>(`${recordPath(record)}/notes/pinned`),
   });
   if (!data?.items.length) return null;
   return (
@@ -218,7 +215,7 @@ export function PinnedNotes({ customerId }: { customerId: string }) {
       <h3 className="mb-2 text-sm font-semibold">{t('pinnedTitle')}</h3>
       <div className="flex flex-col gap-2">
         {data.items.map((n) => (
-          <NoteCard key={`${n.id}-${n.version}`} note={n} customerId={customerId} />
+          <NoteCard key={`${n.id}-${n.version}`} note={n} record={record} />
         ))}
       </div>
     </section>

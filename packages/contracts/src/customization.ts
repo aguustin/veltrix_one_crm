@@ -1,6 +1,12 @@
 import { z } from 'zod';
 import { FilterConditionSchema, SortSchema } from './filters';
-import { CategoryColor, ListKeySchema, ListValueSchema } from './settings';
+import {
+  CategoryColor,
+  LeadStatusSchema,
+  ListKeySchema,
+  ListValueSchema,
+  PipelineSchema,
+} from './settings';
 
 const Id = z.string().uuid();
 const Version = z.number().int().positive();
@@ -128,7 +134,7 @@ export const UpdateTagSchema = z
   .strict();
 
 // ── Vistas guardadas ───────────────────────────────────────────
-export const ViewEntity = z.enum(['customers', 'activities']);
+export const ViewEntity = z.enum(['customers', 'activities', 'opportunities']);
 
 export const SavedViewConfigSchema = z
   .object({
@@ -186,6 +192,10 @@ export const LookupsSchema = z.object({
   currencies: z.array(z.string()),
   /** Para el formulario de actividades. */
   defaultReminderMinutes: z.number().int().nullable(),
+  /** Ciclo de vida de los leads, en orden; incluye los archivados. */
+  leadStatuses: z.array(LeadStatusSchema),
+  /** Pipelines en orden, con sus etapas; incluye los archivados. */
+  pipelines: z.array(PipelineSchema),
 });
 
 export type FieldEntity = z.infer<typeof FieldEntity>;

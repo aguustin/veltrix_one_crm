@@ -1,9 +1,18 @@
 'use client';
 
-import type { ActivityRow, ActivityType } from '@crm/contracts';
+import type { ActivityRow, ActivityType, LeadRef, OpportunityRef } from '@crm/contracts';
 import { localDate } from '@crm/shared/time';
 import { Badge, Checkbox, cn } from '@crm/ui';
-import { CheckSquare, Mail, Phone, Repeat, Users, type LucideIcon } from 'lucide-react';
+import {
+  CheckSquare,
+  Handshake,
+  Mail,
+  Phone,
+  Repeat,
+  Target,
+  Users,
+  type LucideIcon,
+} from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useCallback, type ReactNode } from 'react';
@@ -135,16 +144,75 @@ export function CompleteCheckbox({ activity }: { activity: ActivityRow }) {
 /** Registros vinculados: el principal y cuántos más hay. */
 export function ActivityRecords({ activity }: { activity: ActivityRow }) {
   const t = useTranslations('activities');
-  const [first, ...rest] = activity.customers;
-  if (!first) return <span className="text-ink-3">{t('personal')}</span>;
+  const [first, ...others] = activity.customers;
+  const [opportunity, ...moreOpportunities] = activity.opportunities;
+  const [lead, ...moreLeads] = activity.leads;
+  if (!first && !opportunity && !lead) return <span className="text-ink-3">{t('personal')}</span>;
+  const rest = first
+    ? [...others, ...activity.opportunities, ...activity.leads]
+    : opportunity
+      ? [...moreOpportunities, ...activity.leads]
+      : moreLeads;
   return (
     <span className="flex max-w-full min-w-0 items-center gap-1.5">
-      <CustomerLink customer={first} icon />
+      {first ? (
+        <CustomerLink customer={first} icon />
+      ) : opportunity ? (
+        <OpportunityLink opportunity={opportunity} />
+      ) : lead ? (
+        <LeadLink lead={lead} />
+      ) : null}
       {rest.length > 0 ? (
         <span className="text-ink-3 shrink-0 text-xs" title={rest.map((c) => c.name).join(', ')}>
           {`+${rest.length}`}
         </span>
       ) : null}
     </span>
+  );
+}
+
+/** Enlace a una oportunidad. Fuera del alcance de quien consulta es sólo el nombre (D25). */
+export function OpportunityLink({ opportunity }: { opportunity: OpportunityRef }) {
+  const t = useTranslations('activities');
+  const label = (
+    <>
+      <Handshake
+        size={16}
+        strokeWidth={1.5}
+        aria-label={t('opportunity')}
+        className="text-ink-3 shrink-0"
+      />
+      <span className="truncate">{opportunity.name}</span>
+    </>
+  );
+  if (opportunity.restricted)
+    return <span className="flex min-w-0 items-center gap-1.5">{label}</span>;
+  return (
+    <Link
+      href={`/opportunities/${opportunity.id}`}
+      className="hover:text-accent-ink flex min-w-0 items-center gap-1.5 hover:underline"
+    >
+      {label}
+    </Link>
+  );
+}
+
+/** Enlace a un lead. Fuera del alcance de quien consulta es sólo el nombre (D25). */
+export function LeadLink({ lead }: { lead: LeadRef }) {
+  const t = useTranslations('activities');
+  const label = (
+    <>
+      <Target size={16} strokeWidth={1.5} aria-label={t('lead')} className="text-ink-3 shrink-0" />
+      <span className="truncate">{lead.name}</span>
+    </>
+  );
+  if (lead.restricted) return <span className="flex min-w-0 items-center gap-1.5">{label}</span>;
+  return (
+    <Link
+      href={`/leads/${lead.id}`}
+      className="hover:text-accent-ink flex min-w-0 items-center gap-1.5 hover:underline"
+    >
+      {label}
+    </Link>
   );
 }

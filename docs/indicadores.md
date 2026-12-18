@@ -357,6 +357,8 @@ El resumen en una línea de Inicio se compone únicamente con estos indicadores.
 
 ## 5. Elecciones a validar antes de E7
 
+Validadas el 2026-12-17, al empezar E5: V01, V02, V04, V06 y V07, tal como están propuestas. Validadas el 2026-12-18, al empezar E7: V03, V05, V10, V11 y V12, tal como están propuestas (V11 y V12 son valores fijos), junto con las fichas P1. V08 y V09 quedan para los objetivos (P2).
+
 | ID | Elección propuesta | Alternativa |
 |---|---|---|
 | V01 | Atribuir los cierres al responsable y al equipo **al momento del cierre** (`owner_at_close_id`) | Responsable actual (los resultados cambian con las transferencias) |

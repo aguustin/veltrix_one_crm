@@ -118,6 +118,7 @@ const special = {
   'settings.lists.manage': flag('settings'),
   'settings.currencies.manage': flag('settings'),
   'settings.pipelines.manage': flag('settings'),
+  'settings.proposals.manage': flag('settings'),
   'settings.fields.manage': flag('settings'),
 } satisfies Record<string, PermissionDefinition>;
 

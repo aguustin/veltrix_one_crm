@@ -147,3 +147,61 @@ export type ExchangeRateDto = z.infer<typeof ExchangeRateSchema>;
 export type Currencies = z.infer<typeof CurrenciesSchema>;
 export type EnableCurrency = z.infer<typeof EnableCurrencySchema>;
 export type UpsertRate = z.infer<typeof UpsertRateSchema>;
+
+// ── Ciclo de vida de los leads ─────────────────────────────────
+const LeadStatusLabel = z.object({
+  es: z.string().trim().min(1).max(80),
+  en: z.string().trim().min(1).max(80).optional(),
+});
+/** Convertido y descartado sólo se alcanzan con sus acciones (docs/modelo-datos.md §3.5). */
+export const LeadStatusCategory = z.enum(['open', 'qualified', 'converted', 'disqualified']);
+export type LeadStatusCategory = z.infer<typeof LeadStatusCategory>;
+/** Categorías que se eligen a mano: las demás tienen su acción. */
+export const MANUAL_LEAD_CATEGORIES: readonly LeadStatusCategory[] = ['open', 'qualified'];
+
+export const LeadStatusSchema = z.object({
+  id: z.string().uuid(),
+  name: LeadStatusLabel,
+  category: LeadStatusCategory,
+  sort: z.number().int(),
+  isDefault: z.boolean(),
+  color: CategoryColor.nullable(),
+  isSystem: z.boolean(),
+  isArchived: z.boolean(),
+  version: z.number().int().positive(),
+});
+
+export type LeadStatusDto = z.infer<typeof LeadStatusSchema>;
+
+// ── Pipelines (docs/modelo-datos.md §3.6) ──────────────────────
+export const StageCategory = z.enum(['open', 'won', 'lost']);
+export type StageCategory = z.infer<typeof StageCategory>;
+
+export const PipelineStageSchema = z.object({
+  id: z.string().uuid(),
+  name: LeadStatusLabel,
+  sort: z.number().int(),
+  category: StageCategory,
+  probability: z.number().int(),
+  stallAfterDays: z.number().int().nullable(),
+  isCommit: z.boolean(),
+  color: CategoryColor.nullable(),
+  isArchived: z.boolean(),
+  version: z.number().int().positive(),
+});
+
+export const PipelineSchema = z.object({
+  id: z.string().uuid(),
+  name: LeadStatusLabel,
+  sort: z.number().int(),
+  isDefault: z.boolean(),
+  isArchived: z.boolean(),
+  /** Vacío: disponible para todos los equipos. */
+  teamIds: z.array(z.string().uuid()),
+  /** En orden; incluye las archivadas. */
+  stages: z.array(PipelineStageSchema),
+  version: z.number().int().positive(),
+});
+
+export type PipelineStageDto = z.infer<typeof PipelineStageSchema>;
+export type PipelineDto = z.infer<typeof PipelineSchema>;

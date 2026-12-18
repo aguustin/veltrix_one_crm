@@ -4,6 +4,7 @@ import { clockProvider } from './clock/clock';
 import { ConfigModule } from './config/config.module';
 import { RequestContextMiddleware } from './context/request-context.middleware';
 import { DbModule } from './db/db.module';
+import { DenialHub } from './errors/denials';
 import { ErrorReporter, LogErrorReporter } from './errors/error-reporter';
 import { ProblemDetailsFilter } from './errors/problem.filter';
 import { MailModule } from './mail/mail';
@@ -24,6 +25,7 @@ import { RedisModule } from './redis/redis.module';
     clockProvider,
     { provide: ErrorReporter, useClass: LogErrorReporter },
     { provide: APP_FILTER, useClass: ProblemDetailsFilter },
+    DenialHub,
     Outbox,
     ConsumerRegistry,
     EventConsumerRunner,
@@ -33,6 +35,7 @@ import { RedisModule } from './redis/redis.module';
   ],
   exports: [
     clockProvider,
+    DenialHub,
     ErrorReporter,
     Outbox,
     ConsumerRegistry,

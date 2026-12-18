@@ -78,6 +78,12 @@ const EnvShape = z.object({
   /** Dirección pública de la interfaz: la usan los enlaces de los correos. */
   WEB_BASE_URL: z.string().url().default('http://localhost:3000'),
 
+  /**
+   * Chromium o Chrome para generar los PDF de propuestas en el worker. Sin valor, se busca en las
+   * rutas habituales del sistema.
+   */
+  PDF_CHROMIUM_PATH: z.string().min(1).optional(),
+
   /** Plazo de la papelera y para deshacer fusiones (D13). */
   TRASH_RETENTION_DAYS: z.coerce.number().int().min(1).max(365).default(30),
 });

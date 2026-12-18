@@ -48,11 +48,24 @@ export function useMarkNotification() {
 /** Adónde lleva un aviso. Los que reúnen varios hechos, al listado. */
 export function notificationHref(n: NotificationDto): string | null {
   if (n.count > 1)
-    return n.type === 'record_assigned' ? '/customers' : '/activities?mode=list&tab=mine';
+    return n.type === 'record_assigned'
+      ? '/customers'
+      : n.type === 'opportunity_stalled'
+        ? '/opportunities?tab=stalled'
+        : '/activities?mode=list&tab=mine';
   if (!n.subject) return null;
-  return n.subject.kind === 'customer'
-    ? `/customers/${n.subject.customer.id}`
-    : `/activities/${n.subject.id}`;
+  switch (n.subject.kind) {
+    case 'customer':
+      return `/customers/${n.subject.customer.id}`;
+    case 'lead':
+      return `/leads/${n.subject.lead.id}`;
+    case 'opportunity':
+      return `/opportunities/${n.subject.opportunity.id}`;
+    case 'proposal':
+      return `/proposals/${n.subject.proposal.id}`;
+    default:
+      return `/activities/${n.subject.id}`;
+  }
 }
 
 export function useNotificationText() {
@@ -66,7 +79,17 @@ export function useNotificationText() {
       return t(key, {
         actor: typeof n.params.actor === 'string' ? n.params.actor : t('system'),
         owner: typeof n.params.owner === 'string' ? n.params.owner : t('system'),
-        name: subject ? (subject.kind === 'customer' ? subject.customer.name : subject.title) : '',
+        name: !subject
+          ? ''
+          : subject.kind === 'customer'
+            ? subject.customer.name
+            : subject.kind === 'lead'
+              ? subject.lead.name
+              : subject.kind === 'opportunity'
+                ? subject.opportunity.name
+                : subject.kind === 'proposal'
+                  ? `${subject.proposal.number} · ${subject.proposal.title}`
+                  : subject.title,
         count: n.count,
       });
     },

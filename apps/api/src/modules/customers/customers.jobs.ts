@@ -355,6 +355,15 @@ export class CustomersJobs implements OnModuleInit {
       where: { mergedIntoId: { in: ids } },
       data: { mergedIntoId: null },
     });
+    // El lead de origen sigue convertido (fecha y autor), sin el vínculo al registro purgado.
+    await tx.lead.updateMany({
+      where: { convertedPersonId: { in: ids } },
+      data: { convertedPersonId: null },
+    });
+    await tx.lead.updateMany({
+      where: { convertedCompanyId: { in: ids } },
+      data: { convertedCompanyId: null },
+    });
     await tx.duplicateCandidate.deleteMany({
       where: { OR: [{ recordAId: { in: ids } }, { recordBId: { in: ids } }] },
     });
@@ -362,10 +371,52 @@ export class CustomersJobs implements OnModuleInit {
     await tx.mergeRecord.deleteMany({
       where: { OR: [{ survivorId: { in: ids } }, { mergedId: { in: ids } }] },
     });
+    // Sus oportunidades se van con el cliente (E5). Las de otros pierden el contacto purgado.
+    const opportunityIds = (
+      await tx.opportunity.findMany({ where: { partyId: { in: ids } }, select: { id: true } })
+    ).map((o) => o.id);
+    await tx.opportunity.updateMany({
+      where: { primaryContactId: { in: ids } },
+      data: { primaryContactId: null },
+    });
+    await tx.lead.updateMany({
+      where: { convertedOpportunityId: { in: opportunityIds } },
+      data: { convertedOpportunityId: null },
+    });
     // Una actividad sin ninguno de sus registros pasaría por tarea personal.
     await tx.activity.deleteMany({
-      where: { links: { some: { partyId: { in: ids } }, none: { partyId: { notIn: ids } } } },
+      where: {
+        links: {
+          some: { OR: [{ partyId: { in: ids } }, { opportunityId: { in: opportunityIds } }] },
+          none: {
+            OR: [
+              { partyId: { notIn: ids } },
+              { leadId: { not: null } },
+              // `notIn: []` sería verdadero para todas las filas, incluidas las nulas.
+              { opportunityId: { not: null, notIn: opportunityIds } },
+            ],
+          },
+        },
+      },
     });
+    // Las propuestas del cliente y de sus oportunidades se van con ellos (E6); las de otros
+    // clientes pierden el contacto purgado.
+    const proposalWhere = {
+      OR: [{ partyId: { in: ids } }, { opportunityId: { in: opportunityIds } }],
+    };
+    const proposals = await tx.proposal.findMany({ where: proposalWhere, select: { id: true } });
+    await this.search.remove(
+      tx,
+      'proposal',
+      proposals.map((p) => p.id),
+    );
+    await tx.proposal.deleteMany({ where: proposalWhere });
+    await tx.proposal.updateMany({
+      where: { contactPersonId: { in: ids } },
+      data: { contactPersonId: null },
+    });
+    await this.search.remove(tx, 'opportunity', opportunityIds);
+    await tx.opportunity.deleteMany({ where: { id: { in: opportunityIds } } });
     await this.search.remove(tx, 'party', ids);
     const { count } = await tx.party.deleteMany({ where: { id: { in: ids } } });
     return count;

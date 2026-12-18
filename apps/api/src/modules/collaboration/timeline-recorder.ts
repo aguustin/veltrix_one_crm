@@ -8,10 +8,17 @@ import { currentOrganizationId, type Tx } from '../../core/db/prisma.service';
 
 export interface TimelineInput {
   type: TimelineType;
-  /** Registros en cuya línea de tiempo aparece. */
+  /** Clientes en cuya línea de tiempo aparece. */
   partyIds: string[];
+  /** Leads en cuya línea de tiempo aparece. */
+  leadIds?: string[];
+  /** Oportunidades en cuya línea de tiempo aparece. */
+  opportunityIds?: string[];
   payload?: Prisma.InputJsonObject;
-  source?: { type: 'note' | 'file' | 'party' | 'activity'; id: string };
+  source?: {
+    type: 'note' | 'file' | 'party' | 'activity' | 'opportunity' | 'proposal';
+    id: string;
+  };
   /** Sólo visible para este miembro (notas privadas). */
   privateTo?: string;
   /** Cuándo ocurrió, si no es ahora: una llamada registrada después. */
@@ -47,13 +54,17 @@ export class TimelineRecorder {
         authorPrivateMemberId: input.privateTo ?? null,
       },
     });
+    const link = { organizationId, entryId: id, occurredAt };
     await tx.timelineEntryLink.createMany({
-      data: [...new Set(input.partyIds)].map((partyId) => ({
-        organizationId,
-        entryId: id,
-        occurredAt,
-        partyId,
-      })),
+      data: [
+        ...[...new Set(input.partyIds)].map((partyId) => ({ ...link, id: newId(), partyId })),
+        ...[...new Set(input.leadIds ?? [])].map((leadId) => ({ ...link, id: newId(), leadId })),
+        ...[...new Set(input.opportunityIds ?? [])].map((opportunityId) => ({
+          ...link,
+          id: newId(),
+          opportunityId,
+        })),
+      ],
     });
   }
 

@@ -52,6 +52,13 @@ export class SystemDb {
         FROM app_outbox_claim(${limit}::int, ${leaseSeconds}::int)`;
   }
 
+  /** D12: borra un lote de auditoría de más de 2 años (todas las organizaciones). */
+  async purgeAudit(limit: number): Promise<number> {
+    const rows = await this.prisma.client.$queryRaw<{ n: number }[]>`
+      SELECT app_purge_audit(${limit}::int) AS n`;
+    return rows[0]?.n ?? 0;
+  }
+
   async markDispatched(ids: string[]): Promise<number> {
     if (ids.length === 0) return 0;
     const rows = await this.prisma.client.$queryRaw<{ n: number }[]>`

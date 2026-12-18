@@ -23,6 +23,9 @@ import {
   type PlatformOrganization,
   type UserDirectory,
 } from '../ports';
+import { ensureLeadStatuses } from '../../leads/lead-status-defaults';
+import { ensureProposalTemplates } from '../../proposals/proposal-settings.service';
+import { ensurePipeline } from '../../sales/pipeline-defaults';
 
 export interface OrganizationRefSummary {
   id: string;
@@ -200,6 +203,9 @@ export class OrganizationSyncService {
       update: {},
     });
     await this.access.ensureTemplates(tx);
+    await ensureLeadStatuses(tx);
+    await ensurePipeline(tx);
+    await ensureProposalTemplates(tx);
     await tx.organizationRef.update({ where: { id }, data: { provisionedAt: this.clock.now() } });
     await this.audit.record(tx, {
       category: 'administration',

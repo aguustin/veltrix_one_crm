@@ -244,7 +244,7 @@ Reglas aplicadas que el plan no detallaba:
 - Notificaciones esenciales: bandeja (leído/no leído), SSE, correo inmediato; tipos: asignación de registro, asignación de actividad, recordatorio, vencimiento; preferencias por tipo/canal (inmediata/desactivada); deduplicación y agrupación.
 - Móvil: barra inferior, botón "+" de registro rápido, Mi día, preparación de reunión (con lo disponible).
 
-**Estado: terminada, pendiente de aprobación (2026-12-16)**
+**Estado: aprobada el 2026-12-16**
 
 | Parte | Estado |
 |---|---|
@@ -294,6 +294,29 @@ Reglas aplicadas que el plan no detallaba:
 - Duplicados de lead (contra leads y contra personas/empresas).
 - Métricas de conversión básicas disponibles para E7 (tiempos y tasas por fuente).
 
+**Estado: aprobada el 2026-12-17**
+
+| Parte | Estado |
+|---|---|
+| Leads, estados, historial de estados, captura, edición, transferencia, descarte, reapertura, papelera y purga (API y tareas) | Hecho, con pruebas de integración de aislamiento entre organizaciones y por alcance, permisos del vendedor y reparto |
+| Conversión a persona y empresa (F01) con traspaso de actividades, notas, archivos y línea de tiempo | Hecho. Pruebas de conversión atómica (fallo a mitad sin efectos), F01 completo y purga posterior de lo creado |
+| Listado, tablero, captura rápida, ficha, diálogos, ciclo de vida en Configuración, papelera, paleta, compositor y formulario de actividad con leads | Hecho. Recorrido manual en escritorio y móvil, sin pruebas automáticas de interfaz |
+| Oportunidad opcional en la conversión | Hecho en E5 (la oportunidad se crea en el mismo paso y la ficha del lead enlaza a ella) |
+| Métricas de conversión | Quedan los datos (fuente, primer contacto, calificación, conversión, historial de estados). Los indicadores se definen en E7 |
+| Campos personalizados y vistas guardadas de leads | La columna de campos existe; faltan la interfaz y el tipo de vista |
+
+Reglas aplicadas que el plan no detallaba:
+- El responsable es obligatorio: no hay pestaña "Sin asignar". Los leads no se comparten con otros usuarios.
+- Repartir asigna en el orden del listado, uno por persona por turno.
+- Un lead convertido es de sólo lectura y no se elimina; admite notas. Si después se purga la persona o empresa creada, el lead sigue convertido sin ese vínculo.
+- Lo nuevo de la conversión queda como prospecto. Vincular un contacto existente lo pasa a prospecto; un cliente conserva su estado.
+- Correo, teléfono, etiquetas y ciudad pasan a la persona nueva; si no se crea persona, a la empresa nueva.
+- La captura rápida separa nombre y apellido en el primer espacio.
+- Al registrar el primer contacto se sugiere pasar al último estado abierto; no se cambia solo.
+- Los duplicados se calculan al consultar (correo, teléfono, nombre y empresa), contra leads y contra clientes. No se guardan.
+- Configurar el ciclo de vida usa el permiso de listas (`settings.lists.manage`). La asignación avisa con el mismo tipo de notificación que la de clientes.
+- Un estado de lead se archiva, no se elimina. Convertido y descartado se alcanzan sólo con su acción.
+
 **Dependencias.** E3. E5 debe existir para crear oportunidades en la conversión → **orden**: se implementa la conversión a persona/empresa en E4 y se activa la creación de oportunidad al cerrar E5 (bandera), o se invierte el orden E4/E5 si se prefiere. Recomendación: mantener E4 antes de E5 porque la oportunidad es opcional en la conversión.
 
 **Resultado esperado.** Equipo comercial trabaja su embudo de leads y convierte calificados en clientes potenciales.
@@ -325,6 +348,33 @@ Reglas aplicadas que el plan no detallaba:
 - Pronóstico básico (`/opportunities/forecast`): ganado, comprometido, ponderado y pipeline por mes/trimestre y responsable.
 - Vistas guardadas personales para oportunidades; pestaña Oportunidades en fichas de clientes; activación de creación de oportunidad en conversión de lead.
 
+**Estado: terminada, pendiente de aprobación (2026-12-17)**
+
+| Parte | Estado |
+|---|---|
+| Pipelines y etapas: modelo, pipeline inicial «Ventas», editor en Configuración › Pipelines con vista previa, orden, disponibilidad por equipo, duplicar, archivar moviendo las abiertas y eliminar etapa moviéndolas | Hecho. Recorrido manual |
+| Oportunidades: alta, edición, contactos con rol, transferencia, cambio de etapa y de pipeline, duplicar, papelera, purga y acciones masivas (asignar, etapa, cierre estimado, etiquetas, eliminar) | Hecho, con pruebas de integración de aislamiento entre organizaciones, alcance del vendedor y permisos (probabilidad y reapertura) |
+| Ganar y perder (F07): diálogo con fecha, importe final, motivo, actividades pendientes (dejar o cancelar), tarea de recontacto y D03 (casilla marcada que pasa el cliente a «cliente») | Hecho. Prueba de integración de D03 y de la tasa fijada al cierre |
+| Multimoneda (D09): tasa del día de cierre fijada; abiertas a la tasa vigente; aviso de tasa de más de 31 días (V04); sin tasa, el importe no se suma | Hecho. Prueba de integración |
+| Historial de etapas con tiempo exacto por etapa | Hecho. Prueba con reloj simulado (criterio de la etapa) |
+| Estancadas (V01, cada hora) con aviso al responsable; «sin próxima actividad» (V02) como señal aparte; aviso a supervisores de ganadas y perdidas del equipo (desactivado por defecto) | Hecho |
+| Listado: tablero (predeterminado), tabla y vista Pipeline (K01–K03, K14, K15); pestañas, filtros y búsqueda | Hecho. Recorrido manual en escritorio y móvil |
+| Tablero: arrastre con mouse y teclado (Espacio, flechas, Enter, Escape) con anuncios para lectores de pantalla, menú «Mover a», movimiento optimista con reversión, Ganada y Perdida como zonas que abren su diálogo, totales en moneda base y carga por columna | Hecho. Con 500 oportunidades abiertas la consulta del tablero tarda 82 ms (criterio: < 1,5 s), medido en prueba de integración |
+| Ficha: barra de etapas, avisos, actividad con compositor, contactos, etapas, documentos, historial y datos editables | Hecho. Recorrido manual |
+| Pronóstico básico (D10): ganado, comprometido, ponderado y pipeline, por mes o trimestre y por responsable o equipo, con la definición de cada métrica a la vista y lo excluido contado | Hecho. Recorrido manual con cifras verificadas a mano |
+| Pestaña Oportunidades en la ficha del cliente; oportunidad en la conversión de leads; actividades vinculables a oportunidades; búsqueda global y paleta | Hecho |
+| F03 y F07 de punta a punta en navegador automatizado (criterio de la etapa) | No automatizado: se recorrieron a mano, incluido el arrastre por teclado. Queda pendiente la prueba E2E |
+| Vistas guardadas de oportunidades | Pendiente: el listado guarda columnas en el navegador, pero no hay vistas con nombre (igual que en leads) |
+
+Reglas aplicadas que el plan no detallaba:
+- Ganada y Perdida se alcanzan sólo con su acción. Soltar una tarjeta en esas zonas abre el diálogo; no hay cierre sin él.
+- La fecha de cierre no puede ser futura. Reabrir pide el permiso propio y elegir una etapa abierta, y borra fecha, motivo, tasa y responsable al cierre.
+- Ajustar la probabilidad pide `opportunities.edit_probability`; dejarla vacía vuelve a la de la etapa.
+- Enviar un cliente a la papelera envía también sus oportunidades; al recuperarlo vuelven sólo las que se fueron con él. Purgar un lead del que salió una oportunidad no se permite.
+- El tablero y la vista Pipeline muestran sólo abiertas y un pipeline; la tabla puede mostrar cerradas y todos los pipelines.
+- En el pronóstico, las abiertas con cierre estimado vencido no se suman (se cuentan aparte), lo ganado cuenta para quien era responsable al cerrar, y en períodos pasados no se muestran comprometido ni pipeline porque no se guardan fotos del pipeline.
+- Una oportunidad estancada avisa una sola vez por episodio; vuelve a avisar sólo si sale de la etapa y se estanca de nuevo.
+
 **Dependencias.** E4 (para la conversión completa), E3.
 
 **Resultado esperado.** Ciclo completo lead → oportunidad → ganada/perdida operable por equipos. **Hito: beta privada.**
@@ -351,6 +401,28 @@ Reglas aplicadas que el plan no detallaba:
 - Plantillas de propuesta (editor acotado + vista previa) y plantillas de condiciones; numeración configurable.
 - Generación de PDF en el worker (Chromium), descarga y registro de envío manual (el envío por correo llega en E10).
 - Pestañas Propuestas en oportunidad y cliente.
+
+**Estado: terminada, pendiente de aprobación (2026-12-18)**
+
+| Parte | Estado |
+|---|---|
+| Catálogo: categorías en árbol, productos, servicios y paquetes, listas de precios por moneda asignadas a clientes o segmentos, precios temporales (D33), reglas de descuento, ficha de producto con usos e historial, editor de lista con cambio masivo | Hecho. Recorrido manual |
+| Resolución de precio y totales como dominio puro (`@crm/shared/commerce`), sin impuestos (D42) | Hecho, con pruebas de propiedades de totales (redondeo por moneda, descuentos combinados, paquetes) |
+| Propuestas: listado con pestañas, editor con secciones y líneas de catálogo, paquete o concepto libre, descuentos de línea y global, versiones con comparación, renovar, duplicar, papelera | Hecho. Recorrido manual; prueba de integración de alcance (el vendedor no ve lo ajeno, quien tiene alcance de organización sí) |
+| Aprobación: reglas ordenables, pasos por aprobador, notificaciones, pedir cambios | Hecho. Prueba de integración (quien la envía no puede aprobarla) |
+| Envío manual, aceptación con «marcar ganada», rechazo, retiro, vencimiento cada hora | Hecho. Prueba de integración de F04 y recorrido manual con la aplicación |
+| Versión enviada inmodificable (API y base) | Hecho con triggers. Prueba de integración por la API y por SQL directo, también como dueño de la base |
+| Plantillas por bloques con vista previa, condiciones, numeración (D08), marca en la plantilla (DP10) | Hecho |
+| PDF en el worker con Chromium; la vista previa y el PDF salen del mismo HTML | Hecho. Comparación visual a mano: la vista previa y el PDF coinciden (el PDF enviado no lleva la marca de agua del borrador). Primer PDF listo 3,6 s después del envío, con Chromium en frío. Sin prueba visual automatizada ni medición de p95 (fuera del alcance de pruebas acordado) |
+| Pestañas Propuestas en oportunidad y cliente; búsqueda y paleta | Hecho |
+
+Reglas aplicadas que el plan no detallaba:
+- El número se asigna al crear la propuesta; una eliminada deja un hueco en la numeración.
+- Al enviar se descarta el PDF del borrador (lleva marca de agua) y se genera uno nuevo de la versión bloqueada, que se adjunta a la oportunidad.
+- Los PDF de propuestas y las evidencias de aceptación no se pueden eliminar desde Documentos.
+- La evidencia de una aceptación se elige entre los archivos ya subidos a la oportunidad.
+- Purgar una oportunidad o un cliente purga sus propuestas, también las enviadas. Sus PDF quedan sin vínculos y los elimina la limpieza periódica de archivos.
+- Los decimales por moneda llegan como máximo a 2 (monedas de 3 decimales como KWD se redondean a 2).
 
 **Dependencias.** E5. Marca de la organización (`DP10`; si no existe, se carga en la plantilla). `D07` (aceptación online: fuera de E6 salvo decisión), `D33`.
 

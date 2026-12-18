@@ -6,6 +6,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { requestContext } from '../../src/core/context/request-context';
 import { CoreModule } from '../../src/core/core.module';
 import { TenantDb } from '../../src/core/db/tenant-db';
+import { partyRef } from '../../src/modules/collaboration/record-key';
 import { AccessAdminService } from '../../src/modules/access/access-admin.service';
 import { AccessModule } from '../../src/modules/access/access.module';
 import { AccessService } from '../../src/modules/access/access.service';
@@ -141,8 +142,8 @@ describe('clientes y contactos', () => {
       () => relations.list(id),
       () => relations.structure(id),
       () => relations.shares(id),
-      () => timeline.list(id, { limit: 10 }),
-      () => notes.create(id, { body: doc('x'), visibility: 'shared', isPinned: false }),
+      () => timeline.list(partyRef(id), { limit: 10 }),
+      () => notes.create(partyRef(id), { body: doc('x'), visibility: 'shared', isPinned: false }),
       () => relations.add(id, { partyId: mine.id }),
     ];
     for (const attempt of attempts) {
@@ -198,17 +199,17 @@ describe('clientes y contactos', () => {
     );
     const { id } = await create(ana, { kind: 'company', name: 'Reservada' });
     const note = await as(ana, () =>
-      notes.create(id, { body: doc('secreto'), visibility: 'private', isPinned: true }),
+      notes.create(partyRef(id), { body: doc('secreto'), visibility: 'private', isPinned: true }),
     );
     for (const viewer of [boss]) {
-      const entries = await as(viewer, () => timeline.list(id, { limit: 50 }));
+      const entries = await as(viewer, () => timeline.list(partyRef(id), { limit: 50 }));
       expect(entries.items.some((e) => e.type === 'note_added')).toBe(false);
-      expect((await as(viewer, () => notes.pinned(id))).items).toEqual([]);
+      expect((await as(viewer, () => notes.pinned(partyRef(id)))).items).toEqual([]);
       await expect(
         as(viewer, () => notes.update(note.id, { version: 1, isPinned: false })),
       ).rejects.toMatchObject({ code: 'not_found' });
     }
-    const own = await as(ana, () => timeline.list(id, { limit: 50 }));
+    const own = await as(ana, () => timeline.list(partyRef(id), { limit: 50 }));
     expect(own.items.some((e) => e.note?.id === note.id)).toBe(true);
 
     const current = await as(boss, () => customers.get(id));
@@ -273,7 +274,7 @@ describe('clientes y contactos', () => {
       parentCompanyId: b.id,
     });
     await as(boss, () =>
-      notes.create(b.id, { body: doc('nota'), visibility: 'shared', isPinned: true }),
+      notes.create(partyRef(b.id), { body: doc('nota'), visibility: 'shared', isPinned: true }),
     );
 
     const state = async () => ({
@@ -281,7 +282,7 @@ describe('clientes y contactos', () => {
       b: await as(boss, () => customers.get(b.id)),
       linksA: (await as(boss, () => relations.list(a.id))).items,
       linksB: (await as(boss, () => relations.list(b.id))).items,
-      notesB: (await as(boss, () => notes.pinned(b.id))).items,
+      notesB: (await as(boss, () => notes.pinned(partyRef(b.id)))).items,
       child: (await as(boss, () => customers.get(child.id))).company?.parent?.id,
     });
     const strip = (s: Awaited<ReturnType<typeof state>>) =>
@@ -310,14 +311,14 @@ describe('clientes y contactos', () => {
     const links = (await as(boss, () => relations.list(a.id))).items.map((l) => l.party.name);
     expect(links.sort()).toEqual(['Inés', 'Omar']);
     expect((await as(boss, () => customers.get(child.id))).company?.parent?.id).toBe(a.id);
-    expect((await as(boss, () => notes.pinned(a.id))).items).toHaveLength(1);
+    expect((await as(boss, () => notes.pinned(partyRef(a.id)))).items).toHaveLength(1);
     expect((await as(boss, () => customers.get(person.id))).primaryCompany?.name).toBe('Globex');
     await expect(as(boss, () => customers.get(b.id))).rejects.toMatchObject({ code: 'not_found' });
 
     const [record] = (await as(boss, () => merges.list())).items;
     await as(boss, () => merges.undo(record!.id));
     expect(strip(await state())).toEqual(strip(before));
-    const timelineB = await as(boss, () => timeline.list(b.id, { limit: 50 }));
+    const timelineB = await as(boss, () => timeline.list(partyRef(b.id), { limit: 50 }));
     expect(timelineB.items.some((e) => e.type === 'note_added')).toBe(true);
     // No puede deshacerse dos veces.
     await expect(as(boss, () => merges.undo(record!.id))).rejects.toMatchObject({

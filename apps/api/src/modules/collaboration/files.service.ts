@@ -29,9 +29,9 @@ import { jobId, QueueName } from '../../core/queue/queues';
 import { Scheduler } from '../../core/queue/scheduler';
 import type { AccessContext } from '../access/access.service';
 import { AuditService } from '../audit/audit.service';
-import { PartyAccess } from '../customers/party-access';
 import { LookupsService } from '../customization/lookups.service';
-import type { LinkAccess } from './notes.service';
+import { RecordAccessResolver, type LinkAccess } from './record-access';
+import { linkColumn, linkRefs, timelineTargets, type RecordRef } from './record-key';
 import { FILE_SCANNER, OBJECT_STORAGE, type FileScanner, type ObjectStorage } from './storage';
 import { TimelineRecorder } from './timeline-recorder';
 
@@ -57,7 +57,7 @@ export class FilesService implements OnModuleInit {
   constructor(
     private readonly tenantDb: TenantDb,
     private readonly systemDb: SystemDb,
-    private readonly access: PartyAccess,
+    private readonly access: RecordAccessResolver,
     private readonly lookups: LookupsService,
     private readonly timeline: TimelineRecorder,
     private readonly audit: AuditService,
@@ -106,19 +106,19 @@ export class FilesService implements OnModuleInit {
   }
 
   // ── Uso desde una ficha ──────────────────────────────────────
-  list(partyId: string): Promise<{ items: FileDto[] }> {
+  list(ref: RecordRef): Promise<{ items: FileDto[] }> {
     const ctx = this.access.current();
     return this.tenantDb.run(async (tx) => {
-      const { record } = await this.access.load(tx, ctx, partyId);
-      const can = {
-        edit: this.access.allows(ctx, 'customers.edit', record),
-        delete: this.access.allows(ctx, 'customers.delete', record),
-      };
+      const can = await this.access.load(tx, ctx, ref);
       const files = await tx.file.findMany({
         where: {
           AND: [
             this.visible(can),
-            { deletedAt: null, scanStatus: { not: 'uploading' }, links: { some: { partyId } } },
+            {
+              deletedAt: null,
+              scanStatus: { not: 'uploading' },
+              links: { some: linkColumn(ref) },
+            },
           ],
         },
         orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
@@ -128,11 +128,11 @@ export class FilesService implements OnModuleInit {
     });
   }
 
-  async create(partyId: string, input: CreateFile): Promise<FileUpload> {
+  async create(ref: RecordRef, input: CreateFile): Promise<FileUpload> {
     const ctx = this.access.current();
     const mimeType = fileType(input.filename) as string;
     const file = await this.tenantDb.run(async (tx) => {
-      await this.access.load(tx, ctx, partyId, 'customers.edit');
+      await this.access.load(tx, ctx, ref, 'edit');
       const id = newId();
       const organizationId = currentOrganizationId();
       const created = await tx.file.create({
@@ -148,7 +148,9 @@ export class FilesService implements OnModuleInit {
           uploadedBy: ctx.memberId,
         },
       });
-      await tx.fileLink.create({ data: { id: newId(), organizationId, fileId: id, partyId } });
+      await tx.fileLink.create({
+        data: { id: newId(), organizationId, fileId: id, ...linkColumn(ref) },
+      });
       const [dto] = await this.toDto(tx, ctx, [created], { edit: true, delete: true });
       return { dto: dto as FileDto, key: created.storageKey };
     });
@@ -182,10 +184,10 @@ export class FilesService implements OnModuleInit {
         data: { scanStatus: 'pending' },
       });
       if (count === 0) throw new AppError(ErrorCode.conflict);
-      const { file, partyIds, can } = await this.load(tx, ctx, id);
+      const { file, refs, can } = await this.load(tx, ctx, id);
       await this.timeline.add(tx, {
         type: 'file_added',
-        partyIds,
+        ...timelineTargets(refs),
         source: { type: 'file', id },
         payload: { filename: file.filename },
       });
@@ -218,6 +220,18 @@ export class FilesService implements OnModuleInit {
     return this.tenantDb.run(async (tx) => {
       const { file, can } = await this.load(tx, ctx, id);
       if (file.uploadedBy !== ctx.memberId && !can.delete) throw new AppError(ErrorCode.forbidden);
+      // El PDF de una propuesta y la evidencia de su aceptación son parte del registro (E6).
+      const used = await tx.file.count({
+        where: {
+          id,
+          OR: [{ proposalPdfs: { some: {} } }, { proposalEvidences: { some: {} } }],
+        },
+      });
+      if (used > 0) {
+        throw new AppError(ErrorCode.conflict, undefined, [
+          { path: 'file', code: 'proposal_document' },
+        ]);
+      }
       await tx.file.update({
         where: { id },
         data: { deletedAt: this.clock.now(), deletedBy: ctx.memberId },
@@ -333,6 +347,9 @@ export class FilesService implements OnModuleInit {
                 { links: { none: {} } },
                 { scanStatus: 'uploading', createdAt: { lt: abandoned } },
               ],
+              // Se van cuando se purga la propuesta que los usa.
+              proposalPdfs: { none: {} },
+              proposalEvidences: { none: {} },
             },
             take: BATCH,
           }),
@@ -377,25 +394,15 @@ export class FilesService implements OnModuleInit {
         deletedAt: deleted ? { not: null } : null,
         scanStatus: { not: 'uploading' },
       },
-      include: { links: { select: { partyId: true } } },
+      include: { links: { select: { partyId: true, leadId: true, opportunityId: true } } },
     });
     if (!row) throw new AppError(ErrorCode.notFound);
     const { links, ...file } = row;
-    const parties = await tx.party.findMany({
-      where: {
-        AND: [this.access.where(ctx), { deletedAt: null, id: { in: links.map((l) => l.partyId) } }],
-      },
-    });
-    const can: LinkAccess = { edit: false, delete: false };
-    for (const party of parties) {
-      const record = await this.access.record(tx, ctx, party);
-      can.edit ||= this.access.allows(ctx, 'customers.edit', record);
-      can.delete ||= this.access.allows(ctx, 'customers.delete', record);
-    }
-    if (parties.length === 0 || (file.visibility === 'restricted' && !can.edit)) {
+    const { visible, can } = await this.access.ofLinks(tx, ctx, links);
+    if (visible.length === 0 || (file.visibility === 'restricted' && !can.edit)) {
       throw new AppError(ErrorCode.notFound);
     }
-    return { file, partyIds: links.map((l) => l.partyId), can };
+    return { file, refs: linkRefs(links), can };
   }
 
   private record(tx: Tx, action: string, file: File): Promise<void> {

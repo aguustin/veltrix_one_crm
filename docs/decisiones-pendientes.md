@@ -25,25 +25,25 @@ Cada decisión pertenece a **una** de cuatro categorías:
 | DP04 | Suscripciones, habilitaciones, funcionalidades y límites en la plataforma | A | — | ✅ Contrato a validar (C04). |
 | DP07 | Roles globales separados de los roles funcionales del producto | A | — | ✅ Detalle en C05. |
 | D06 / DP11 | Identidad compartida separada de las entidades de negocio; cada producto dueño de las suyas | A | — | ✅ Modelo en [integracion-plataforma.md §5](integracion-plataforma.md#5-identidad-global-y-propiedad-de-clientes-entre-productos-d06dp11). Detalle operativo en D41. |
-| D11 | Todo KPI con especificación funcional completa | A (exigencia) / B (contenido) | E7 | ✅ Exigencia aprobada. 🟡 Especificaciones de [indicadores.md](indicadores.md) y elecciones V01–V12 pendientes de validar. |
+| D11 | Todo KPI con especificación funcional completa | A (exigencia) / B (contenido) | E7 | ✅ Exigencia aprobada. ✅ 2026-12-17: V01, V02, V04, V06 y V07. ✅ 2026-12-18: especificaciones P1 de [indicadores.md](indicadores.md) (K01–K35, K44, K45) y V03, V05, V10, V11 y V12, tal como están. 🟡 V08 y V09 (objetivos, P2). |
 | D31 | Proveedor de nube: se pospone; arquitectura portable | A (posponer) / D (elección) | Primer entorno compartido | ✅ Posponer. ⏸ Elección (ver §2.3). |
 | D01 | Estilo de navegación lateral | C | Cierre de E1 | ✅ 2026-12-15: **A, integrada colapsable** ([ux-ui.md §3.2](ux-ui.md#32-navegación-lateral-d01)). |
 | D02 | Paleta y tokens definitivos (claro, oscuro, automático) | C | Cierre de E1 | ✅ 2026-12-15: **índigo eléctrico** sobre neutros Grafito; [ux-ui.md §4](ux-ui.md#4-sistema-visual). |
 | D16 | Variante de español en la UI | C | E1 | ✅ 2026-12-15: español neutro con tuteo. |
-| D22 | Librería de calendario | C | E3 | 🎨 FullCalendar 6 en uso desde E3 con los estilos propios. A confirmar al aprobar E3. |
-| D03 | ¿Ganar convierte al registro en `cliente`? | B | E5 | 🟡 Configurable; por defecto sí, con casilla en el cierre. |
+| D22 | Librería de calendario | C | E3 | ✅ 2026-12-16: FullCalendar 6 con los estilos propios. |
+| D03 | ¿Ganar convierte al registro en `cliente`? | B | E5 | ✅ 2026-12-17: casilla en el diálogo de cierre, marcada por defecto. |
 | D04 | Reglas de salud del cliente | B | E9 | 🟡 Propuesta en §2.2. |
 | D07 | Aceptación online de propuestas | B | E10 | 🟡 Interna en P1; decidir si la online entra en P2 o P3. |
-| D08 | Numeración de propuestas | B | E6 | 🟡 Correlativa con prefijo configurable. |
-| D09 | Política de tasas de cambio | B | E5 (P1), E13 (P2) | 🟡 Ganadas a la tasa del cierre; abiertas a la vigente. |
-| D10 | Modelo de pronóstico y ajustes por supervisor | B | E5 / E12 | 🟡 P1: ganado + comprometido + ponderado. Ajustes en P2. |
-| D12 | Retención de auditoría y notificaciones | B | E7 | 🟡 Auditoría 2 años (o según plan, C04); notificaciones 90/180 días (aplicado en E3). |
+| D08 | Numeración de propuestas | B | E6 | ✅ 2026-12-18: prefijo configurable + año + correlativo que vuelve a 1 cada año (`PRO-2026-0001`). |
+| D09 | Política de tasas de cambio | B | E5 (P1), E13 (P2) | ✅ 2026-12-17 (P1): cerradas a la tasa del cierre; abiertas a la vigente; sin tasa del día, la anterior más reciente (V04). |
+| D10 | Modelo de pronóstico y ajustes por supervisor | B | E5 / E12 | ✅ 2026-12-17 (P1): ganado + comprometido + ponderado. 🟡 Ajustes en P2. |
+| D12 | Retención de auditoría y notificaciones | B | E7 | ✅ 2026-12-18: auditoría 2 años, fijo; variar por plan queda como dependencia de C04. Notificaciones 90/180 días (aplicado en E3). |
 | D13 | Retención de papelera y reversión de fusiones | A | E2 | ✅ 2026-12-16: 30 días. Plazo en `TRASH_RETENTION_DAYS`. |
-| D14 | Protección de exportaciones | B | E7 | 🟡 Permiso + límites por rol + auditoría; aprobación y marca de agua opcionales. |
+| D14 | Protección de exportaciones | B | E7 | ✅ 2026-12-18: permisos `export` y `exports.large`, límite de filas por rol, campos sensibles sólo con su permiso, auditoría de cada exportación y evento de seguridad en las grandes. Sin aprobación ni marca de agua. |
 | D15 | Privacidad, consentimiento, seguimiento de correos | B | E2 (campos), E10 | 🟡 Requiere asesoramiento legal. En E2 los campos de consentimiento existen en la base, sin mostrarse. |
 | D17 | Lectura offline en móvil | B | E3 | 🟡 Sólo caché de lectura; sin escritura offline. Sin implementar en E3. |
 | D20 | La asignación automática considera ausencias | B | E11 | 🟡 No; sólo "activo en el grupo de reparto". |
-| D21 | Deshacer importación | B | E7 | 🟡 7 días, sólo registros no modificados. |
+| D21 | Deshacer importación | B | E7 | ✅ 2026-12-18: 7 días; se eliminan sólo los registros creados que nadie modificó después, y se informan los demás. |
 | D23 | Antivirus de adjuntos | A | E2 | ✅ 2026-12-16: Obligatorio antes de permitir descargas; motor portable (ClamAV) detrás de una interfaz; sin antivirus sólo fuera de producción. |
 | D25 | Visibilidad de registros referenciados fuera de alcance | A | E2 | ✅ 2026-12-16: Nombre como referencia, sin ficha. En duplicados se ve además quién lo tiene a cargo; en los contactos vinculados, el correo y el teléfono principales. |
 | D26 | Campos sensibles en auditoría | A | E7 | ✅ 2026-12-16: Enmascarados; visibles con el permiso de campos sensibles. |
@@ -51,11 +51,12 @@ Cada decisión pertenece a **una** de cuatro categorías:
 | D29 | Remitente de correos comerciales | B | E10 | 🟡 Dominio verificado o remitente del CRM con `Reply-To`. |
 | D30 | Registro de correos recibidos antes de Gmail/Outlook | B | E10 | 🟡 Respuesta rastreable + BCC. |
 | D32 | Unicidad de la identificación fiscal | A | E2 | ✅ 2026-12-16: Única por organización, salvo sucursales, unidades de negocio y lo que está en la papelera. |
-| D33 | Modelado de precios temporales | B | E6 | 🟡 Vigencias con prioridad del rango más específico. |
-| D34 | Actividades sin vínculo comercial | B | E3 | 🟡 Aplicado en E3: sólo tareas personales, visibles únicamente para su responsable. A confirmar al aprobar E3. |
+| D33 | Modelado de precios temporales | B | E6 | ✅ 2026-12-18: por producto y lista, un precio habitual abierto y precios temporales con inicio y fin que no se superponen entre sí; en sus fechas el temporal reemplaza al habitual. |
+| D42 | Impuestos en propuestas | B | E6 | ✅ 2026-12-18: propuestas sin impuestos; precios y totales netos, aclarado en las condiciones. Los impuestos llegan con la facturación (D05). |
+| D34 | Actividades sin vínculo comercial | B | E3 | ✅ 2026-12-16: sólo tareas personales, visibles únicamente para su responsable y fuera de las líneas de tiempo. |
 | D37 | Acceso implícito de los administradores globales al CRM | B | E1 | ✅ 2026-12-15: sin acceso a datos sin rol del CRM; pueden reasignar el administrador del CRM (auditado). |
 | D38 | Aprovisionamiento y administrador inicial al habilitar el producto | B | E1 | ✅ 2026-12-15: los propietarios al momento de habilitar reciben "Administrador del CRM"; ser propietario después no lo otorga. |
-| D39 | *Step-up* de autenticación para acciones sensibles | B | E7 | 🟡 Exigir 2FA reciente en exportaciones grandes y cambios de permisos, si C01 lo permite. |
+| D39 | *Step-up* de autenticación para acciones sensibles | B | E7 | 🟡 Depende de C01 (`amr`/`acr` y *step-up*), que todavía no existe. En E7 queda el punto de control detrás de `IdentityProvider`, sin exigir nada hasta que el contrato exista. |
 | D40 | Comportamiento al bajar de plan | B | Lanzamiento P1 | 🟡 Funcionalidad en sólo lectura, sin pérdida de datos. |
 | D05 | Facturación: ¿Commerce o fuera del ecosistema? | D | E17 | ⏸ No afecta P1–P2. |
 | D18 | Formularios web públicos de captura de leads | D | E13 | ⏸ P3 salvo evidencia de necesidad. |
@@ -115,7 +116,7 @@ Mientras tanto, el desarrollo y la CI funcionan con Docker en local sin depender
 | DP07 | Roles globales y roles de producto | ✅ Aprobada; D37 y D38 aprobadas | C05 | E1 |
 | DP08 | Correo y push comunes | 🟡 Abierta | C10 | E3 (sistema) |
 | DP09 | Selector de productos y shell de familia | 🟡 Abierta | C10 | E1 |
-| DP10 | Marca de la organización | 🟡 Abierta | C10 | E6 |
+| DP10 | Marca de la organización | 🟡 Abierta. 2026-12-18: mientras no exista C10, logo y colores se cargan en la plantilla de propuesta, detrás de una interfaz | C10 | — |
 | DP11 | Integración entre productos | ✅ Principio aprobado; mecanismo pendiente | §5 de integración | E17 |
 | DP12 | Sistema de diseño de familia | 🟡 Abierta | C10 | E1 |
 | DP13 | Revocación de sesiones | 🟡 Mecanismo pendiente | C06 | Producción |

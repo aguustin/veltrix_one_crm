@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { RichTextSchema, type RichTextNode } from './rich-text';
 import { CustomerRefSchema } from './customers';
+import { LeadRefSchema } from './leads';
+import { OpportunityRefSchema } from './opportunities';
 import { MemberRefSchema } from './customization';
 import { FilterConditionSchema, SortSchema, type FilterType } from './filters';
 import { pageSchema } from './pagination';
@@ -97,6 +99,16 @@ const fields = {
     .array(Id)
     .max(20)
     .transform((ids) => [...new Set(ids)]),
+  /** Leads vinculados. Una actividad con un lead no es personal. */
+  leadIds: z
+    .array(Id)
+    .max(20)
+    .transform((ids) => [...new Set(ids)]),
+  /** Oportunidades vinculadas (E5). */
+  opportunityIds: z
+    .array(Id)
+    .max(20)
+    .transform((ids) => [...new Set(ids)]),
   participants: z.array(ParticipantInputSchema).max(50),
   /** Minutos de anticipación de los avisos al responsable. */
   reminders: z
@@ -174,6 +186,8 @@ export const ActivityRowSchema = z.object({
   assignedBy: MemberRefSchema.nullable(),
   /** El principal primero. */
   customers: z.array(CustomerRefSchema),
+  leads: z.array(LeadRefSchema),
+  opportunities: z.array(OpportunityRefSchema),
   participantCount: z.number().int(),
   recurring: z.boolean(),
   createdAt: z.string(),
@@ -208,6 +222,8 @@ export const ACTIVITY_FILTERS = {
   categoryId: 'select',
   outcomeId: 'select',
   customerId: 'select',
+  leadId: 'select',
+  opportunityId: 'select',
   createdBy: 'select',
   assignedBy: 'select',
   dueAt: 'date',

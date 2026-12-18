@@ -1,6 +1,11 @@
 'use client';
 
-import type { TrashItem } from '@crm/contracts';
+import type {
+  LeadTrashItem,
+  OpportunityTrashItem,
+  ProposalTrashItem,
+  TrashItem,
+} from '@crm/contracts';
 import {
   Button,
   ConfirmDialog,
@@ -12,48 +17,104 @@ import {
   type ColumnDef,
 } from '@crm/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { RotateCcw, Trash2 } from 'lucide-react';
+import { FileText, Handshake, RotateCcw, Target, Trash2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
 import { customerHref, KindIcon, Member, When } from '@/components/customers/bits';
 import { LoadError } from '@/components/load-error';
+import { useSession } from '@/components/session';
 import { api } from '@/lib/client-api';
 import { refreshCustomers } from '@/lib/customers';
+import { leadHref, refreshLeads } from '@/lib/leads';
+import { opportunityHref, refreshOpportunities } from '@/lib/opportunities';
+import { proposalHref, refreshProposals } from '@/lib/proposals';
 import { useErrors } from '@/lib/use-errors';
 import { useFormat } from '@/lib/use-format';
 
-/** Registros eliminados, hasta que se borran definitivamente (D13). */
+type Item =
+  | (TrashItem & { type: 'customer' })
+  | (LeadTrashItem & { type: 'lead' })
+  | (OpportunityTrashItem & { type: 'opportunity' })
+  | (ProposalTrashItem & { type: 'proposal'; name: string });
+const BASE = {
+  customer: 'customers',
+  lead: 'leads',
+  opportunity: 'opportunities',
+  proposal: 'proposals',
+} as const;
+const base = (x: Item) => BASE[x.type];
+const hrefOf = (x: Item) =>
+  x.type === 'customer'
+    ? customerHref(x.id)
+    : x.type === 'lead'
+      ? leadHref(x.id)
+      : x.type === 'proposal'
+        ? proposalHref(x.id)
+        : opportunityHref(x.id);
+
+/** Clientes, leads y oportunidades eliminados, hasta que se borran definitivamente (D13). */
 export function TrashPage() {
   const t = useTranslations();
   const format = useFormat();
   const router = useRouter();
   const client = useQueryClient();
   const { showError } = useErrors();
+  const { can } = useSession();
   const trash = useQuery({
     queryKey: ['trash'],
-    queryFn: () => api<{ items: TrashItem[] }>('customers/trash'),
-    select: (d) => d.items,
+    queryFn: async (): Promise<Item[]> => {
+      const [customers, leads, opportunities, proposals] = await Promise.all([
+        can('customers.delete')
+          ? api<{ items: TrashItem[] }>('customers/trash')
+          : { items: [] as TrashItem[] },
+        can('leads.delete')
+          ? api<{ items: LeadTrashItem[] }>('leads/trash')
+          : { items: [] as LeadTrashItem[] },
+        can('opportunities.delete')
+          ? api<{ items: OpportunityTrashItem[] }>('opportunities/trash')
+          : { items: [] as OpportunityTrashItem[] },
+        can('proposals.delete')
+          ? api<{ items: ProposalTrashItem[] }>('proposals/trash')
+          : { items: [] as ProposalTrashItem[] },
+      ]);
+      return [
+        ...customers.items.map((x) => ({ ...x, type: 'customer' as const })),
+        ...leads.items.map((x) => ({ ...x, type: 'lead' as const })),
+        ...opportunities.items.map((x) => ({ ...x, type: 'opportunity' as const })),
+        ...proposals.items.map((x) => ({
+          ...x,
+          type: 'proposal' as const,
+          name: `${x.number} · ${x.title}`,
+        })),
+      ].sort((a, b) => b.deletedAt.localeCompare(a.deletedAt));
+    },
   });
-  const [purging, setPurging] = useState<TrashItem | null>(null);
+  const [purging, setPurging] = useState<Item | null>(null);
   const refresh = () =>
-    Promise.all([client.invalidateQueries({ queryKey: ['trash'] }), refreshCustomers(client)]);
+    Promise.all([
+      client.invalidateQueries({ queryKey: ['trash'] }),
+      refreshCustomers(client),
+      refreshLeads(client),
+      refreshOpportunities(client),
+      refreshProposals(client),
+    ]);
 
   const { mutate: restore, isPending: restoring } = useMutation({
-    mutationFn: (item: TrashItem) => api(`customers/${item.id}/restore`, { method: 'POST' }),
+    mutationFn: (item: Item) => api(`${base(item)}/${item.id}/restore`, { method: 'POST' }),
     onSuccess: (_, item) =>
       toast({
         title: t('trash.restored', { name: item.name }),
         action: {
           label: t('customers.open'),
-          onClick: () => router.push(customerHref(item.id)),
+          onClick: () => router.push(hrefOf(item)),
         },
       }),
     onError: showError,
     onSettled: refresh,
   });
   const purge = useMutation({
-    mutationFn: (id: string) => api(`customers/trash/${id}`, { method: 'DELETE' }),
+    mutationFn: (item: Item) => api(`${base(item)}/trash/${item.id}`, { method: 'DELETE' }),
     onSuccess: () => toast({ title: t('trash.purged') }),
     onError: showError,
     onSettled: () => {
@@ -62,7 +123,7 @@ export function TrashPage() {
     },
   });
 
-  const columns = useMemo<ColumnDef<TrashItem>[]>(
+  const columns = useMemo<ColumnDef<Item>[]>(
     () => [
       {
         accessorKey: 'name',
@@ -70,7 +131,30 @@ export function TrashPage() {
         meta: { label: t('common.name') },
         cell: ({ row: { original: x } }) => (
           <span className="inline-flex items-center gap-2">
-            <KindIcon kind={x.kind} />
+            {x.type === 'customer' ? (
+              <KindIcon kind={x.kind} />
+            ) : x.type === 'proposal' ? (
+              <FileText
+                size={16}
+                strokeWidth={1.5}
+                aria-label={t('nav.proposals')}
+                className="text-ink-3 shrink-0"
+              />
+            ) : x.type === 'opportunity' ? (
+              <Handshake
+                size={16}
+                strokeWidth={1.5}
+                aria-label={t('nav.opportunities')}
+                className="text-ink-3 shrink-0"
+              />
+            ) : (
+              <Target
+                size={16}
+                strokeWidth={1.5}
+                aria-label={t('nav.leads')}
+                className="text-ink-3 shrink-0"
+              />
+            )}
             {x.name}
           </span>
         ),
@@ -147,7 +231,7 @@ export function TrashPage() {
           value: purging?.name.trim() ?? '',
           label: t('trash.typeName', { name: purging?.name ?? '' }),
         }}
-        onConfirm={() => purging && purge.mutate(purging.id)}
+        onConfirm={() => purging && purge.mutate(purging)}
       />
     </>
   );

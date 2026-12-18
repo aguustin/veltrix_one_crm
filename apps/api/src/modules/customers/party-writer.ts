@@ -20,6 +20,7 @@ import {
 } from '@crm/shared';
 import { currentOrganizationId, type Tx } from '../../core/db/prisma.service';
 import { AppError } from '../../core/errors/app-error';
+import { linkColumn, partyRef, type RecordRef } from '../collaboration/record-key';
 
 export const invalid = (path: string, code: string): AppError =>
   new AppError(ErrorCode.validationFailed, undefined, [{ path, code }]);
@@ -145,15 +146,20 @@ export class PartyWriter {
   }
 
   /** Reemplaza los datos de contacto conservando los ids de los que ya existían. */
-  async setContactPoints(tx: Tx, partyId: string, input: ContactPointInput[]): Promise<void> {
+  async setContactPoints(
+    tx: Tx,
+    owner: string | (RecordRef & { kind: 'party' | 'lead' }),
+    input: ContactPointInput[],
+  ): Promise<void> {
     const organizationId = currentOrganizationId();
+    // Las oportunidades no tienen datos de contacto propios.
+    const column = linkColumn(typeof owner === 'string' ? partyRef(owner) : owner) as
+      { partyId: string } | { leadId: string };
     const existing = new Set(
-      (await tx.contactPoint.findMany({ where: { partyId }, select: { id: true } })).map(
-        (c) => c.id,
-      ),
+      (await tx.contactPoint.findMany({ where: column, select: { id: true } })).map((c) => c.id),
     );
     const kept = input.flatMap((c) => (c.id && existing.has(c.id) ? [c.id] : []));
-    await tx.contactPoint.deleteMany({ where: { partyId, id: { notIn: kept } } });
+    await tx.contactPoint.deleteMany({ where: { ...column, id: { notIn: kept } } });
     const seenPrimary = new Set<boolean>();
     const seen = new Set<string>();
     for (const [sort, c] of input.entries()) {
@@ -177,7 +183,7 @@ export class PartyWriter {
       if (c.id && existing.has(c.id)) {
         await tx.contactPoint.update({ where: { id: c.id }, data });
       } else {
-        await tx.contactPoint.create({ data: { id: newId(), organizationId, partyId, ...data } });
+        await tx.contactPoint.create({ data: { id: newId(), organizationId, ...column, ...data } });
       }
     }
   }

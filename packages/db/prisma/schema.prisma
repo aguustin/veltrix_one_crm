@@ -48,24 +48,29 @@ model OrganizationRef {
 
 /// Configuración funcional del CRM por organización. Las etapas siguientes agregan columnas.
 model OrgSettings {
-  organizationId       String   @id @map("organization_id") @db.Uuid
+  organizationId         String   @id @map("organization_id") @db.Uuid
   /// Se completa en el onboarding (E1/E7); null hasta entonces.
-  baseCurrency         String?  @map("base_currency") @db.Char(3)
-  defaultLocale        String   @map("default_locale") @db.VarChar(20)
-  timezone             String   @db.VarChar(64)
-  fiscalYearStartMonth Int      @default(1) @map("fiscal_year_start_month") @db.SmallInt
-  weekStart            Int      @default(1) @map("week_start") @db.SmallInt
+  baseCurrency           String?  @map("base_currency") @db.Char(3)
+  defaultLocale          String   @map("default_locale") @db.VarChar(20)
+  timezone               String   @db.VarChar(64)
+  fiscalYearStartMonth   Int      @default(1) @map("fiscal_year_start_month") @db.SmallInt
+  weekStart              Int      @default(1) @map("week_start") @db.SmallInt
   /// Recordatorio que proponen las actividades nuevas. null = ninguno.
-  defaultReminderMinutes Int? @default(15) @map("default_reminder_minutes")
-  sectorTemplateKey    String?  @map("sector_template_key") @db.VarChar(50)
+  defaultReminderMinutes Int?     @default(15) @map("default_reminder_minutes")
+  sectorTemplateKey      String?  @map("sector_template_key") @db.VarChar(50)
+  /// D08: `PRO-2026-0001`. El contador vuelve a 1 cada año.
+  proposalNumberPrefix   String   @default("PRO") @map("proposal_number_prefix") @db.VarChar(12)
+  proposalValidityDays   Int      @default(30) @map("proposal_validity_days") @db.SmallInt
+  /// Valor inicial de "Marcar oportunidad como ganada" al registrar una aceptación.
+  proposalAcceptMarksWon Boolean  @default(true) @map("proposal_accept_marks_won")
   /// Se incrementa ante cambios de roles, equipos o excepciones (invalida cachés de permisos).
-  permissionVersion    Int      @default(0) @map("permission_version")
+  permissionVersion      Int      @default(0) @map("permission_version")
   /// Usuarios de plataforma que deben recibir "Administrador del CRM" al sincronizarse por primera vez (D38).
-  bootstrapAdminIds    String[] @default([]) @map("bootstrap_admin_ids")
-  featureFlags         Json     @default("{}") @map("feature_flags")
-  version              Int      @default(1)
-  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt            DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  bootstrapAdminIds      String[] @default([]) @map("bootstrap_admin_ids")
+  featureFlags           Json     @default("{}") @map("feature_flags")
+  version                Int      @default(1)
+  createdAt              DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   organization OrganizationRef @relation(fields: [organizationId], references: [id], onDelete: Restrict)
 
@@ -117,6 +122,11 @@ model Member {
   reminders               Reminder[]
   notifications           Notification[]
   notificationPreferences NotificationPreference[]
+  leads                   Lead[]                   @relation("leadOwner")
+  opportunities           Opportunity[]            @relation("opportunityOwner")
+  proposals               Proposal[]               @relation("proposalOwner")
+  proposalApprovals       ProposalApproval[]       @relation("proposalApprover")
+  exportJobs              ExportJob[]
 
   @@unique([organizationId, platformUserId])
   @@unique([organizationId, id])
@@ -248,10 +258,14 @@ model Team {
   updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
   updatedBy      String?  @map("updated_by") @db.Uuid
 
-  memberships TeamMembership[]
-  parties     Party[]
-  shares      RecordShare[]
-  activities  Activity[]
+  memberships   TeamMembership[]
+  parties       Party[]
+  shares        RecordShare[]
+  activities    Activity[]
+  leads         Lead[]
+  opportunities Opportunity[]
+  pipelineTeams PipelineTeam[]
+  proposals     Proposal[]
 
   @@unique([organizationId, name])
   @@unique([organizationId, id])
@@ -302,14 +316,23 @@ model ListValue {
   updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
   updatedBy      String?  @map("updated_by") @db.Uuid
 
-  partyIndustry     Party[]                 @relation("industry")
-  partySegment      Party[]                 @relation("segment")
-  partyPaymentTerms Party[]                 @relation("paymentTerms")
-  companySize       Company[]
-  relationshipRoles PartyRelationshipRole[]
-  activityCategory  Activity[]              @relation("activityCategory")
-  activityOutcome   Activity[]              @relation("activityOutcome")
-  templateCategory  ActivityTemplate[]
+  partyIndustry      Party[]                 @relation("industry")
+  partySegment       Party[]                 @relation("segment")
+  partyPaymentTerms  Party[]                 @relation("paymentTerms")
+  companySize        Company[]
+  relationshipRoles  PartyRelationshipRole[]
+  activityCategory   Activity[]              @relation("activityCategory")
+  activityOutcome    Activity[]              @relation("activityOutcome")
+  templateCategory   ActivityTemplate[]
+  leadSources        Lead[]                  @relation("leadSource")
+  disqualifiedLeads  Lead[]                  @relation("disqualifyReason")
+  opportunitySources Opportunity[]           @relation("opportunitySource")
+  lostOpportunities  Opportunity[]           @relation("lostReason")
+  opportunityRoles   OpportunityContact[]
+  productUnits       Product[]               @relation("productUnit")
+  segmentPriceLists  PriceListAssignment[]   @relation("priceListSegment")
+  declinedProposals  Proposal[]              @relation("proposalDeclineReason")
+  proposalDecisions  ProposalDecision[]      @relation("proposalDecisionReason")
 
   @@unique([organizationId, listKey, key])
   @@unique([organizationId, id])
@@ -480,6 +503,8 @@ model Party {
   nextActivityAt       DateTime?          @map("next_activity_at") @db.Timestamptz(6)
   isDemo               Boolean            @default(false) @map("is_demo")
   mergedIntoId         String?            @map("merged_into_id") @db.Uuid
+  /// Lead del que surgió por conversión.
+  sourceLeadId         String?            @map("source_lead_id") @db.Uuid
   version              Int                @default(1)
   createdAt            DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
   createdBy            String?            @map("created_by") @db.Uuid
@@ -488,13 +513,23 @@ model Party {
   deletedAt            DateTime?          @map("deleted_at") @db.Timestamptz(6)
   deletedBy            String?            @map("deleted_by") @db.Uuid
 
-  owner        Member     @relation(fields: [organizationId, ownerId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
-  team         Team?      @relation(fields: [organizationId, teamId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
-  industry     ListValue? @relation("industry", fields: [organizationId, industryId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
-  segment      ListValue? @relation("segment", fields: [organizationId, segmentId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
-  paymentTerms ListValue? @relation("paymentTerms", fields: [organizationId, paymentTermsId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
-  mergedInto   Party?     @relation("mergedInto", fields: [organizationId, mergedIntoId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
-  absorbed     Party[]    @relation("mergedInto")
+  owner               Member                @relation(fields: [organizationId, ownerId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  team                Team?                 @relation(fields: [organizationId, teamId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  industry            ListValue?            @relation("industry", fields: [organizationId, industryId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  segment             ListValue?            @relation("segment", fields: [organizationId, segmentId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  paymentTerms        ListValue?            @relation("paymentTerms", fields: [organizationId, paymentTermsId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  mergedInto          Party?                @relation("mergedInto", fields: [organizationId, mergedIntoId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  absorbed            Party[]               @relation("mergedInto")
+  sourceLead          Lead?                 @relation("sourceLead", fields: [organizationId, sourceLeadId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  convertedAsPerson   Lead[]                @relation("convertedPerson")
+  convertedAsCompany  Lead[]                @relation("convertedCompany")
+  opportunities       Opportunity[]         @relation("opportunityParty")
+  primaryContactOf    Opportunity[]         @relation("primaryContact")
+  opportunityContacts OpportunityContact[]
+  proposals           Proposal[]            @relation("proposalParty")
+  proposalContactOf   Proposal[]            @relation("proposalContact")
+  proposalDecisions   ProposalDecision[]    @relation("proposalDecider")
+  priceLists          PriceListAssignment[]
 
   company       Company?
   person        Person?
@@ -648,7 +683,9 @@ enum ContactPointLabel {
 model ContactPoint {
   id              String            @id @db.Uuid
   organizationId  String            @map("organization_id") @db.Uuid
-  partyId         String            @map("party_id") @db.Uuid
+  /// Exactamente uno: cliente o lead.
+  partyId         String?           @map("party_id") @db.Uuid
+  leadId          String?           @map("lead_id") @db.Uuid
   type            ContactPointType
   label           ContactPointLabel @default(work)
   value           String            @db.VarChar(320)
@@ -658,10 +695,12 @@ model ContactPoint {
   optedOut        Boolean           @default(false) @map("opted_out")
   sort            Int               @default(0)
 
-  party Party @relation(fields: [organizationId, partyId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  party Party? @relation(fields: [organizationId, partyId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  lead  Lead?  @relation(fields: [organizationId, leadId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
 
   @@index([organizationId, type, normalizedValue])
   @@index([organizationId, partyId])
+  @@index([organizationId, leadId])
   @@map("contact_point")
 }
 
@@ -700,15 +739,24 @@ model TagAssignment {
   id             String   @id @db.Uuid
   organizationId String   @map("organization_id") @db.Uuid
   tagId          String   @map("tag_id") @db.Uuid
-  partyId        String   @map("party_id") @db.Uuid
+  partyId        String?  @map("party_id") @db.Uuid
+  leadId         String?  @map("lead_id") @db.Uuid
+  opportunityId  String?  @map("opportunity_id") @db.Uuid
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  tag   Tag   @relation(fields: [organizationId, tagId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
-  party Party @relation(fields: [organizationId, partyId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  tag         Tag          @relation(fields: [organizationId, tagId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  party       Party?       @relation(fields: [organizationId, partyId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  lead        Lead?        @relation(fields: [organizationId, leadId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  opportunity Opportunity? @relation(fields: [organizationId, opportunityId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
 
+  /// Exactamente un registro: cliente o lead (docs/modelo-datos.md §1.3).
   @@unique([tagId, partyId])
+  @@unique([tagId, leadId])
+  @@unique([tagId, opportunityId])
   @@index([organizationId, partyId])
+  @@index([organizationId, leadId])
   @@index([organizationId, tagId])
+  @@index([organizationId, opportunityId])
   @@map("tag_assignment")
 }
 
@@ -823,16 +871,25 @@ model Note {
 }
 
 model NoteLink {
-  id             String @id @db.Uuid
-  organizationId String @map("organization_id") @db.Uuid
-  noteId         String @map("note_id") @db.Uuid
-  partyId        String @map("party_id") @db.Uuid
+  id             String  @id @db.Uuid
+  organizationId String  @map("organization_id") @db.Uuid
+  noteId         String  @map("note_id") @db.Uuid
+  partyId        String? @map("party_id") @db.Uuid
+  leadId         String? @map("lead_id") @db.Uuid
+  opportunityId  String? @map("opportunity_id") @db.Uuid
 
-  note  Note  @relation(fields: [organizationId, noteId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
-  party Party @relation(fields: [organizationId, partyId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  note        Note         @relation(fields: [organizationId, noteId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  party       Party?       @relation(fields: [organizationId, partyId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  lead        Lead?        @relation(fields: [organizationId, leadId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  opportunity Opportunity? @relation(fields: [organizationId, opportunityId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
 
+  /// Exactamente un registro: cliente o lead (docs/modelo-datos.md §1.3).
   @@unique([noteId, partyId])
+  @@unique([noteId, leadId])
+  @@unique([noteId, opportunityId])
   @@index([organizationId, partyId])
+  @@index([organizationId, leadId])
+  @@index([organizationId, opportunityId])
   @@map("note_link")
 }
 
@@ -872,22 +929,34 @@ model File {
   uploader Member     @relation(fields: [organizationId, uploadedBy], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
   links    FileLink[]
 
+  proposalPdfs      ProposalVersion[]  @relation("proposalPdf")
+  proposalEvidences ProposalDecision[] @relation("proposalEvidence")
+
   @@unique([organizationId, id])
   @@index([organizationId, scanStatus, createdAt])
   @@map("file")
 }
 
 model FileLink {
-  id             String @id @db.Uuid
-  organizationId String @map("organization_id") @db.Uuid
-  fileId         String @map("file_id") @db.Uuid
-  partyId        String @map("party_id") @db.Uuid
+  id             String  @id @db.Uuid
+  organizationId String  @map("organization_id") @db.Uuid
+  fileId         String  @map("file_id") @db.Uuid
+  partyId        String? @map("party_id") @db.Uuid
+  leadId         String? @map("lead_id") @db.Uuid
+  opportunityId  String? @map("opportunity_id") @db.Uuid
 
-  file  File  @relation(fields: [organizationId, fileId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
-  party Party @relation(fields: [organizationId, partyId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  file        File         @relation(fields: [organizationId, fileId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  party       Party?       @relation(fields: [organizationId, partyId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  lead        Lead?        @relation(fields: [organizationId, leadId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  opportunity Opportunity? @relation(fields: [organizationId, opportunityId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
 
+  /// Exactamente un registro: cliente o lead (docs/modelo-datos.md §1.3).
   @@unique([fileId, partyId])
+  @@unique([fileId, leadId])
+  @@unique([fileId, opportunityId])
   @@index([organizationId, partyId])
+  @@index([organizationId, leadId])
+  @@index([organizationId, opportunityId])
   @@map("file_link")
 }
 
@@ -914,16 +983,27 @@ model TimelineEntry {
 }
 
 model TimelineEntryLink {
+  id             String   @db.Uuid
   organizationId String   @map("organization_id") @db.Uuid
   entryId        String   @map("entry_id") @db.Uuid
   occurredAt     DateTime @map("occurred_at") @db.Timestamptz(6)
-  partyId        String   @map("party_id") @db.Uuid
+  /// Exactamente uno: cliente o lead.
+  partyId        String?  @map("party_id") @db.Uuid
+  leadId         String?  @map("lead_id") @db.Uuid
+  opportunityId  String?  @map("opportunity_id") @db.Uuid
 
-  entry TimelineEntry @relation(fields: [organizationId, entryId, occurredAt], references: [organizationId, id, occurredAt], onDelete: Cascade, onUpdate: Restrict)
-  party Party         @relation(fields: [organizationId, partyId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  entry       TimelineEntry @relation(fields: [organizationId, entryId, occurredAt], references: [organizationId, id, occurredAt], onDelete: Cascade, onUpdate: Restrict)
+  party       Party?        @relation(fields: [organizationId, partyId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  lead        Lead?         @relation(fields: [organizationId, leadId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  opportunity Opportunity?  @relation(fields: [organizationId, opportunityId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
 
-  @@id([entryId, partyId, occurredAt])
+  @@id([id, occurredAt])
+  @@unique([entryId, occurredAt, partyId])
+  @@unique([entryId, occurredAt, leadId])
+  @@unique([entryId, occurredAt, opportunityId])
   @@index([organizationId, partyId, occurredAt(sort: Desc)])
+  @@index([organizationId, leadId, occurredAt(sort: Desc)])
+  @@index([organizationId, opportunityId, occurredAt(sort: Desc)])
   @@map("timeline_entry_link")
 }
 
@@ -1043,14 +1123,23 @@ model ActivityLink {
   id             String  @id @db.Uuid
   organizationId String  @map("organization_id") @db.Uuid
   activityId     String  @map("activity_id") @db.Uuid
-  partyId        String  @map("party_id") @db.Uuid
+  partyId        String? @map("party_id") @db.Uuid
+  leadId         String? @map("lead_id") @db.Uuid
+  opportunityId  String? @map("opportunity_id") @db.Uuid
   isPrimary      Boolean @default(false) @map("is_primary")
 
-  activity Activity @relation(fields: [organizationId, activityId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
-  party    Party    @relation(fields: [organizationId, partyId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  activity    Activity     @relation(fields: [organizationId, activityId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  party       Party?       @relation(fields: [organizationId, partyId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  lead        Lead?        @relation(fields: [organizationId, leadId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  opportunity Opportunity? @relation(fields: [organizationId, opportunityId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
 
+  /// Exactamente un registro: cliente o lead (docs/modelo-datos.md §1.3).
   @@unique([activityId, partyId])
+  @@unique([activityId, leadId])
+  @@unique([activityId, opportunityId])
   @@index([organizationId, partyId])
+  @@index([organizationId, leadId])
+  @@index([organizationId, opportunityId])
   @@map("activity_link")
 }
 
@@ -1175,6 +1264,9 @@ model Notification {
   params         Json      @default("{}")
   partyId        String?   @map("party_id") @db.Uuid
   activityId     String?   @map("activity_id") @db.Uuid
+  leadId         String?   @map("lead_id") @db.Uuid
+  opportunityId  String?   @map("opportunity_id") @db.Uuid
+  proposalId     String?   @map("proposal_id") @db.Uuid
   dedupeKey      String    @map("dedupe_key") @db.VarChar(200)
   groupKey       String?   @map("group_key") @db.VarChar(200)
   groupCount     Int       @default(1) @map("group_count")
@@ -1184,12 +1276,15 @@ model Notification {
   readAt         DateTime? @map("read_at") @db.Timestamptz(6)
   createdAt      DateTime  @map("created_at") @db.Timestamptz(6)
 
-  recipient  Member                 @relation(fields: [organizationId, recipientId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
-  party      Party?                 @relation(fields: [organizationId, partyId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
-  activity   Activity?              @relation(fields: [organizationId, activityId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
-  parent     Notification?          @relation("group", fields: [organizationId, parentId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
-  grouped    Notification[]         @relation("group")
-  deliveries NotificationDelivery[]
+  recipient   Member                 @relation(fields: [organizationId, recipientId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  party       Party?                 @relation(fields: [organizationId, partyId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  activity    Activity?              @relation(fields: [organizationId, activityId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  lead        Lead?                  @relation(fields: [organizationId, leadId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  opportunity Opportunity?           @relation(fields: [organizationId, opportunityId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  proposal    Proposal?              @relation(fields: [organizationId, proposalId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  parent      Notification?          @relation("group", fields: [organizationId, parentId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  grouped     Notification[]         @relation("group")
+  deliveries  NotificationDelivery[]
 
   @@unique([organizationId, id])
   @@unique([organizationId, recipientId, dedupeKey])
@@ -1198,6 +1293,7 @@ model Notification {
   @@index([organizationId, parentId])
   @@index([organizationId, partyId])
   @@index([organizationId, activityId])
+  @@index([organizationId, proposalId])
   @@index([organizationId, createdAt])
   @@map("notification")
 }
@@ -1373,4 +1469,960 @@ model PlatformEventReceipt {
 
   @@index([platformOrgId, receivedAt])
   @@map("platform_event_receipt")
+}
+
+// ── Leads (E4) ──────────────────────────────────────────────────
+
+enum LeadStatusCategory {
+  open
+  qualified
+  converted
+  disqualified
+
+  @@map("lead_status_category")
+}
+
+/// Ciclo de vida configurable. Convertido y descartado sólo se alcanzan con sus acciones.
+model LeadStatus {
+  id             String             @id @db.Uuid
+  organizationId String             @map("organization_id") @db.Uuid
+  /// `{ es, en? }`, como las listas.
+  name           Json
+  category       LeadStatusCategory
+  sort           Int
+  /// Estado inicial de los leads nuevos: exactamente uno, abierto.
+  isDefault      Boolean            @default(false) @map("is_default")
+  color          String?            @db.VarChar(20)
+  /// Creado al aprovisionar: se puede renombrar, no eliminar.
+  isSystem       Boolean            @default(false) @map("is_system")
+  archivedAt     DateTime?          @map("archived_at") @db.Timestamptz(6)
+  version        Int                @default(1)
+  createdAt      DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  leads       Lead[]
+  historyFrom LeadStatusHistory[] @relation("fromStatus")
+  historyTo   LeadStatusHistory[] @relation("toStatus")
+
+  @@unique([organizationId, id])
+  @@index([organizationId, sort])
+  @@map("lead_status")
+}
+
+/// Interesado sin calificar. Se convierte en persona o empresa; nunca se vincula a la identidad global.
+model Lead {
+  id                     String    @id @db.Uuid
+  organizationId         String    @map("organization_id") @db.Uuid
+  firstName              String?   @map("first_name") @db.VarChar(150)
+  lastName               String?   @map("last_name") @db.VarChar(150)
+  companyName            String?   @map("company_name") @db.VarChar(300)
+  /// Nombre y apellido o, si faltan, la empresa. Lo mantiene la aplicación.
+  displayName            String    @map("display_name") @db.VarChar(300)
+  nameKey                String    @map("name_key") @db.VarChar(300)
+  /// Empresa reducida para detectar duplicados.
+  companyKey             String?   @map("company_key") @db.VarChar(300)
+  jobTitle               String?   @map("job_title") @db.VarChar(200)
+  city                   String?   @db.VarChar(200)
+  countryCode            String?   @map("country_code") @db.Char(2)
+  website                String?   @db.VarChar(500)
+  statusId               String    @map("status_id") @db.Uuid
+  statusChangedAt        DateTime  @map("status_changed_at") @db.Timestamptz(6)
+  sourceId               String?   @map("source_id") @db.Uuid
+  sourceDetail           String?   @map("source_detail") @db.VarChar(300)
+  /// Primera llamada, reunión o correo completado (V10). Lo mantiene el módulo de actividades.
+  firstContactedAt       DateTime? @map("first_contacted_at") @db.Timestamptz(6)
+  qualifiedAt            DateTime? @map("qualified_at") @db.Timestamptz(6)
+  disqualifyReasonId     String?   @map("disqualify_reason_id") @db.Uuid
+  disqualifyComment      String?   @map("disqualify_comment") @db.VarChar(2000)
+  disqualifiedAt         DateTime? @map("disqualified_at") @db.Timestamptz(6)
+  convertedAt            DateTime? @map("converted_at") @db.Timestamptz(6)
+  convertedBy            String?   @map("converted_by") @db.Uuid
+  convertedPersonId      String?   @map("converted_person_id") @db.Uuid
+  convertedCompanyId     String?   @map("converted_company_id") @db.Uuid
+  convertedOpportunityId String?   @map("converted_opportunity_id") @db.Uuid
+  ownerId                String    @map("owner_id") @db.Uuid
+  teamId                 String?   @map("team_id") @db.Uuid
+  /// Sin interfaz todavía (E8).
+  customFields           Json      @default("{}") @map("custom_fields")
+  lastInteractionAt      DateTime? @map("last_interaction_at") @db.Timestamptz(6)
+  nextActivityAt         DateTime? @map("next_activity_at") @db.Timestamptz(6)
+  isDemo                 Boolean   @default(false) @map("is_demo")
+  version                Int       @default(1)
+  createdAt              DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy              String?   @map("created_by") @db.Uuid
+  updatedAt              DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedBy              String?   @map("updated_by") @db.Uuid
+  deletedAt              DateTime? @map("deleted_at") @db.Timestamptz(6)
+  deletedBy              String?   @map("deleted_by") @db.Uuid
+
+  owner                Member        @relation("leadOwner", fields: [organizationId, ownerId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  team                 Team?         @relation(fields: [organizationId, teamId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  status               LeadStatus    @relation(fields: [organizationId, statusId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  source               ListValue?    @relation("leadSource", fields: [organizationId, sourceId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  disqualifyReason     ListValue?    @relation("disqualifyReason", fields: [organizationId, disqualifyReasonId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  convertedPerson      Party?        @relation("convertedPerson", fields: [organizationId, convertedPersonId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  convertedCompany     Party?        @relation("convertedCompany", fields: [organizationId, convertedCompanyId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  convertedOpportunity Opportunity?  @relation("convertedOpportunity", fields: [organizationId, convertedOpportunityId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  opportunitiesCreated Opportunity[] @relation("opportunitySourceLead")
+
+  contactPoints  ContactPoint[]
+  tags           TagAssignment[]
+  noteLinks      NoteLink[]
+  fileLinks      FileLink[]
+  timeline       TimelineEntryLink[]
+  activityLinks  ActivityLink[]
+  notifications  Notification[]
+  statusHistory  LeadStatusHistory[]
+  partiesCreated Party[]             @relation("sourceLead")
+
+  @@unique([organizationId, id])
+  @@index([organizationId, statusId, nameKey, id])
+  @@index([organizationId, ownerId, statusId])
+  @@index([organizationId, nameKey, id])
+  @@index([organizationId, createdAt(sort: Desc), id])
+  @@index([organizationId, updatedAt(sort: Desc), id])
+  @@index([organizationId, companyKey])
+  @@index([organizationId, deletedAt])
+  @@map("lead")
+}
+
+model LeadStatusHistory {
+  id             String   @id @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  leadId         String   @map("lead_id") @db.Uuid
+  fromStatusId   String?  @map("from_status_id") @db.Uuid
+  toStatusId     String   @map("to_status_id") @db.Uuid
+  changedAt      DateTime @map("changed_at") @db.Timestamptz(6)
+  changedBy      String?  @map("changed_by") @db.Uuid
+
+  lead       Lead        @relation(fields: [organizationId, leadId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  fromStatus LeadStatus? @relation("fromStatus", fields: [organizationId, fromStatusId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  toStatus   LeadStatus  @relation("toStatus", fields: [organizationId, toStatusId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([organizationId, leadId, changedAt])
+  @@map("lead_status_history")
+}
+
+// ─────────────────────────────────────────────────────────────
+// Oportunidades y pipelines (docs/modelo-datos.md §3.6)
+// ─────────────────────────────────────────────────────────────
+
+enum StageCategory {
+  open
+  won
+  lost
+
+  @@map("stage_category")
+}
+
+enum OpportunityStatus {
+  open
+  won
+  lost
+
+  @@map("opportunity_status")
+}
+
+enum DealType {
+  new_business
+  renewal
+  upsell
+  cross_sell
+
+  @@map("deal_type")
+}
+
+model Pipeline {
+  id             String    @id @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  /// `{ es, en? }`, como las listas.
+  name           Json
+  /// Exactamente uno por organización, sin archivar.
+  isDefault      Boolean   @default(false) @map("is_default")
+  sort           Int
+  archivedAt     DateTime? @map("archived_at") @db.Timestamptz(6)
+  version        Int       @default(1)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  stages        PipelineStage[]
+  teams         PipelineTeam[]
+  opportunities Opportunity[]
+  history       OpportunityStageHistory[]
+
+  @@unique([organizationId, id])
+  @@index([organizationId, sort])
+  @@map("pipeline")
+}
+
+/// Sin filas: el pipeline está disponible para todos los equipos.
+model PipelineTeam {
+  organizationId String @map("organization_id") @db.Uuid
+  pipelineId     String @map("pipeline_id") @db.Uuid
+  teamId         String @map("team_id") @db.Uuid
+
+  pipeline Pipeline @relation(fields: [organizationId, pipelineId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  team     Team     @relation(fields: [organizationId, teamId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@id([pipelineId, teamId])
+  @@index([organizationId, teamId])
+  @@map("pipeline_team")
+}
+
+model PipelineStage {
+  id             String        @id @db.Uuid
+  organizationId String        @map("organization_id") @db.Uuid
+  pipelineId     String        @map("pipeline_id") @db.Uuid
+  name           Json
+  sort           Int
+  category       StageCategory
+  /// 0–100. Ganada = 100 y perdida = 0.
+  probability    Int           @db.SmallInt
+  /// Días en la etapa antes de considerarse estancada (K12). Sin valor: nunca.
+  stallAfterDays Int?          @map("stall_after_days")
+  /// Cuenta para "Comprometido" (K16).
+  isCommit       Boolean       @default(false) @map("is_commit")
+  color          String?       @db.VarChar(20)
+  /// Una etapa con historial no se borra: se archiva tras mover sus oportunidades.
+  archivedAt     DateTime?     @map("archived_at") @db.Timestamptz(6)
+  version        Int           @default(1)
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  pipeline      Pipeline                  @relation(fields: [organizationId, pipelineId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  opportunities Opportunity[]
+  historyFrom   OpportunityStageHistory[] @relation("fromStage")
+  historyTo     OpportunityStageHistory[] @relation("toStage")
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, pipelineId, id])
+  @@index([organizationId, pipelineId, sort])
+  @@map("pipeline_stage")
+}
+
+model Opportunity {
+  id                  String            @id @db.Uuid
+  organizationId      String            @map("organization_id") @db.Uuid
+  name                String            @db.VarChar(300)
+  nameKey             String            @map("name_key") @db.VarChar(300)
+  /// Cliente: empresa o persona.
+  partyId             String            @map("party_id") @db.Uuid
+  primaryContactId    String?           @map("primary_contact_id") @db.Uuid
+  pipelineId          String            @map("pipeline_id") @db.Uuid
+  stageId             String            @map("stage_id") @db.Uuid
+  /// Categoría de la etapa, desnormalizada.
+  status              OpportunityStatus @default(open)
+  dealType            DealType          @default(new_business) @map("deal_type")
+  amount              Decimal?          @db.Decimal(18, 2)
+  currency            String?           @db.Char(3)
+  /// Sólo en las cerradas: importe en moneda base con la tasa del cierre (D09). Las abiertas se valúan al consultar.
+  amountBase          Decimal?          @map("amount_base") @db.Decimal(18, 2)
+  fxRate              Decimal?          @map("fx_rate") @db.Decimal(20, 10)
+  probabilityOverride Int?              @map("probability_override") @db.SmallInt
+  expectedCloseDate   DateTime?         @map("expected_close_date") @db.Date
+  closedAt            DateTime?         @map("closed_at") @db.Timestamptz(6)
+  closedBy            String?           @map("closed_by") @db.Uuid
+  lostReasonId        String?           @map("lost_reason_id") @db.Uuid
+  closeComment        String?           @map("close_comment") @db.VarChar(2000)
+  sourceId            String?           @map("source_id") @db.Uuid
+  sourceLeadId        String?           @map("source_lead_id") @db.Uuid
+  stageEnteredAt      DateTime          @map("stage_entered_at") @db.Timestamptz(6)
+  isStalled           Boolean           @default(false) @map("is_stalled")
+  stalledSince        DateTime?         @map("stalled_since") @db.Timestamptz(6)
+  /// Atribución de los indicadores de cierre (V01): se fijan al cerrar y se borran al reabrir.
+  ownerAtCloseId      String?           @map("owner_at_close_id") @db.Uuid
+  teamAtCloseId       String?           @map("team_at_close_id") @db.Uuid
+  ownerId             String            @map("owner_id") @db.Uuid
+  teamId              String?           @map("team_id") @db.Uuid
+  /// Sin interfaz todavía (E8).
+  customFields        Json              @default("{}") @map("custom_fields")
+  lastInteractionAt   DateTime?         @map("last_interaction_at") @db.Timestamptz(6)
+  nextActivityAt      DateTime?         @map("next_activity_at") @db.Timestamptz(6)
+  isDemo              Boolean           @default(false) @map("is_demo")
+  version             Int               @default(1)
+  createdAt           DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy           String?           @map("created_by") @db.Uuid
+  updatedAt           DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedBy           String?           @map("updated_by") @db.Uuid
+  deletedAt           DateTime?         @map("deleted_at") @db.Timestamptz(6)
+  deletedBy           String?           @map("deleted_by") @db.Uuid
+
+  party          Party         @relation("opportunityParty", fields: [organizationId, partyId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  primaryContact Party?        @relation("primaryContact", fields: [organizationId, primaryContactId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  pipeline       Pipeline      @relation(fields: [organizationId, pipelineId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  /// FK compuesta: la etapa pertenece al pipeline de la oportunidad.
+  stage          PipelineStage @relation(fields: [organizationId, pipelineId, stageId], references: [organizationId, pipelineId, id], onDelete: Restrict, onUpdate: Restrict)
+  owner          Member        @relation("opportunityOwner", fields: [organizationId, ownerId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  team           Team?         @relation(fields: [organizationId, teamId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  lostReason     ListValue?    @relation("lostReason", fields: [organizationId, lostReasonId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  source         ListValue?    @relation("opportunitySource", fields: [organizationId, sourceId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  sourceLead     Lead?         @relation("opportunitySourceLead", fields: [organizationId, sourceLeadId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  contacts      OpportunityContact[]
+  stageHistory  OpportunityStageHistory[]
+  tags          TagAssignment[]
+  noteLinks     NoteLink[]
+  fileLinks     FileLink[]
+  timeline      TimelineEntryLink[]
+  activityLinks ActivityLink[]
+  notifications Notification[]
+  convertedFrom Lead[]                    @relation("convertedOpportunity")
+  proposals     Proposal[]
+
+  @@unique([organizationId, id])
+  @@index([organizationId, pipelineId, stageId, status])
+  @@index([organizationId, ownerId, status])
+  @@index([organizationId, partyId])
+  @@index([organizationId, status, expectedCloseDate])
+  @@index([organizationId, status, closedAt])
+  @@index([organizationId, nameKey, id])
+  @@index([organizationId, createdAt(sort: Desc), id])
+  @@index([organizationId, updatedAt(sort: Desc), id])
+  @@index([organizationId, deletedAt])
+  @@map("opportunity")
+}
+
+/// Personas con un rol en la oportunidad. El contacto principal es `Opportunity.primary_contact_id`.
+model OpportunityContact {
+  id             String   @id @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  opportunityId  String   @map("opportunity_id") @db.Uuid
+  personId       String   @map("person_id") @db.Uuid
+  roleId         String?  @map("role_id") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  opportunity Opportunity @relation(fields: [organizationId, opportunityId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  person      Party       @relation(fields: [organizationId, personId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  role        ListValue?  @relation(fields: [organizationId, roleId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([opportunityId, personId])
+  @@index([organizationId, personId])
+  @@map("opportunity_contact")
+}
+
+/// Inmutable: base de tiempos por etapa (K14) y conversiones (K15).
+model OpportunityStageHistory {
+  id                     String   @id @db.Uuid
+  organizationId         String   @map("organization_id") @db.Uuid
+  opportunityId          String   @map("opportunity_id") @db.Uuid
+  pipelineId             String   @map("pipeline_id") @db.Uuid
+  fromStageId            String?  @map("from_stage_id") @db.Uuid
+  toStageId              String   @map("to_stage_id") @db.Uuid
+  changedAt              DateTime @map("changed_at") @db.Timestamptz(6)
+  changedBy              String?  @map("changed_by") @db.Uuid
+  secondsInPreviousStage Int?     @map("seconds_in_previous_stage")
+  amountBaseAtChange     Decimal? @map("amount_base_at_change") @db.Decimal(18, 2)
+
+  opportunity Opportunity    @relation(fields: [organizationId, opportunityId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  pipeline    Pipeline       @relation(fields: [organizationId, pipelineId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  fromStage   PipelineStage? @relation("fromStage", fields: [organizationId, fromStageId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  toStage     PipelineStage  @relation("toStage", fields: [organizationId, toStageId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([organizationId, opportunityId, changedAt])
+  @@index([organizationId, pipelineId, changedAt])
+  @@map("opportunity_stage_history")
+}
+
+// ─────────────────────────────────────────────────────────────
+// Numeración (docs/modelo-datos.md §3.3, D08)
+// ─────────────────────────────────────────────────────────────
+
+/// Contador por clave y año. El prefijo vive en `OrgSettings`. Se incrementa con `UPDATE … RETURNING`.
+model OrgSequence {
+  organizationId String @map("organization_id") @db.Uuid
+  key            String @db.VarChar(40)
+  /// Año del número (D08: el contador vuelve a 1 cada año).
+  period         Int
+  nextValue      Int    @default(1) @map("next_value")
+
+  @@id([organizationId, key, period])
+  @@map("org_sequence")
+}
+
+// ─────────────────────────────────────────────────────────────
+// Catálogo comercial (docs/modelo-datos.md §3.7)
+// ─────────────────────────────────────────────────────────────
+
+enum ProductKind {
+  product
+  service
+  bundle
+
+  @@map("product_kind")
+}
+
+enum Recurrence {
+  one_time
+  monthly
+  quarterly
+  semiannual
+  yearly
+
+  @@map("recurrence")
+}
+
+enum BundlePricing {
+  sum_of_items
+  fixed
+
+  @@map("bundle_pricing")
+}
+
+enum DiscountScope {
+  all
+  product
+  category
+  price_list
+  segment
+  party
+
+  @@map("discount_scope")
+}
+
+enum DiscountType {
+  percent
+  amount
+
+  @@map("discount_type")
+}
+
+model ProductCategory {
+  id             String   @id @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  name           Json
+  parentId       String?  @map("parent_id") @db.Uuid
+  sort           Int      @default(0)
+  version        Int      @default(1)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  parent   ProductCategory?  @relation("categoryTree", fields: [organizationId, parentId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  children ProductCategory[] @relation("categoryTree")
+  products Product[]
+
+  @@unique([organizationId, id])
+  @@index([organizationId, parentId, sort])
+  @@map("product_category")
+}
+
+/// Producto, servicio o paquete. Usado en propuestas: se desactiva, no se elimina.
+model Product {
+  id                String         @id @db.Uuid
+  organizationId    String         @map("organization_id") @db.Uuid
+  kind              ProductKind
+  /// Único por organización cuando no es nulo.
+  code              String?        @db.Citext
+  name              String         @db.VarChar(300)
+  nameKey           String         @map("name_key") @db.VarChar(300)
+  nameI18n          Json?          @map("name_i18n")
+  /// Texto enriquecido (rich-text.ts). Se copia como texto a las líneas de propuesta.
+  description       Json?
+  categoryId        String?        @map("category_id") @db.Uuid
+  unitId            String?        @map("unit_id") @db.Uuid
+  recurrence        Recurrence     @default(one_time)
+  defaultTermMonths Int?           @map("default_term_months") @db.SmallInt
+  isActive          Boolean        @default(true) @map("is_active")
+  /// Sólo en paquetes.
+  bundlePricing     BundlePricing? @map("bundle_pricing")
+  customFields      Json           @default("{}") @map("custom_fields")
+  version           Int            @default(1)
+  createdAt         DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy         String?        @map("created_by") @db.Uuid
+  updatedAt         DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedBy         String?        @map("updated_by") @db.Uuid
+
+  category  ProductCategory? @relation(fields: [organizationId, categoryId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  unit      ListValue?       @relation("productUnit", fields: [organizationId, unitId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  items     BundleItem[]     @relation("bundle")
+  inBundles BundleItem[]     @relation("bundleComponent")
+  prices    ProductPrice[]
+  lines     ProposalLine[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, code])
+  @@index([organizationId, kind, nameKey, id])
+  @@index([organizationId, categoryId])
+  @@map("product")
+}
+
+/// Componente de un paquete. Sin paquetes anidados.
+model BundleItem {
+  id             String  @id @db.Uuid
+  organizationId String  @map("organization_id") @db.Uuid
+  bundleId       String  @map("bundle_id") @db.Uuid
+  productId      String  @map("product_id") @db.Uuid
+  quantity       Decimal @db.Decimal(18, 4)
+  sort           Int     @default(0)
+
+  bundle  Product @relation("bundle", fields: [organizationId, bundleId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  product Product @relation("bundleComponent", fields: [organizationId, productId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([bundleId, productId])
+  @@index([organizationId, productId])
+  @@map("bundle_item")
+}
+
+model PriceList {
+  id             String    @id @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  name           String    @db.VarChar(200)
+  currency       String    @db.Char(3)
+  /// Una por moneda.
+  isDefault      Boolean   @default(false) @map("is_default")
+  validFrom      DateTime? @map("valid_from") @db.Date
+  validTo        DateTime? @map("valid_to") @db.Date
+  isActive       Boolean   @default(true) @map("is_active")
+  version        Int       @default(1)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  assignments PriceListAssignment[]
+  prices      ProductPrice[]
+  versions    ProposalVersion[]
+
+  @@unique([organizationId, id])
+  @@index([organizationId, currency])
+  @@map("price_list")
+}
+
+/// Exactamente uno: cliente o segmento.
+model PriceListAssignment {
+  id             String  @id @db.Uuid
+  organizationId String  @map("organization_id") @db.Uuid
+  priceListId    String  @map("price_list_id") @db.Uuid
+  partyId        String? @map("party_id") @db.Uuid
+  segmentId      String? @map("segment_id") @db.Uuid
+
+  priceList PriceList  @relation(fields: [organizationId, priceListId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  party     Party?     @relation(fields: [organizationId, partyId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  segment   ListValue? @relation("priceListSegment", fields: [organizationId, segmentId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@unique([priceListId, partyId])
+  @@unique([priceListId, segmentId])
+  @@index([organizationId, partyId])
+  @@index([organizationId, segmentId])
+  @@map("price_list_assignment")
+}
+
+/// D33: un precio habitual (`valid_to` nulo) y temporales sin superposición, que lo reemplazan en sus fechas.
+model ProductPrice {
+  id             String    @id @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  priceListId    String    @map("price_list_id") @db.Uuid
+  productId      String    @map("product_id") @db.Uuid
+  unitPrice      Decimal   @map("unit_price") @db.Decimal(18, 4)
+  validFrom      DateTime  @map("valid_from") @db.Date
+  validTo        DateTime? @map("valid_to") @db.Date
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  priceList PriceList @relation(fields: [organizationId, priceListId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  product   Product   @relation(fields: [organizationId, productId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@index([organizationId, priceListId, productId])
+  @@index([organizationId, productId])
+  @@map("product_price")
+}
+
+model DiscountRule {
+  id                    String        @id @db.Uuid
+  organizationId        String        @map("organization_id") @db.Uuid
+  name                  String        @db.VarChar(200)
+  scopeType             DiscountScope @map("scope_type")
+  /// Producto, categoría, lista, segmento o cliente según `scope_type`; nulo con `all`.
+  scopeId               String?       @map("scope_id") @db.Uuid
+  discountType          DiscountType  @map("discount_type")
+  value                 Decimal       @db.Decimal(18, 4)
+  /// Descuento de línea máximo (%) sin aprobación para quien no tiene `proposals.exceed_discount`.
+  maxWithoutApprovalPct Decimal?      @map("max_without_approval_pct") @db.Decimal(5, 2)
+  validFrom             DateTime?     @map("valid_from") @db.Date
+  validTo               DateTime?     @map("valid_to") @db.Date
+  priority              Int           @default(0)
+  isStackable           Boolean       @default(false) @map("is_stackable")
+  isActive              Boolean       @default(true) @map("is_active")
+  version               Int           @default(1)
+  createdAt             DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  lines ProposalLine[]
+
+  @@unique([organizationId, id])
+  @@index([organizationId, isActive, priority])
+  @@map("discount_rule")
+}
+
+// ─────────────────────────────────────────────────────────────
+// Propuestas (docs/modelo-datos.md §3.8)
+// ─────────────────────────────────────────────────────────────
+
+enum ProposalStatus {
+  draft
+  pending_approval
+  approved
+  sent
+  accepted
+  declined
+  expired
+  withdrawn
+  superseded
+
+  @@map("proposal_status")
+}
+
+enum ProposalVersionStatus {
+  draft
+  pending_approval
+  approved
+  changes_requested
+  sent
+  superseded
+
+  @@map("proposal_version_status")
+}
+
+enum ProposalLineType {
+  product
+  bundle
+  bundle_component
+  custom
+
+  @@map("proposal_line_type")
+}
+
+enum ApproverType {
+  member
+  role
+  team_supervisor
+  owner_supervisor
+
+  @@map("approver_type")
+}
+
+enum ApprovalStatus {
+  pending
+  approved
+  rejected
+  /// La solicitud dejó de aplicar (otro paso rechazó o la versión volvió a borrador).
+  cancelled
+
+  @@map("approval_status")
+}
+
+enum DecisionKind {
+  accepted
+  declined
+
+  @@map("decision_kind")
+}
+
+model Proposal {
+  id                String         @id @db.Uuid
+  organizationId    String         @map("organization_id") @db.Uuid
+  /// D08: prefijo + año + contador anual.
+  number            String         @db.VarChar(40)
+  title             String         @db.VarChar(300)
+  opportunityId     String         @map("opportunity_id") @db.Uuid
+  partyId           String         @map("party_id") @db.Uuid
+  contactPersonId   String?        @map("contact_person_id") @db.Uuid
+  status            ProposalStatus @default(draft)
+  currentVersionId  String?        @map("current_version_id") @db.Uuid
+  acceptedVersionId String?        @map("accepted_version_id") @db.Uuid
+  /// Desnormalizados de la versión actual.
+  currency          String         @db.Char(3)
+  total             Decimal        @default(0) @db.Decimal(18, 2)
+  totalBase         Decimal?       @map("total_base") @db.Decimal(18, 2)
+  validUntil        DateTime       @map("valid_until") @db.Date
+  sentAt            DateTime?      @map("sent_at") @db.Timestamptz(6)
+  /// Primer envío de cualquier versión (base de K31).
+  firstSentAt       DateTime?      @map("first_sent_at") @db.Timestamptz(6)
+  decidedAt         DateTime?      @map("decided_at") @db.Timestamptz(6)
+  declineReasonId   String?        @map("decline_reason_id") @db.Uuid
+  ownerId           String         @map("owner_id") @db.Uuid
+  teamId            String?        @map("team_id") @db.Uuid
+  version           Int            @default(1)
+  createdAt         DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy         String?        @map("created_by") @db.Uuid
+  updatedAt         DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedBy         String?        @map("updated_by") @db.Uuid
+  deletedAt         DateTime?      @map("deleted_at") @db.Timestamptz(6)
+  deletedBy         String?        @map("deleted_by") @db.Uuid
+
+  opportunity   Opportunity        @relation(fields: [organizationId, opportunityId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  party         Party              @relation("proposalParty", fields: [organizationId, partyId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  contactPerson Party?             @relation("proposalContact", fields: [organizationId, contactPersonId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  owner         Member             @relation("proposalOwner", fields: [organizationId, ownerId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  team          Team?              @relation(fields: [organizationId, teamId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  declineReason ListValue?         @relation("proposalDeclineReason", fields: [organizationId, declineReasonId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  versions      ProposalVersion[]
+  decisions     ProposalDecision[]
+  notifications Notification[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, number])
+  @@index([organizationId, opportunityId])
+  @@index([organizationId, partyId])
+  @@index([organizationId, status, validUntil])
+  @@index([organizationId, ownerId, status])
+  @@index([organizationId, updatedAt(sort: Desc), id])
+  @@index([organizationId, deletedAt])
+  @@map("proposal")
+}
+
+/// Inmutable desde `locked_at` (al enviarse): lo verifica la aplicación y lo protege un trigger.
+model ProposalVersion {
+  id                  String                @id @db.Uuid
+  organizationId      String                @map("organization_id") @db.Uuid
+  proposalId          String                @map("proposal_id") @db.Uuid
+  versionNumber       Int                   @map("version_number")
+  status              ProposalVersionStatus @default(draft)
+  currency            String                @db.Char(3)
+  priceListId         String?               @map("price_list_id") @db.Uuid
+  fxRateToBase        Decimal?              @map("fx_rate_to_base") @db.Decimal(20, 10)
+  validUntil          DateTime              @map("valid_until") @db.Date
+  templateId          String?               @map("template_id") @db.Uuid
+  locale              String                @db.VarChar(20)
+  /// Fecha de referencia de precios y descuentos.
+  pricingDate         DateTime              @map("pricing_date") @db.Date
+  intro               String?               @db.VarChar(10000)
+  /// Copia del texto de condiciones.
+  terms               String?               @db.VarChar(20000)
+  notesToCustomer     String?               @map("notes_to_customer") @db.VarChar(10000)
+  globalDiscountType  DiscountType?         @map("global_discount_type")
+  globalDiscountValue Decimal?              @map("global_discount_value") @db.Decimal(18, 4)
+  subtotal            Decimal               @default(0) @db.Decimal(18, 2)
+  discountTotal       Decimal               @default(0) @map("discount_total") @db.Decimal(18, 2)
+  total               Decimal               @default(0) @db.Decimal(18, 2)
+  totalBase           Decimal?              @map("total_base") @db.Decimal(18, 2)
+  pdfFileId           String?               @map("pdf_file_id") @db.Uuid
+  /// PDF pedido y todavía no generado.
+  pdfRequestedAt      DateTime?             @map("pdf_requested_at") @db.Timestamptz(6)
+  sentAt              DateTime?             @map("sent_at") @db.Timestamptz(6)
+  sentBy              String?               @map("sent_by") @db.Uuid
+  lockedAt            DateTime?             @map("locked_at") @db.Timestamptz(6)
+  createdAt           DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy           String?               @map("created_by") @db.Uuid
+  updatedAt           DateTime              @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  proposal  Proposal           @relation(fields: [organizationId, proposalId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  priceList PriceList?         @relation(fields: [organizationId, priceListId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  template  ProposalTemplate?  @relation(fields: [organizationId, templateId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  pdfFile   File?              @relation("proposalPdf", fields: [organizationId, pdfFileId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  sections  ProposalSection[]
+  lines     ProposalLine[]
+  approvals ProposalApproval[]
+  decisions ProposalDecision[]
+
+  @@unique([organizationId, id])
+  @@unique([proposalId, versionNumber])
+  @@map("proposal_version")
+}
+
+model ProposalSection {
+  id             String @id @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  versionId      String @map("version_id") @db.Uuid
+  title          String @db.VarChar(300)
+  sort           Int
+
+  proposalVersion ProposalVersion @relation(fields: [organizationId, versionId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  lines           ProposalLine[]
+
+  @@unique([organizationId, id])
+  @@index([organizationId, versionId, sort])
+  @@map("proposal_section")
+}
+
+/// Precios copiados: los cambios del catálogo no alteran propuestas existentes.
+model ProposalLine {
+  id             String           @id @db.Uuid
+  organizationId String           @map("organization_id") @db.Uuid
+  versionId      String           @map("version_id") @db.Uuid
+  sectionId      String?          @map("section_id") @db.Uuid
+  sort           Int
+  lineType       ProposalLineType @map("line_type")
+  productId      String?          @map("product_id") @db.Uuid
+  /// Componentes de paquete.
+  parentLineId   String?          @map("parent_line_id") @db.Uuid
+  name           String           @db.VarChar(300)
+  description    String?          @db.VarChar(10000)
+  quantity       Decimal          @db.Decimal(18, 4)
+  unitLabel      String?          @map("unit_label") @db.VarChar(60)
+  listUnitPrice  Decimal?         @map("list_unit_price") @db.Decimal(18, 4)
+  unitPrice      Decimal          @map("unit_price") @db.Decimal(18, 4)
+  discountType   DiscountType?    @map("discount_type")
+  discountValue  Decimal?         @map("discount_value") @db.Decimal(18, 4)
+  discountRuleId String?          @map("discount_rule_id") @db.Uuid
+  lineSubtotal   Decimal          @map("line_subtotal") @db.Decimal(18, 2)
+  lineTotal      Decimal          @map("line_total") @db.Decimal(18, 2)
+  recurrence     Recurrence?
+
+  proposalVersion ProposalVersion  @relation(fields: [organizationId, versionId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  section         ProposalSection? @relation(fields: [organizationId, sectionId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  product         Product?         @relation(fields: [organizationId, productId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  parentLine      ProposalLine?    @relation("bundleLine", fields: [organizationId, parentLineId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  components      ProposalLine[]   @relation("bundleLine")
+  discountRule    DiscountRule?    @relation(fields: [organizationId, discountRuleId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, versionId, sort])
+  @@index([organizationId, productId])
+  @@map("proposal_line")
+}
+
+/// Condiciones (cualquiera dispara la regla): descuento de línea o global > X %, total base > Y,
+/// conceptos libres, descuento por encima del máximo de las reglas de descuento.
+model ApprovalRule {
+  id             String       @id @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
+  name           String       @db.VarChar(200)
+  conditions     Json
+  approverType   ApproverType @map("approver_type")
+  /// Miembro o rol según `approver_type`.
+  approverRef    String?      @map("approver_ref") @db.Uuid
+  sort           Int
+  isActive       Boolean      @default(true) @map("is_active")
+  version        Int          @default(1)
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  approvals ProposalApproval[]
+
+  @@unique([organizationId, id])
+  @@index([organizationId, sort])
+  @@map("approval_rule")
+}
+
+model ProposalApproval {
+  id               String         @id @db.Uuid
+  organizationId   String         @map("organization_id") @db.Uuid
+  versionId        String         @map("version_id") @db.Uuid
+  approvalRuleId   String?        @map("approval_rule_id") @db.Uuid
+  /// Copia del nombre de la regla al solicitar.
+  ruleName         String         @map("rule_name") @db.VarChar(200)
+  approverMemberId String         @map("approver_member_id") @db.Uuid
+  step             Int
+  status           ApprovalStatus @default(pending)
+  requestComment   String?        @map("request_comment") @db.VarChar(2000)
+  comment          String?        @db.VarChar(2000)
+  requestedBy      String         @map("requested_by") @db.Uuid
+  requestedAt      DateTime       @map("requested_at") @db.Timestamptz(6)
+  decidedAt        DateTime?      @map("decided_at") @db.Timestamptz(6)
+
+  proposalVersion ProposalVersion @relation(fields: [organizationId, versionId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  rule            ApprovalRule?   @relation(fields: [organizationId, approvalRuleId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  approver        Member          @relation("proposalApprover", fields: [organizationId, approverMemberId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, versionId, step])
+  @@index([organizationId, approverMemberId, status])
+  @@map("proposal_approval")
+}
+
+model ProposalDecision {
+  id                String       @id @db.Uuid
+  organizationId    String       @map("organization_id") @db.Uuid
+  proposalId        String       @map("proposal_id") @db.Uuid
+  versionId         String       @map("version_id") @db.Uuid
+  decision          DecisionKind
+  decidedByPersonId String?      @map("decided_by_person_id") @db.Uuid
+  decidedByName     String?      @map("decided_by_name") @db.VarChar(300)
+  decidedAt         DateTime     @map("decided_at") @db.Date
+  evidenceFileId    String?      @map("evidence_file_id") @db.Uuid
+  reasonId          String?      @map("reason_id") @db.Uuid
+  comment           String?      @db.VarChar(2000)
+  recordedBy        String       @map("recorded_by") @db.Uuid
+  recordedAt        DateTime     @default(now()) @map("recorded_at") @db.Timestamptz(6)
+
+  proposal        Proposal        @relation(fields: [organizationId, proposalId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  proposalVersion ProposalVersion @relation(fields: [organizationId, versionId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  decidedBy       Party?          @relation("proposalDecider", fields: [organizationId, decidedByPersonId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  evidence        File?           @relation("proposalEvidence", fields: [organizationId, evidenceFileId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  reason          ListValue?      @relation("proposalDecisionReason", fields: [organizationId, reasonId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([organizationId, proposalId])
+  @@map("proposal_decision")
+}
+
+/// Bloques del documento y marca (DP10: logo y colores se cargan aquí hasta que exista C10).
+model ProposalTemplate {
+  id                     String    @id @db.Uuid
+  organizationId         String    @map("organization_id") @db.Uuid
+  name                   String    @db.VarChar(200)
+  layout                 Json
+  branding               Json      @default("{}")
+  pageSize               String    @default("A4") @map("page_size") @db.VarChar(10)
+  defaultTermsTemplateId String?   @map("default_terms_template_id") @db.Uuid
+  isDefault              Boolean   @default(false) @map("is_default")
+  archivedAt             DateTime? @map("archived_at") @db.Timestamptz(6)
+  version                Int       @default(1)
+  createdAt              DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  defaultTerms TermsTemplate?    @relation(fields: [organizationId, defaultTermsTemplateId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  versions     ProposalVersion[]
+
+  @@unique([organizationId, id])
+  @@map("proposal_template")
+}
+
+model TermsTemplate {
+  id             String    @id @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  name           String    @db.VarChar(200)
+  /// Texto por idioma: `{ "es": "…", "en": "…" }`.
+  body           Json
+  isDefault      Boolean   @default(false) @map("is_default")
+  archivedAt     DateTime? @map("archived_at") @db.Timestamptz(6)
+  version        Int       @default(1)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  templates ProposalTemplate[]
+
+  @@unique([organizationId, id])
+  @@map("terms_template")
+}
+
+// ── Importación y exportación (E7) ─────────────────────────────
+
+enum ExportStatus {
+  queued
+  running
+  ready
+  failed
+  expired
+
+  @@map("export_status")
+}
+
+/// Exportación de un listado (D14). El archivo vence; el registro y la auditoría se conservan.
+model ExportJob {
+  id             String       @id @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
+  requestedById  String       @map("requested_by_id") @db.Uuid
+  /// customers | leads | opportunities | proposals | activities | products | audit
+  entityType     String       @map("entity_type") @db.VarChar(40)
+  /// Filtros del listado tal como se pidieron.
+  query          Json
+  columns        Json
+  /// csv | xlsx
+  format         String       @db.VarChar(10)
+  locale         String       @db.VarChar(5)
+  status         ExportStatus
+  /// true: más filas que el límite inmediato; se generó en segundo plano.
+  large          Boolean      @default(false)
+  rowCount       Int?         @map("row_count")
+  storageKey     String?      @map("storage_key") @db.VarChar(300)
+  filename       String?      @db.VarChar(200)
+  sizeBytes      Int?         @map("size_bytes")
+  error          String?      @db.VarChar(60)
+  expiresAt      DateTime?    @map("expires_at") @db.Timestamptz(6)
+  createdAt      DateTime     @map("created_at") @db.Timestamptz(6)
+  finishedAt     DateTime?    @map("finished_at") @db.Timestamptz(6)
+
+  requestedBy Member @relation(fields: [organizationId, requestedById], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@index([organizationId, requestedById, createdAt(sort: Desc)])
+  @@index([status, expiresAt])
+  @@map("export_job")
 }

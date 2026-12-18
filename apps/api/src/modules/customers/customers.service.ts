@@ -207,91 +207,103 @@ export class CustomersService {
   create(input: CreateCustomer): Promise<CustomerDto> {
     const ctx = this.access.current();
     return this.tenantDb.run(async (tx) => {
-      const id = newId();
-      const ownerId = input.ownerId ?? ctx.memberId;
-      if (ownerId !== ctx.memberId && !this.access.has(ctx, 'customers.assign')) {
-        throw new AppError(ErrorCode.forbidden);
-      }
-      await this.writer.assertAssignees(tx, { ownerId, teamId: input.teamId });
-      await this.writer.assertListValues(tx, input);
-      const customFields = await this.fields.apply(
-        tx,
-        await this.fields.definitions(tx, input.kind),
-        {},
-        input.customFields,
-        { creating: true, seesSensitive: this.reader.seesSensitive(ctx) },
-      );
-      const organizationId = currentOrganizationId();
-      const displayName = input.kind === 'company' ? input.name : personName(input);
-      await tx.party.create({
-        data: {
-          ...(pick(input, PARTY_FIELDS) as object),
-          id,
-          organizationId,
-          kind: input.kind,
-          ...nameColumns(displayName, input.kind),
-          customerSince: this.customerSince(null, input.relationshipStatus, input.customerSince),
-          ownerId,
-          teamId: input.teamId ?? null,
-          customFields: customFields as Prisma.InputJsonObject,
-          createdBy: ctx.memberId,
-          updatedBy: ctx.memberId,
-        },
-      });
-      if (input.kind === 'company') {
-        const structureType = input.structureType ?? 'company';
-        await tx.company.create({
-          data: {
-            partyId: id,
-            organizationId,
-            legalName: input.legalName ?? null,
-            taxIdType: input.taxIdType ?? null,
-            sizeId: input.sizeId ?? null,
-            structureType,
-            ...(await this.writer.companyColumns(tx, id, {
-              taxId: input.taxId ?? null,
-              domain: input.domain ?? null,
-              website: input.website ?? null,
-              structureType,
-            })),
-          },
-        });
-        if (input.parentCompanyId) {
-          await this.access.load(tx, ctx, input.parentCompanyId);
-          await this.writer.assertParent(tx, id, input.parentCompanyId);
-          await tx.company.update({
-            where: { partyId: id },
-            data: { parentCompanyId: input.parentCompanyId },
-          });
-        }
-      } else {
-        await tx.person.create({
-          data: {
-            partyId: id,
-            organizationId,
-            firstName: input.firstName,
-            lastName: input.lastName ?? null,
-            jobTitle: input.jobTitle ?? null,
-            socialProfiles: input.socialProfiles ?? {},
-          },
-        });
-      }
-      if (input.contactPoints) await this.writer.setContactPoints(tx, id, input.contactPoints);
-      if (input.addresses) await this.writer.setAddresses(tx, id, input.addresses);
-      if (input.tagIds?.length) await this.tags.assign(tx, [id], input.tagIds, []);
-
-      await this.audit.record(tx, {
-        category: 'data',
-        action: 'party.created',
-        entityType: 'party',
-        entityId: id,
-        changes: diff<Fields>({}, { kind: input.kind, displayName, ownerId }),
-      });
-      await this.timeline.add(tx, { type: 'created', partyIds: [id] });
-      await this.emit(tx, DomainEventType.partyCreated, id, { kind: input.kind });
-      if (input.link) await this.relations.link(tx, ctx, id, input.link);
+      const id = await this.createIn(tx, ctx, input);
       return this.reader.detail(tx, ctx, id);
     });
+  }
+
+  /** Crea el registro dentro de una transacción ajena (p. ej. la conversión de un lead). */
+  async createIn(
+    tx: Tx,
+    ctx: AccessContext,
+    input: CreateCustomer,
+    extra: { sourceLeadId?: string } = {},
+  ): Promise<string> {
+    const id = newId();
+    const ownerId = input.ownerId ?? ctx.memberId;
+    if (ownerId !== ctx.memberId && !this.access.has(ctx, 'customers.assign')) {
+      throw new AppError(ErrorCode.forbidden);
+    }
+    await this.writer.assertAssignees(tx, { ownerId, teamId: input.teamId });
+    await this.writer.assertListValues(tx, input);
+    const customFields = await this.fields.apply(
+      tx,
+      await this.fields.definitions(tx, input.kind),
+      {},
+      input.customFields,
+      { creating: true, seesSensitive: this.reader.seesSensitive(ctx) },
+    );
+    const organizationId = currentOrganizationId();
+    const displayName = input.kind === 'company' ? input.name : personName(input);
+    await tx.party.create({
+      data: {
+        ...(pick(input, PARTY_FIELDS) as object),
+        id,
+        organizationId,
+        kind: input.kind,
+        ...nameColumns(displayName, input.kind),
+        customerSince: this.customerSince(null, input.relationshipStatus, input.customerSince),
+        ownerId,
+        teamId: input.teamId ?? null,
+        customFields: customFields as Prisma.InputJsonObject,
+        sourceLeadId: extra.sourceLeadId ?? null,
+        createdBy: ctx.memberId,
+        updatedBy: ctx.memberId,
+      },
+    });
+    if (input.kind === 'company') {
+      const structureType = input.structureType ?? 'company';
+      await tx.company.create({
+        data: {
+          partyId: id,
+          organizationId,
+          legalName: input.legalName ?? null,
+          taxIdType: input.taxIdType ?? null,
+          sizeId: input.sizeId ?? null,
+          structureType,
+          ...(await this.writer.companyColumns(tx, id, {
+            taxId: input.taxId ?? null,
+            domain: input.domain ?? null,
+            website: input.website ?? null,
+            structureType,
+          })),
+        },
+      });
+      if (input.parentCompanyId) {
+        await this.access.load(tx, ctx, input.parentCompanyId);
+        await this.writer.assertParent(tx, id, input.parentCompanyId);
+        await tx.company.update({
+          where: { partyId: id },
+          data: { parentCompanyId: input.parentCompanyId },
+        });
+      }
+    } else {
+      await tx.person.create({
+        data: {
+          partyId: id,
+          organizationId,
+          firstName: input.firstName,
+          lastName: input.lastName ?? null,
+          jobTitle: input.jobTitle ?? null,
+          socialProfiles: input.socialProfiles ?? {},
+        },
+      });
+    }
+    if (input.contactPoints) await this.writer.setContactPoints(tx, id, input.contactPoints);
+    if (input.addresses) await this.writer.setAddresses(tx, id, input.addresses);
+    if (input.tagIds?.length) await this.tags.assign(tx, [id], input.tagIds, []);
+
+    await this.audit.record(tx, {
+      category: 'data',
+      action: 'party.created',
+      entityType: 'party',
+      entityId: id,
+      changes: diff<Fields>({}, { kind: input.kind, displayName, ownerId }),
+    });
+    await this.timeline.add(tx, { type: 'created', partyIds: [id] });
+    await this.emit(tx, DomainEventType.partyCreated, id, { kind: input.kind });
+    if (input.link) await this.relations.link(tx, ctx, id, input.link);
+    return id;
   }
 
   update(id: string, { version, ...input }: UpdateCustomer): Promise<CustomerDto> {
@@ -498,13 +510,15 @@ export class CustomersService {
 
   private async trash(tx: Tx, ctx: AccessContext, id: string): Promise<void> {
     const { party } = await this.access.load(tx, ctx, id, 'customers.delete', { lock: true });
+    const now = this.clock.now();
     await tx.party.update({
       where: { id },
-      data: {
-        deletedAt: this.clock.now(),
-        deletedBy: ctx.memberId,
-        version: { increment: 1 },
-      },
+      data: { deletedAt: now, deletedBy: ctx.memberId, version: { increment: 1 } },
+    });
+    // Sus oportunidades van a la papelera con él, con la misma fecha: así vuelven juntas.
+    await tx.opportunity.updateMany({
+      where: { partyId: id, deletedAt: null },
+      data: { deletedAt: now, deletedBy: ctx.memberId, version: { increment: 1 } },
     });
     // Libera la identificación fiscal para que pueda volver a cargarse.
     await tx.company.updateMany({ where: { partyId: id }, data: { taxIdUnique: false } });
@@ -527,10 +541,17 @@ export class CustomersService {
       where: { id },
       data: { deletedAt: null, deletedBy: null, version: { increment: 1 } },
     });
+    if (party.deletedAt) {
+      await tx.opportunity.updateMany({
+        where: { partyId: id, deletedAt: party.deletedAt },
+        data: { deletedAt: null, deletedBy: null, version: { increment: 1 } },
+      });
+    }
     await this.lifecycle(tx, party, 'restored', DomainEventType.partyRestored);
   }
 
-  private async setStatus(
+  /** También lo usa la conversión de leads. */
+  async setStatus(
     tx: Tx,
     ctx: AccessContext,
     id: string,

@@ -9,6 +9,7 @@ import { CoreModule } from '../../src/core/core.module';
 import { TenantDb } from '../../src/core/db/tenant-db';
 import { ConsumerRegistry } from '../../src/core/outbox/consumer-registry';
 import { EventConsumerRunner } from '../../src/core/outbox/event-consumer-runner';
+import { partyRef } from '../../src/modules/collaboration/record-key';
 import { AccessAdminService } from '../../src/modules/access/access-admin.service';
 import { AccessService } from '../../src/modules/access/access.service';
 import { ActivitiesJobs } from '../../src/modules/activities/activities.jobs';
@@ -361,9 +362,9 @@ describe('actividades y notificaciones', () => {
       lastInteractionAt: null,
     });
     const types = async () =>
-      (await as(ana, () => timeline.list(acme, { limit: 30, group: 'activities' }))).items.map(
-        (e) => e.type,
-      );
+      (
+        await as(ana, () => timeline.list(partyRef(acme), { limit: 30, group: 'activities' }))
+      ).items.map((e) => e.type);
     await as(ana, () => activities.setStatus(planned.id, { status: 'completed' }));
     expect(await read()).toMatchObject({ nextActivityAt: null, lastInteractionAt: NOW });
     expect(await types()).toEqual(['activity_completed']);

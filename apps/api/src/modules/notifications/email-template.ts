@@ -20,16 +20,40 @@ export function notificationEmail(n: NotificationEmail) {
   const title = translate(locale, `notifications.items.${n.titleKey}`, {
     ...n.params,
     actor: n.params.actor ?? translate(locale, 'notifications.system'),
-    name: subject.kind === 'customer' ? subject.customer.name : subject.title,
+    name:
+      subject.kind === 'customer'
+        ? subject.customer.name
+        : subject.kind === 'lead'
+          ? subject.lead.name
+          : subject.kind === 'opportunity'
+            ? subject.opportunity.name
+            : subject.kind === 'proposal'
+              ? `${subject.proposal.number} · ${subject.proposal.title}`
+              : subject.title,
     count: n.count,
   });
 
   const details: string[] = [];
   let path: string;
   if (n.count > 1) {
-    path = subject.kind === 'customer' ? '/customers' : '/activities';
+    path =
+      subject.kind === 'customer'
+        ? '/customers'
+        : subject.kind === 'lead'
+          ? '/leads'
+          : subject.kind === 'opportunity'
+            ? '/opportunities'
+            : subject.kind === 'proposal'
+              ? '/proposals'
+              : '/activities';
   } else if (subject.kind === 'customer') {
     path = `/customers/${subject.customer.id}`;
+  } else if (subject.kind === 'lead') {
+    path = `/leads/${subject.lead.id}`;
+  } else if (subject.kind === 'opportunity') {
+    path = `/opportunities/${subject.opportunity.id}`;
+  } else if (subject.kind === 'proposal') {
+    path = `/proposals/${subject.proposal.id}`;
   } else {
     path = `/activities/${subject.id}`;
     if (subject.at) {

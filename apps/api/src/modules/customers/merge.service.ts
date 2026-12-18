@@ -46,6 +46,15 @@ interface Moved {
   /** Ausentes en las fusiones anteriores al módulo de actividades. */
   activityLinks?: string[];
   activityParticipants?: string[];
+  /** Ausentes en las fusiones anteriores a E5. */
+  opportunities?: string[];
+  primaryContactOf?: string[];
+  opportunityContacts?: string[];
+  /** Ausentes en las fusiones anteriores a E6. */
+  proposals?: string[];
+  proposalContactOf?: string[];
+  proposalDecisions?: string[];
+  priceListAssignments?: string[];
   timeline: string[];
   relationships: { id: string; isPrimaryCompany: boolean; isPrimaryContact: boolean }[];
   children: string[];
@@ -440,6 +449,53 @@ export class MergeService {
         RETURNING p.id`,
       );
     }
+    // Oportunidades: las del cliente absorbido y, si es una persona, donde figura como contacto.
+    moved.opportunities = ids(
+      await tx.$queryRaw`
+      UPDATE opportunity SET party_id = ${to}::uuid WHERE party_id = ${from}::uuid RETURNING id`,
+    );
+    if (kind === 'person') {
+      moved.primaryContactOf = ids(
+        await tx.$queryRaw`
+        UPDATE opportunity SET primary_contact_id = ${to}::uuid
+         WHERE primary_contact_id = ${from}::uuid RETURNING id`,
+      );
+      moved.opportunityContacts = ids(
+        await tx.$queryRaw`
+        UPDATE opportunity_contact c SET person_id = ${to}::uuid WHERE c.person_id = ${from}::uuid
+           AND NOT EXISTS (SELECT 1 FROM opportunity_contact o
+                            WHERE o.person_id = ${to}::uuid AND o.opportunity_id = c.opportunity_id)
+        RETURNING c.id`,
+      );
+    }
+    // Propuestas (E6): las del cliente absorbido, su contacto y quien firmó la decisión.
+    moved.proposals = ids(
+      await tx.$queryRaw`
+      UPDATE proposal SET party_id = ${to}::uuid WHERE party_id = ${from}::uuid RETURNING id`,
+    );
+    if (kind === 'person') {
+      moved.proposalContactOf = ids(
+        await tx.$queryRaw`
+        UPDATE proposal SET contact_person_id = ${to}::uuid
+         WHERE contact_person_id = ${from}::uuid RETURNING id`,
+      );
+      moved.proposalDecisions = ids(
+        await tx.$queryRaw`
+        UPDATE proposal_decision SET decided_by_person_id = ${to}::uuid
+         WHERE decided_by_person_id = ${from}::uuid RETURNING id`,
+      );
+    }
+    // Listas de precios: solo en las monedas en que el que sigue no tiene una propia.
+    moved.priceListAssignments = ids(
+      await tx.$queryRaw`
+      UPDATE price_list_assignment a SET party_id = ${to}::uuid
+        FROM price_list l
+       WHERE l.id = a.price_list_id AND a.party_id = ${from}::uuid
+         AND NOT EXISTS (SELECT 1 FROM price_list_assignment o
+                           JOIN price_list ol ON ol.id = o.price_list_id
+                          WHERE o.party_id = ${to}::uuid AND ol.currency = l.currency)
+      RETURNING a.id`,
+    );
     moved.timeline = ids(
       await tx.$queryRaw`
       UPDATE timeline_entry_link l SET party_id = ${to}::uuid WHERE l.party_id = ${from}::uuid
@@ -531,6 +587,20 @@ export class MergeService {
       WHERE person_id = ${from}::uuid AND id = ANY(${moved.activityParticipants ?? []}::uuid[])`;
     await tx.$executeRaw`UPDATE timeline_entry_link SET party_id = ${to}::uuid
       WHERE party_id = ${from}::uuid AND entry_id = ANY(${moved.timeline}::uuid[])`;
+    await tx.$executeRaw`UPDATE opportunity SET party_id = ${to}::uuid
+      WHERE party_id = ${from}::uuid AND id = ANY(${moved.opportunities ?? []}::uuid[])`;
+    await tx.$executeRaw`UPDATE opportunity SET primary_contact_id = ${to}::uuid
+      WHERE primary_contact_id = ${from}::uuid AND id = ANY(${moved.primaryContactOf ?? []}::uuid[])`;
+    await tx.$executeRaw`UPDATE opportunity_contact SET person_id = ${to}::uuid
+      WHERE person_id = ${from}::uuid AND id = ANY(${moved.opportunityContacts ?? []}::uuid[])`;
+    await tx.$executeRaw`UPDATE proposal SET party_id = ${to}::uuid
+      WHERE party_id = ${from}::uuid AND id = ANY(${moved.proposals ?? []}::uuid[])`;
+    await tx.$executeRaw`UPDATE proposal SET contact_person_id = ${to}::uuid
+      WHERE contact_person_id = ${from}::uuid AND id = ANY(${moved.proposalContactOf ?? []}::uuid[])`;
+    await tx.$executeRaw`UPDATE proposal_decision SET decided_by_person_id = ${to}::uuid
+      WHERE decided_by_person_id = ${from}::uuid AND id = ANY(${moved.proposalDecisions ?? []}::uuid[])`;
+    await tx.$executeRaw`UPDATE price_list_assignment SET party_id = ${to}::uuid
+      WHERE party_id = ${from}::uuid AND id = ANY(${moved.priceListAssignments ?? []}::uuid[])`;
     for (const { id, isPrimaryCompany, isPrimaryContact } of moved.relationships) {
       const r = await tx.partyRelationship.findFirst({ where: { id } });
       if (!r) continue;

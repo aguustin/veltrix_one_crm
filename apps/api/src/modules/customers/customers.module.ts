@@ -36,6 +36,6 @@ import { RelationsService } from './relations.service';
     MergeService,
     CustomersJobs,
   ],
-  exports: [PartyAccess, CustomersJobs],
+  exports: [PartyAccess, PartyWriter, CustomersService, RelationsService, CustomersJobs],
 })
 export class CustomersModule {}

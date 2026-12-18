@@ -1,13 +1,25 @@
 'use client';
 
 import { CommandPalette, type CommandGroup } from '@crm/ui';
-import { Building2, LogOut, Monitor, Moon, Plus, Settings, Sun, UserRound } from 'lucide-react';
+import {
+  Building2,
+  FileText,
+  LogOut,
+  Monitor,
+  Moon,
+  Plus,
+  Settings,
+  Sun,
+  Handshake,
+  Target,
+  UserRound,
+} from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { usePreferences, useSession } from '@/components/session';
 import { logout } from '@/lib/client-api';
-import { useCustomerSearch } from '@/lib/customers';
+import { useSearch } from '@/lib/customers';
 import { CREATE_ACTIONS, visibleSettings, type AppModule } from '@/lib/navigation';
 import { useDebounced } from '@/lib/use-debounced';
 import { useCreate } from './use-create';
@@ -29,20 +41,80 @@ export function Palette({
   const { save } = usePreferences();
   const [query, setQuery] = useState('');
   const search = useDebounced(query.trim(), 200);
-  const records = useCustomerSearch(can('customers.view') ? search : '');
+  const records = useSearch(
+    can('customers.view', 'leads.view', 'opportunities.view', 'proposals.view') ? search : '',
+  );
+  const found = query.trim() ? (records.data ?? []) : [];
   const go = (href: string) => () => router.push(href);
 
   const groups: CommandGroup[] = [
     {
       label: t('nav.customers'),
       remote: true,
-      items: (query.trim() ? (records.data ?? []) : []).map((r) => ({
-        id: r.id,
-        label: r.title,
-        ...(r.subtitle ? { hint: r.subtitle } : {}),
-        icon: r.kind === 'company' ? Building2 : UserRound,
-        run: go(`/customers/${r.id}`),
-      })),
+      items: found.flatMap((r) =>
+        r.entityType === 'customer'
+          ? [
+              {
+                id: r.id,
+                label: r.title,
+                ...(r.subtitle ? { hint: r.subtitle } : {}),
+                icon: r.kind === 'company' ? Building2 : UserRound,
+                run: go(`/customers/${r.id}`),
+              },
+            ]
+          : [],
+      ),
+    },
+    {
+      label: t('nav.leads'),
+      remote: true,
+      items: found.flatMap((r) =>
+        r.entityType === 'lead'
+          ? [
+              {
+                id: r.id,
+                label: r.title,
+                ...(r.subtitle ? { hint: r.subtitle } : {}),
+                icon: Target,
+                run: go(`/leads/${r.id}`),
+              },
+            ]
+          : [],
+      ),
+    },
+    {
+      label: t('nav.opportunities'),
+      remote: true,
+      items: found.flatMap((r) =>
+        r.entityType === 'opportunity'
+          ? [
+              {
+                id: r.id,
+                label: r.title,
+                ...(r.subtitle ? { hint: r.subtitle } : {}),
+                icon: Handshake,
+                run: go(`/opportunities/${r.id}`),
+              },
+            ]
+          : [],
+      ),
+    },
+    {
+      label: t('nav.proposals'),
+      remote: true,
+      items: found.flatMap((r) =>
+        r.entityType === 'proposal'
+          ? [
+              {
+                id: r.id,
+                label: r.title,
+                ...(r.subtitle ? { hint: r.subtitle } : {}),
+                icon: FileText,
+                run: go(`/proposals/${r.id}`),
+              },
+            ]
+          : [],
+      ),
     },
     {
       label: t('header.goTo'),

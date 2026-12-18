@@ -53,16 +53,44 @@ export const useDirectory = (q: string, enabled = true) =>
     placeholderData: (previous) => previous,
   });
 
+type CustomerResult = Extract<SearchResult, { entityType: 'customer' }>;
+type LeadResult = Extract<SearchResult, { entityType: 'lead' }>;
+type OpportunityResult = Extract<SearchResult, { entityType: 'opportunity' }>;
+
+/** Búsqueda global: clientes y leads que quien consulta puede ver. */
+const searchQuery = (q: string) => ({
+  queryKey: ['search', q],
+  enabled: q.length >= 2,
+  queryFn: async () => {
+    const { items } = await api<Items<SearchResult>>(`search?q=${encodeURIComponent(q)}`);
+    for (const r of items) knownNames.set(r.id, r.title);
+    return items;
+  },
+});
+
+export const useSearch = (q: string) => useQuery(searchQuery(q));
+
 export const useCustomerSearch = (q: string, kind?: PartyKind) =>
   useQuery({
-    queryKey: ['search', q],
-    enabled: q.length >= 2,
-    queryFn: async () => {
-      const { items } = await api<Items<SearchResult>>(`search?q=${encodeURIComponent(q)}`);
-      for (const r of items) knownNames.set(r.id, r.title);
-      return items;
-    },
-    select: (items) => (kind ? items.filter((r) => r.kind === kind) : items),
+    ...searchQuery(q),
+    select: (items: SearchResult[]) =>
+      items.filter(
+        (r): r is CustomerResult => r.entityType === 'customer' && (!kind || r.kind === kind),
+      ),
+  });
+
+export const useLeadSearch = (q: string) =>
+  useQuery({
+    ...searchQuery(q),
+    select: (items: SearchResult[]) =>
+      items.filter((r): r is LeadResult => r.entityType === 'lead'),
+  });
+
+export const useOpportunitySearch = (q: string) =>
+  useQuery({
+    ...searchQuery(q),
+    select: (items: SearchResult[]) =>
+      items.filter((r): r is OpportunityResult => r.entityType === 'opportunity'),
   });
 
 export const useSavedViews = (entity: ViewEntity) =>

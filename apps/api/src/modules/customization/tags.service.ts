@@ -91,10 +91,17 @@ export class TagsService {
   }
 
   /** Agrega y quita etiquetas en la transacción de quien llama, que ya comprobó el permiso. */
-  async assign(tx: Tx, partyIds: string[], add: string[], remove: string[]): Promise<void> {
+  /** Por defecto sobre clientes; `column: 'leadId'` para leads. */
+  async assign(
+    tx: Tx,
+    recordIds: string[],
+    add: string[],
+    remove: string[],
+    column: 'partyId' | 'leadId' | 'opportunityId' = 'partyId',
+  ): Promise<void> {
     if (remove.length > 0) {
       await tx.tagAssignment.deleteMany({
-        where: { partyId: { in: partyIds }, tagId: { in: remove } },
+        where: { [column]: { in: recordIds }, tagId: { in: remove } },
       });
     }
     if (add.length === 0) return;
@@ -106,8 +113,13 @@ export class TagsService {
     }
     const organizationId = currentOrganizationId();
     await tx.tagAssignment.createMany({
-      data: partyIds.flatMap((partyId) =>
-        [...new Set(add)].map((tagId) => ({ id: newId(), organizationId, tagId, partyId })),
+      data: recordIds.flatMap((recordId) =>
+        [...new Set(add)].map((tagId) => ({
+          id: newId(),
+          organizationId,
+          tagId,
+          [column]: recordId,
+        })),
       ),
       skipDuplicates: true,
     });

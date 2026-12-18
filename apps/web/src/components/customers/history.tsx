@@ -27,6 +27,8 @@ const LISTS: Record<string, ListKey> = {
   paymentTermsId: 'payment_terms',
   roleIds: 'contact_role',
   categoryId: 'activity_category',
+  sourceId: 'lead_source',
+  disqualifyReasonId: 'disqualify_reason',
 };
 
 /** Auditoría de un registro: qué cambió, quién y cuándo. */
@@ -81,7 +83,7 @@ export function History({ path, queryKey }: { path: string; queryKey: string[] }
   );
 }
 
-function Changes({ changes }: { changes: HistoryEntry['changes'] }) {
+export function Changes({ changes }: { changes: HistoryEntry['changes'] }) {
   const t = useTranslations();
   const label = useLabel();
   const format = useFormat();
@@ -93,7 +95,7 @@ function Changes({ changes }: { changes: HistoryEntry['changes'] }) {
       const field = customFields.find((f) => f.key === key.slice('customFields.'.length));
       return field ? label(field.label) : key.slice('customFields.'.length);
     }
-    for (const space of ['history.fields', 'customers.fields', 'customers.columns'])
+    for (const space of ['history.fields', 'customers.fields', 'customers.columns', 'leads.fields'])
       if (t.has(`${space}.${key}`)) return t(`${space}.${key}`);
     return key;
   };
@@ -127,6 +129,10 @@ function Changes({ changes }: { changes: HistoryEntry['changes'] }) {
     }
     const list = LISTS[key] && lookups?.lists[LISTS[key]]?.find((v) => v.id === text);
     if (list) return label(list.label);
+    if (key === 'statusId') {
+      const status = lookups?.leadStatuses.find((x) => x.id === text);
+      if (status) return label(status.name);
+    }
     if (key === 'tagIds') return lookups?.tags.find((x) => x.id === text)?.name ?? hidden;
     if (key === 'teamId') return lookups?.teams.find((x) => x.id === text)?.name ?? hidden;
     const field = customFields.find((f) => key === `customFields.${f.key}`);

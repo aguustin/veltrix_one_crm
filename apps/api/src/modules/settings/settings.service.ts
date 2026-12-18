@@ -220,6 +220,17 @@ export class SettingsService {
       case 'call_outcome':
       case 'meeting_outcome':
         return tx.activity.count({ where: { outcomeId: id } });
+      case 'lead_source':
+        return (
+          (await tx.lead.count({ where: { sourceId: id } })) +
+          (await tx.opportunity.count({ where: { sourceId: id } }))
+        );
+      case 'lost_reason':
+        return tx.opportunity.count({ where: { lostReasonId: id } });
+      case 'opportunity_contact_role':
+        return tx.opportunityContact.count({ where: { roleId: id } });
+      case 'disqualify_reason':
+        return tx.lead.count({ where: { disqualifyReasonId: id } });
       default:
         return 0;
     }
@@ -258,6 +269,21 @@ export class SettingsService {
          WHERE template->>'categoryId' = ${from}`;
     } else if (listKey === 'call_outcome' || listKey === 'meeting_outcome') {
       await tx.activity.updateMany({ where: { outcomeId: from }, data: { outcomeId: to } });
+    } else if (listKey === 'lead_source') {
+      await tx.lead.updateMany({ where: { sourceId: from }, data: { sourceId: to } });
+      await tx.opportunity.updateMany({ where: { sourceId: from }, data: { sourceId: to } });
+    } else if (listKey === 'lost_reason') {
+      await tx.opportunity.updateMany({
+        where: { lostReasonId: from },
+        data: { lostReasonId: to },
+      });
+    } else if (listKey === 'opportunity_contact_role') {
+      await tx.opportunityContact.updateMany({ where: { roleId: from }, data: { roleId: to } });
+    } else if (listKey === 'disqualify_reason') {
+      await tx.lead.updateMany({
+        where: { disqualifyReasonId: from },
+        data: { disqualifyReasonId: to },
+      });
     }
   }
 

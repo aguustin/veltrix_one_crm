@@ -2,7 +2,7 @@
   "name": "@crm/shared",
   "version": "0.0.0",
   "private": true,
-  "description": "Utilidades puras compartidas: ids, reloj, cursores.",
+  "description": "Utilidades puras compartidas: ids, reloj, cursores, precios y totales.",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "exports": {
@@ -13,6 +13,10 @@
     "./time": {
       "types": "./dist/time.d.ts",
       "default": "./dist/time.js"
+    },
+    "./commerce": {
+      "types": "./dist/commerce.d.ts",
+      "default": "./dist/commerce.js"
     }
   },
   "scripts": {
@@ -22,10 +26,22 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "decimal.js": "^10.6.0",
     "uuid": "^11.1.0"
   },
   "devDependencies": {
     "@crm/config": "workspace:*",
+    "fast-check": "^3.23.2",
     "vitest": "^3.2.4"
+  },
+  "typesVersions": {
+    "*": {
+      "commerce": [
+        "dist/commerce.d.ts"
+      ],
+      "time": [
+        "dist/time.d.ts"
+      ]
+    }
   }
 }
