@@ -10,6 +10,9 @@ import { OpenApiController } from './core/openapi/openapi.controller';
 import { AccessGuard } from './modules/access/access.guard';
 import { AccessModule } from './modules/access/access.module';
 import { ActivitiesModule } from './modules/activities/activities.module';
+import { DataExchangeModule } from './modules/data-exchange/data-exchange.module';
+import { ReportingModule } from './modules/reporting/reporting.module';
+import { OnboardingModule } from './modules/onboarding/onboarding.module';
 import { AuditLogModule } from './modules/audit-log/audit-log.module';
 import { AuditModule } from './modules/audit/audit.module';
 import { CatalogModule } from './modules/catalog/catalog.module';
@@ -20,6 +23,7 @@ import { LeadsModule } from './modules/leads/leads.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { AuthGuard } from './modules/platform/auth/auth.guard';
 import { PlatformModule } from './modules/platform/platform.module';
+import { LifecycleModule } from './modules/lifecycle/lifecycle.module';
 import { ProposalsModule } from './modules/proposals/proposals.module';
 import { SearchModule } from './modules/search/search.module';
 import { SalesModule } from './modules/sales/sales.module';
@@ -41,7 +45,11 @@ export const DOMAIN_MODULES = [
   CollaborationModule,
   CatalogModule,
   ProposalsModule,
+  LifecycleModule,
   AuditLogModule,
+  DataExchangeModule,
+  ReportingModule,
+  OnboardingModule,
 ];
 
 @Module({

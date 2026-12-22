@@ -20,10 +20,12 @@ import { useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
 import { Changes } from '@/components/customers/history';
 import { MemberSelect } from '@/components/customers/pickers';
+import { ExportButton } from '@/components/export-button';
 import { LoadError } from '@/components/load-error';
 import { api } from '@/lib/client-api';
 import { useDebounced } from '@/lib/use-debounced';
 import { useFormat } from '@/lib/use-format';
+import { HelpButton } from '@/components/help/help';
 
 const CATEGORIES: AuditCategory[] = [
   'data',
@@ -118,7 +120,9 @@ export function AuditPageView() {
   const list = useInfiniteQuery({
     queryKey: ['audit', search],
     queryFn: ({ pageParam }) =>
-      api<AuditPage>(`audit?${search}${pageParam ? `&cursor=${encodeURIComponent(pageParam)}` : ''}`),
+      api<AuditPage>(
+        `audit?${search}${pageParam ? `&cursor=${encodeURIComponent(pageParam)}` : ''}`,
+      ),
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.nextCursor,
   });
@@ -159,7 +163,19 @@ export function AuditPageView() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <PageHeader title={t('title')} description={t('description')} />
+      <PageHeader
+        help={<HelpButton />}
+        title={t('title')}
+        description={t('description')}
+        actions={
+          <ExportButton
+            entity="audit"
+            query={Object.fromEntries(
+              Object.entries({ ...filters, action }).filter(([, v]) => Boolean(v)),
+            )}
+          />
+        }
+      />
       <div className="mb-3">
         <Segmented
           label={t('viewLabel')}

@@ -55,129 +55,141 @@ export class ActivitiesService {
 
   create(input: CreateActivity): Promise<ActivityDto> {
     const ctx = this.access.current();
+    return this.tenantDb.run(async (tx) => this.one(tx, ctx, await this.createIn(tx, ctx, input)), {
+      timeoutMs: 30_000,
+    });
+  }
+
+  /** Alta dentro de una transacción ajena (importación). */
+  async createIn(tx: Tx, ctx: AccessContext, input: CreateActivity): Promise<string> {
+    const { type, status, recurrence, at, outcomeId, ...fields } = input;
+    if (fields.ownerId && fields.ownerId !== ctx.memberId) this.assertAssign(ctx);
+    const spec = await this.writer.resolve(
+      tx,
+      ctx,
+      {
+        type,
+        subject: input.subject,
+        description: null,
+        categoryId: null,
+        priority: 'normal',
+        direction: null,
+        location: null,
+        ownerId: ctx.memberId,
+        assignedBy: null,
+        teamId: null,
+        allDay: false,
+        timezone: (await this.preferences.effective(tx, ctx.memberId)).timezone,
+        durationMinutes: null,
+        customerIds: [],
+        leadIds: [],
+        opportunityIds: [],
+        participants: [],
+        reminders: [],
+      },
+      fields,
+    );
+    if (outcomeId) await this.writer.assertOutcome(tx, type, outcomeId);
+
+    let activity: Activity;
+    if (status === 'completed') {
+      if (recurrence) throw invalid('recurrence', 'invalid');
+      const when = this.past(at ? new Date(at) : this.clock.now(), 'at');
+      activity = await this.writer.insert(
+        tx,
+        { ...spec, allDay: false, reminders: [] },
+        loggedTimes(when, spec.durationMinutes),
+        {
+          createdBy: ctx.memberId,
+          status,
+          completedAt: when,
+          completedBy: ctx.memberId,
+          outcomeId: outcomeId ?? null,
+        },
+      );
+    } else {
+      const times = plannedTimes({ ...spec, at: at ? new Date(at) : null });
+      activity = await this.writer.insert(tx, spec, times, { createdBy: ctx.memberId });
+      if (recurrence) {
+        await this.series.start(tx, activity, spec, recurrence, ctx.memberId);
+      }
+    }
+    await this.writer.sync(tx, activity);
+    await this.record(tx, 'created', activity, diff<Fields>({}, this.auditable(spec, at)));
+    await this.emit(tx, DomainEventType.activityCreated, activity, {
+      type,
+      status,
+      participants: spec.participants.flatMap((p) => p.memberId ?? []),
+    });
+    if (spec.ownerId !== ctx.memberId) await this.assigned(tx, activity, null);
+    return activity.id;
+  }
+
+  update(id: string, { version, ...input }: UpdateActivity): Promise<ActivityDto> {
+    const ctx = this.access.current();
     return this.tenantDb.run(
       async (tx) => {
-        const { type, status, recurrence, at, outcomeId, ...fields } = input;
-        if (fields.ownerId && fields.ownerId !== ctx.memberId) this.assertAssign(ctx);
-        const spec = await this.writer.resolve(
-          tx,
-          ctx,
-          {
-            type,
-            subject: input.subject,
-            description: null,
-            categoryId: null,
-            priority: 'normal',
-            direction: null,
-            location: null,
-            ownerId: ctx.memberId,
-            assignedBy: null,
-            teamId: null,
-            allDay: false,
-            timezone: (await this.preferences.effective(tx, ctx.memberId)).timezone,
-            durationMinutes: null,
-            customerIds: [],
-            leadIds: [],
-            opportunityIds: [],
-            participants: [],
-            reminders: [],
-          },
-          fields,
-        );
-        if (outcomeId) await this.writer.assertOutcome(tx, type, outcomeId);
-
-        let activity: Activity;
-        if (status === 'completed') {
-          if (recurrence) throw invalid('recurrence', 'invalid');
-          const when = this.past(at ? new Date(at) : this.clock.now(), 'at');
-          activity = await this.writer.insert(
-            tx,
-            { ...spec, allDay: false, reminders: [] },
-            loggedTimes(when, spec.durationMinutes),
-            {
-              createdBy: ctx.memberId,
-              status,
-              completedAt: when,
-              completedBy: ctx.memberId,
-              outcomeId: outcomeId ?? null,
-            },
-          );
-        } else {
-          const times = plannedTimes({ ...spec, at: at ? new Date(at) : null });
-          activity = await this.writer.insert(tx, spec, times, { createdBy: ctx.memberId });
-          if (recurrence) {
-            await this.series.start(tx, activity, spec, recurrence, ctx.memberId);
-          }
-        }
-        await this.writer.sync(tx, activity);
-        await this.record(tx, 'created', activity, diff<Fields>({}, this.auditable(spec, at)));
-        await this.emit(tx, DomainEventType.activityCreated, activity, {
-          type,
-          status,
-          participants: spec.participants.flatMap((p) => p.memberId ?? []),
-        });
-        if (spec.ownerId !== ctx.memberId) await this.assigned(tx, activity, null);
-        return this.one(tx, ctx, activity.id);
+        await this.updateIn(tx, ctx, id, input, version);
+        return this.one(tx, ctx, id);
       },
       { timeoutMs: 30_000 },
     );
   }
 
-  update(id: string, input: UpdateActivity): Promise<ActivityDto> {
-    const ctx = this.access.current();
-    return this.tenantDb.run(
-      async (tx) => {
-        const { version, scope, recurrence, at, outcomeId, ...fields } = input;
-        const before = await this.access.load(tx, ctx, id, 'activities.edit');
-        if (before.version !== version) throw new AppError(ErrorCode.versionConflict);
-        if (fields.ownerId && fields.ownerId !== before.ownerId) {
-          await this.access.load(tx, ctx, id, 'activities.assign');
-        }
-        const current = await this.writer.specOf(tx, before);
-        const spec = await this.writer.resolve(tx, ctx, current, fields);
-        if (outcomeId && outcomeId !== before.outcomeId) {
-          await this.writer.assertOutcome(tx, before.type, outcomeId);
-        }
+  /** Dentro de una transacción ajena (importación). Sin `version`, se aplica sobre la actual. */
+  async updateIn(
+    tx: Tx,
+    ctx: AccessContext,
+    id: string,
+    input: Omit<UpdateActivity, 'version'>,
+    version?: number,
+  ): Promise<void> {
+    const { scope, recurrence, at, outcomeId, ...fields } = input;
+    const before = await this.access.load(tx, ctx, id, 'activities.edit');
+    if (version !== undefined && before.version !== version) {
+      throw new AppError(ErrorCode.versionConflict);
+    }
+    if (fields.ownerId && fields.ownerId !== before.ownerId) {
+      await this.access.load(tx, ctx, id, 'activities.assign');
+    }
+    const current = await this.writer.specOf(tx, before);
+    const spec = await this.writer.resolve(tx, ctx, current, fields);
+    if (outcomeId && outcomeId !== before.outcomeId) {
+      await this.writer.assertOutcome(tx, before.type, outcomeId);
+    }
 
-        const previousAt = this.shownTime(before);
-        const nextAt = at === undefined ? previousAt : at ? new Date(at) : null;
-        const inSeries = before.recurrenceId !== null && scope !== 'this';
-        const becomesSeries = before.recurrenceId === null && Boolean(recurrence);
-        if ((inSeries || becomesSeries) && before.status !== 'planned') {
-          throw invalid('scope', 'not_planned');
-        }
+    const previousAt = this.shownTime(before);
+    const nextAt = at === undefined ? previousAt : at ? new Date(at) : null;
+    const inSeries = before.recurrenceId !== null && scope !== 'this';
+    const becomesSeries = before.recurrenceId === null && Boolean(recurrence);
+    if ((inSeries || becomesSeries) && before.status !== 'planned') {
+      throw invalid('scope', 'not_planned');
+    }
 
-        if (inSeries) {
-          await this.updateSeries(tx, ctx, before, spec, nextAt, scope, recurrence);
-        } else {
-          await this.updateOne(tx, ctx, before, spec, nextAt, outcomeId);
-          if (becomesSeries && recurrence) {
-            const saved = await tx.activity.findFirstOrThrow({ where: { id } });
-            await this.series.start(tx, saved, spec, recurrence, ctx.memberId);
-          }
-        }
-        const after = await tx.activity.findFirstOrThrow({ where: { id } });
-        await this.writer.sync(tx, after, current);
+    if (inSeries) {
+      await this.updateSeries(tx, ctx, before, spec, nextAt, scope, recurrence);
+    } else {
+      await this.updateOne(tx, ctx, before, spec, nextAt, outcomeId);
+      if (becomesSeries && recurrence) {
+        const saved = await tx.activity.findFirstOrThrow({ where: { id } });
+        await this.series.start(tx, saved, spec, recurrence, ctx.memberId);
+      }
+    }
+    const after = await tx.activity.findFirstOrThrow({ where: { id } });
+    await this.writer.sync(tx, after, current);
 
-        const changes = diff<Fields>(
-          this.auditable(current, previousAt),
-          this.auditable(spec, nextAt),
-        );
-        if (Object.keys(changes).length > 0 || inSeries || becomesSeries) {
-          await this.record(tx, 'updated', after, changes, inSeries ? { scope } : {});
-        }
-        const known = new Set(current.participants.map((p) => p.memberId));
-        await this.emit(tx, DomainEventType.activityUpdated, after, {
-          fields: Object.keys(changes),
-          participants: spec.participants.flatMap((p) =>
-            p.memberId && !known.has(p.memberId) ? p.memberId : [],
-          ),
-        });
-        if (after.ownerId !== before.ownerId) await this.assigned(tx, after, before.ownerId);
-        return this.one(tx, ctx, id);
-      },
-      { timeoutMs: 30_000 },
-    );
+    const changes = diff<Fields>(this.auditable(current, previousAt), this.auditable(spec, nextAt));
+    if (Object.keys(changes).length > 0 || inSeries || becomesSeries) {
+      await this.record(tx, 'updated', after, changes, inSeries ? { scope } : {});
+    }
+    const known = new Set(current.participants.map((p) => p.memberId));
+    await this.emit(tx, DomainEventType.activityUpdated, after, {
+      fields: Object.keys(changes),
+      participants: spec.participants.flatMap((p) =>
+        p.memberId && !known.has(p.memberId) ? p.memberId : [],
+      ),
+    });
+    if (after.ownerId !== before.ownerId) await this.assigned(tx, after, before.ownerId);
   }
 
   setStatus(id: string, input: SetActivityStatus): Promise<ActivityDto> {
@@ -234,29 +246,28 @@ export class ActivitiesService {
 
   delete(id: string, scope: SeriesScope): Promise<void> {
     const ctx = this.access.current();
-    return this.tenantDb.run(
-      async (tx) => {
-        const before = await this.access.load(tx, ctx, id);
-        if (!this.access.canDelete(ctx, before)) throw new AppError(ErrorCode.forbidden);
-        const now = this.clock.now();
-        let rows: Activity[] = [];
-        if (scope !== 'this' && before.recurrenceId && before.recurrenceDate) {
-          const pivot = scope === 'all' ? '0001-01-01' : day(before.recurrenceDate);
-          rows = await this.series.end(tx, before.recurrenceId, pivot, ctx.memberId, now);
-        }
-        if (!rows.some((a) => a.id === id)) {
-          await tx.activity.update({
-            where: { id },
-            data: { deletedAt: now, deletedBy: ctx.memberId },
-          });
-          rows.push(before);
-        }
-        await this.afterVisibility(tx, rows);
-        await this.record(tx, 'deleted', before, {}, scope === 'this' ? {} : { scope });
-        await this.emit(tx, DomainEventType.activityDeleted, before, { count: rows.length });
-      },
-      { timeoutMs: 30_000 },
-    );
+    return this.tenantDb.run((tx) => this.trash(tx, ctx, id, scope), { timeoutMs: 30_000 });
+  }
+
+  async trash(tx: Tx, ctx: AccessContext, id: string, scope: SeriesScope = 'this'): Promise<void> {
+    const before = await this.access.load(tx, ctx, id);
+    if (!this.access.canDelete(ctx, before)) throw new AppError(ErrorCode.forbidden);
+    const now = this.clock.now();
+    let rows: Activity[] = [];
+    if (scope !== 'this' && before.recurrenceId && before.recurrenceDate) {
+      const pivot = scope === 'all' ? '0001-01-01' : day(before.recurrenceDate);
+      rows = await this.series.end(tx, before.recurrenceId, pivot, ctx.memberId, now);
+    }
+    if (!rows.some((a) => a.id === id)) {
+      await tx.activity.update({
+        where: { id },
+        data: { deletedAt: now, deletedBy: ctx.memberId },
+      });
+      rows.push(before);
+    }
+    await this.afterVisibility(tx, rows);
+    await this.record(tx, 'deleted', before, {}, scope === 'this' ? {} : { scope });
+    await this.emit(tx, DomainEventType.activityDeleted, before, { count: rows.length });
   }
 
   /** Deshace una eliminación propia, o cualquiera para quien puede eliminar. */

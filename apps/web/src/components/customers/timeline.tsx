@@ -6,6 +6,8 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import {
   ArrowRightLeft,
   Ban,
+  CalendarClock,
+  CalendarX,
   ChevronsRight,
   CircleDot,
   FileCheck,
@@ -21,6 +23,7 @@ import {
   Paperclip,
   Pencil,
   Plus,
+  RefreshCw,
   RotateCcw,
   ThumbsDown,
   Trash2,
@@ -74,6 +77,10 @@ const ICON: Record<string, LucideIcon> = {
   proposal_declined: FileX,
   proposal_withdrawn: FileX,
   proposal_expired: FileClock,
+  service_added: CalendarClock,
+  service_renewed: RefreshCw,
+  service_not_renewed: CalendarX,
+  service_cancelled: CalendarX,
 };
 const GROUPS = ['all', 'activities', 'notes', 'files', 'changes'] as const;
 type Group = (typeof GROUPS)[number];
@@ -276,6 +283,32 @@ function EntryText({ entry }: { entry: TimelineEntryDto }) {
       });
     case 'opportunity_added':
       return t('timeline.entries.opportunity_added', { actor, name: text('name') });
+    case 'service_added':
+      return t('timeline.entries.service_added', { actor, name: text('name') });
+    case 'service_renewed':
+      return t(
+        payload.automatic
+          ? 'timeline.entries.service_renewed_auto'
+          : 'timeline.entries.service_renewed',
+        {
+          actor,
+          name: text('name'),
+          date: text('endDate') ? format.day(text('endDate')) : '—',
+        },
+      );
+    case 'service_not_renewed':
+    case 'service_cancelled': {
+      const list =
+        type === 'service_cancelled' ? 'service_cancel_reason' : 'service_not_renewed_reason';
+      const reason =
+        lookups?.lists[list]?.find((v) => v.id === text('reasonId')) ??
+        lookups?.lists.lost_reason?.find((v) => v.id === text('reasonId'));
+      return t(`timeline.entries.${type}`, {
+        actor,
+        name: text('name'),
+        reason: reason ? label(reason.label) : '—',
+      });
+    }
     case 'won': {
       const amount = text('amount');
       return amount

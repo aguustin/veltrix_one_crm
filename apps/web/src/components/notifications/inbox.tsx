@@ -7,8 +7,10 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   AlarmClock,
   Bell,
+  CalendarClock,
   CalendarPlus,
   CheckCheck,
+  RefreshCw,
   CircleAlert,
   Handshake,
   Hourglass,
@@ -18,6 +20,7 @@ import {
   UserRoundPen,
   type LucideIcon,
   FileCheck,
+  FileDown,
   FileClock,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -48,6 +51,9 @@ const ICON: Record<NotificationDto['type'], LucideIcon> = {
   team_opportunity_closed: Handshake,
   proposal_approval_requested: FileClock,
   proposal_approval_decided: FileCheck,
+  import_finished: FileDown,
+  renewal_due: CalendarClock,
+  renewal_auto_renewed: RefreshCw,
 };
 
 /** Avisos por día. Se usa en el panel del encabezado y en la página completa. */

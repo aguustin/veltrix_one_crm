@@ -7,7 +7,8 @@ import type {
   Lookups,
   MemberRef,
   PartyKind,
-  SavedViewDto,
+  PinnedView,
+  SavedViewList,
   SearchResult,
   UpdateCustomer,
   ViewEntity,
@@ -96,16 +97,23 @@ export const useOpportunitySearch = (q: string) =>
 export const useSavedViews = (entity: ViewEntity) =>
   useQuery({
     queryKey: ['views', entity],
-    queryFn: () => api<Items<SavedViewDto>>(`views/${entity}`),
+    queryFn: () => api<SavedViewList>(`views/${entity}`),
+  });
+
+export const usePinnedViews = () =>
+  useQuery({
+    queryKey: ['views', 'pinned'],
+    queryFn: () => api<Items<PinnedView>>('pinned-views'),
     select: (d) => d.items,
   });
 
 // ── Clientes ───────────────────────────────────────────────────
 export type ListQuery = Omit<CustomerQuery, 'cursor' | 'limit'>;
 
-export const useCustomers = (query: ListQuery) =>
+export const useCustomers = (query: ListQuery, enabled = true) =>
   useInfiniteQuery({
     queryKey: ['customers', query],
+    enabled,
     queryFn: async ({ pageParam }) => {
       const page = await api<CustomerPage>('customers/query', {
         method: 'POST',

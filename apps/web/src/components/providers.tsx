@@ -50,6 +50,8 @@ export function Providers({ children }: { children: ReactNode }) {
       discard: t('discard'),
       keepEditing: t('keepEditing'),
       addFilter: t('addFilter'),
+      or: t('or'),
+      addAlternative: (filter) => t('addAlternative', { filter }),
       apply: t('apply'),
       notifications: t('notifications'),
       editCell: (column) => t('editCell', { column }),

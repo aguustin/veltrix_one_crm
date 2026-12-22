@@ -43,6 +43,10 @@ export const MeResponseSchema = z.object({
     baseCurrency: z.string().nullable(),
     /** ISO-8601: 1 = lunes … 7 = domingo. */
     weekStart: z.number().int(),
+    /** S09: los trimestres siguen el año fiscal. */
+    fiscalYearStartMonth: z.number().int().min(1).max(12),
+    /** Datos de demostración cargados (banner de modo demostración). */
+    demoData: z.boolean(),
   }),
   preferences: PreferencesSchema,
   /** Valores efectivos ya resueltos (preferencia → directorio → organización). */

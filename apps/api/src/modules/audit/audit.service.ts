@@ -4,6 +4,7 @@ import type { Prisma } from '@crm/db';
 import { newId, type Clock } from '@crm/shared';
 import { CLOCK } from '../../core/clock/clock';
 import { requestContext } from '../../core/context/request-context';
+import { writeBatch } from '../../core/db/write-batch';
 import { currentOrganizationId, type Tx } from '../../core/db/prisma.service';
 
 export interface AuditEntry {
@@ -25,24 +26,25 @@ export class AuditService {
   async record(tx: Tx, entry: AuditEntry): Promise<void> {
     const organizationId = currentOrganizationId();
     const ctx = requestContext.get();
-    await tx.auditLog.create({
-      data: {
-        id: newId(),
-        occurredAt: this.clock.now(),
-        organizationId,
-        actorType: ctx?.actorType ?? 'system',
-        actorId: ctx?.actorId ?? null,
-        category: entry.category,
-        action: entry.action,
-        entityType: entry.entityType,
-        entityId: entry.entityId ?? null,
-        changes: entry.changes,
-        context: entry.context,
-        requestId: ctx?.requestId ?? null,
-        ip: ctx?.ip ?? null,
-        userAgent: ctx?.userAgent ?? null,
-      },
-    });
+    const data = {
+      id: newId(),
+      occurredAt: this.clock.now(),
+      organizationId,
+      actorType: ctx?.actorType ?? 'system',
+      actorId: ctx?.actorId ?? null,
+      category: entry.category,
+      action: entry.action,
+      entityType: entry.entityType,
+      entityId: entry.entityId ?? null,
+      changes: entry.changes,
+      context: entry.context,
+      requestId: ctx?.requestId ?? null,
+      ip: ctx?.ip ?? null,
+      userAgent: ctx?.userAgent ?? null,
+    } satisfies Prisma.AuditLogCreateManyInput;
+    const batch = writeBatch.current();
+    if (batch) batch.audit.push(data);
+    else await tx.auditLog.create({ data });
   }
 }
 

@@ -21,6 +21,7 @@ import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
+import { ExportButton } from '@/components/export-button';
 import { LoadError } from '@/components/load-error';
 import { useSession } from '@/components/session';
 import {
@@ -38,6 +39,7 @@ import { useLabel } from '@/lib/use-label';
 import { DiscountRules } from './discounts';
 import { PriceLists } from './price-lists';
 import { ProductDialog } from './product-dialog';
+import { HelpButton } from '@/components/help/help';
 
 const TABS = ['items', 'bundles', 'priceLists', 'discounts'] as const;
 type Tab = (typeof TABS)[number];
@@ -55,6 +57,7 @@ export function CatalogPage() {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <PageHeader
+        help={<HelpButton />}
         title={t('title')}
         actions={
           can('catalog.create') && (tab === 'items' || tab === 'bundles') ? (
@@ -94,12 +97,13 @@ function Products({ tab }: { tab: 'items' | 'bundles' }) {
   const [status, setStatus] = useState<'active' | 'inactive' | 'all'>('active');
   const [text, setText] = useState('');
   const q = useDebounced(text.trim());
-  const list = useProducts({
+  const query = {
     tab,
     status,
     ...(q ? { q } : {}),
     ...(categoryId ? { categoryId } : {}),
-  });
+  };
+  const list = useProducts(query);
   const rows = useMemo(() => list.data?.pages.flatMap((p) => p.items) ?? [], [list.data]);
   const columns = useMemo<ColumnDef<ProductRow>[]>(() => {
     const column = (
@@ -171,6 +175,7 @@ function Products({ tab }: { tab: 'items' | 'bundles' }) {
             <option value="inactive">{t('inactive')}</option>
             <option value="all">{t('allStatuses')}</option>
           </Select>
+          <ExportButton entity="products" query={query} />
         </div>
         {list.error && !list.data ? (
           <LoadError error={list.error} retry={list.refetch} />

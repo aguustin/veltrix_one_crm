@@ -29,7 +29,13 @@ export function notificationEmail(n: NotificationEmail) {
             ? subject.opportunity.name
             : subject.kind === 'proposal'
               ? `${subject.proposal.number} · ${subject.proposal.title}`
-              : subject.title,
+              : subject.kind === 'import'
+                ? subject.filename
+                : subject.kind === 'service'
+                  ? `${subject.name} · ${subject.customer.name}`
+                  : subject.kind === 'email'
+                    ? subject.subject
+                    : subject.title,
     count: n.count,
   });
 
@@ -45,7 +51,11 @@ export function notificationEmail(n: NotificationEmail) {
             ? '/opportunities'
             : subject.kind === 'proposal'
               ? '/proposals'
-              : '/activities';
+              : subject.kind === 'service'
+                ? '/renewals'
+                : subject.kind === 'email'
+                  ? '/communication'
+                  : '/activities';
   } else if (subject.kind === 'customer') {
     path = `/customers/${subject.customer.id}`;
   } else if (subject.kind === 'lead') {
@@ -54,6 +64,12 @@ export function notificationEmail(n: NotificationEmail) {
     path = `/opportunities/${subject.opportunity.id}`;
   } else if (subject.kind === 'proposal') {
     path = `/proposals/${subject.proposal.id}`;
+  } else if (subject.kind === 'import') {
+    path = `/settings/imports/${subject.id}`;
+  } else if (subject.kind === 'service') {
+    path = `/renewals/services/${subject.id}`;
+  } else if (subject.kind === 'email') {
+    path = `/communication?thread=${subject.id}`;
   } else {
     path = `/activities/${subject.id}`;
     if (subject.at) {

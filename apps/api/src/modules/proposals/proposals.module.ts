@@ -45,6 +45,6 @@ import { ProposalsService } from './proposals.service';
     { provide: BRANDING_SOURCE, useClass: TemplateBranding },
     ProposalsJobs,
   ],
-  exports: [ProposalSettingsService, ProposalsJobs, ProposalsService],
+  exports: [ProposalAccess, ProposalSettingsService, ProposalsJobs, ProposalsService],
 })
 export class ProposalsModule {}

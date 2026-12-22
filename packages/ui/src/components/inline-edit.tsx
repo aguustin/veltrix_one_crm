@@ -15,8 +15,11 @@ export function InlineEdit({
   editable = true,
   stacked = false,
   editor,
+  help,
 }: {
   label: string;
+  /** Ayuda contextual (?) junto a la etiqueta. */
+  help?: ReactNode;
   /** Valor actual. Vacío: se muestra "Sin datos". */
   children: ReactNode;
   editable?: boolean;
@@ -39,7 +42,10 @@ export function InlineEdit({
   );
   return (
     <div className={cn('text-sm', stacked || editing ? 'flex flex-col gap-1' : 'flex gap-2')}>
-      <dt className={cn('text-ink-3 shrink-0 py-1', !stacked && !editing && 'w-28')}>{label}</dt>
+      <dt className={cn('text-ink-3 shrink-0 py-1', !stacked && !editing && 'w-28')}>
+        {label}
+        {help ? <> {help}</> : null}
+      </dt>
       <dd className="min-w-0 flex-1">
         {editing ? (
           <div

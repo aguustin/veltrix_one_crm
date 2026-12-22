@@ -1,13 +1,16 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
   DomainEventType,
+  PARTY_FIELD_ENTITIES,
   ErrorCode,
   type BulkCustomers,
   type BulkResult,
   type CreateCustomer,
   type CustomerDto,
   type CustomerPage,
+  type CustomerGroupQuery,
   type CustomerQuery,
+  type GroupsDto,
   type HistoryEntry,
   type TransferCustomer,
   type UpdateCustomer,
@@ -15,6 +18,7 @@ import {
 import type { Party, Prisma } from '@crm/db';
 import { newId, type Clock } from '@crm/shared';
 import { CLOCK } from '../../core/clock/clock';
+import { groupCount } from '../../core/db/group-count';
 import { keyset } from '../../core/db/keyset';
 import { currentOrganizationId, type Tx } from '../../core/db/prisma.service';
 import { TenantDb } from '../../core/db/tenant-db';
@@ -103,29 +107,7 @@ export class CustomersService {
   query(query: CustomerQuery): Promise<CustomerPage> {
     const ctx = this.access.current();
     return this.tenantDb.run(async (tx) => {
-      const definitions = await this.fields.definitions(tx);
-      const sees = this.reader.seesSensitive(ctx);
-      const conditions: Prisma.PartyWhereInput[] = [
-        this.access.where(ctx),
-        { deletedAt: null, ...(query.kind ? { kind: query.kind } : {}) },
-        ...customerWhere(query.filters, {
-          memberId: ctx.memberId,
-          now: this.clock.now(),
-          timezone: (await this.preferences.effective(tx, ctx.memberId)).timezone,
-          fields: definitions.filter((d) => !d.archived && (sees || !d.isSensitive)),
-        }),
-      ];
-      if (query.q) {
-        const ids = await this.search.ids(
-          tx,
-          ctx,
-          'party',
-          'customers.view',
-          query.q,
-          SEARCH_LIMIT,
-        );
-        conditions.push({ id: { in: ids } });
-      }
+      const { conditions, definitions } = await this.conditions(tx, ctx, query);
       const pagination = keyset(customerSort(query.sort), query.cursor, query.limit);
       const rows = await tx.party.findMany({
         where: { AND: [...conditions, ...(pagination.where ? [pagination.where] : [])] },
@@ -146,6 +128,44 @@ export class CustomersService {
         totalCapped: total !== null && total > COUNT_LIMIT,
       };
     });
+  }
+
+  /** Agrupación de la tabla: cantidad por valor, con los mismos filtros que el listado. */
+  groups(query: CustomerGroupQuery): Promise<GroupsDto> {
+    const ctx = this.access.current();
+    return this.tenantDb.run(async (tx) => {
+      const { conditions } = await this.conditions(tx, ctx, query);
+      return groupCount(
+        (args) => tx.party.groupBy(args as never) as never,
+        query.groupBy,
+        { AND: conditions },
+        (ids) => this.lookups.memberRefs(tx, ids),
+      );
+    });
+  }
+
+  private async conditions(
+    tx: Tx,
+    ctx: AccessContext,
+    query: Pick<CustomerQuery, 'kind' | 'filters' | 'q'>,
+  ) {
+    const definitions = await this.fields.definitions(tx, PARTY_FIELD_ENTITIES);
+    const sees = this.reader.seesSensitive(ctx);
+    const conditions: Prisma.PartyWhereInput[] = [
+      this.access.where(ctx),
+      { deletedAt: null, ...(query.kind ? { kind: query.kind } : {}) },
+      ...customerWhere(query.filters, {
+        memberId: ctx.memberId,
+        now: this.clock.now(),
+        timezone: (await this.preferences.effective(tx, ctx.memberId)).timezone,
+        fields: definitions.filter((d) => !d.archived && (sees || !d.isSensitive)),
+      }),
+    ];
+    if (query.q) {
+      const ids = await this.search.ids(tx, ctx, 'party', 'customers.view', query.q, SEARCH_LIMIT);
+      conditions.push({ id: { in: ids } });
+    }
+    return { conditions, definitions };
   }
 
   get(id: string): Promise<CustomerDto> {
@@ -289,8 +309,10 @@ export class CustomersService {
         },
       });
     }
-    if (input.contactPoints) await this.writer.setContactPoints(tx, id, input.contactPoints);
-    if (input.addresses) await this.writer.setAddresses(tx, id, input.addresses);
+    if (input.contactPoints) {
+      await this.writer.setContactPoints(tx, id, input.contactPoints, { fresh: true });
+    }
+    if (input.addresses) await this.writer.setAddresses(tx, id, input.addresses, { fresh: true });
     if (input.tagIds?.length) await this.tags.assign(tx, [id], input.tagIds, []);
 
     await this.audit.record(tx, {
@@ -309,119 +331,132 @@ export class CustomersService {
   update(id: string, { version, ...input }: UpdateCustomer): Promise<CustomerDto> {
     const ctx = this.access.current();
     return this.tenantDb.run(async (tx) => {
-      const { party } = await this.access.load(tx, ctx, id, 'customers.edit', { lock: true });
-      if (party.version !== version) throw new AppError(ErrorCode.versionConflict);
-      await this.writer.assertListValues(tx, input, party as Fields);
-      const partyChanges: Fields = pick(input, PARTY_FIELDS);
-      const before: Fields = { ...party, customerSince: dateOnly(party.customerSince) };
-      const after: Fields = { ...partyChanges };
-
-      if (input.customerSince !== undefined || input.relationshipStatus) {
-        const since = this.customerSince(
-          party.customerSince,
-          input.relationshipStatus,
-          input.customerSince,
-        );
-        partyChanges.customerSince = since;
-        after.customerSince = dateOnly(since);
-      }
-
-      let displayName = party.displayName;
-      if (party.kind === 'company') {
-        if (PERSON_FIELDS.some((f) => input[f] !== undefined)) throw invalid('kind', 'invalid');
-        const current = await tx.company.findFirstOrThrow({ where: { partyId: id } });
-        const changes = pick(input, COMPANY_FIELDS) as Partial<UpdateCustomer>;
-        displayName = input.name ?? displayName;
-        if (Object.keys(changes).length > 0) {
-          await this.writer.assertListValues(tx, { sizeId: changes.sizeId }, current);
-          if (changes.parentCompanyId && changes.parentCompanyId !== current.parentCompanyId) {
-            await this.access.load(tx, ctx, changes.parentCompanyId);
-            await this.writer.assertParent(tx, id, changes.parentCompanyId);
-          }
-          const next = { ...current, ...changes };
-          const derived = await this.writer.companyColumns(tx, id, next);
-          await tx.company.update({
-            where: { partyId: id },
-            data: {
-              ...(changes as Prisma.CompanyUncheckedUpdateInput),
-              ...derived,
-            },
-          });
-          Object.assign(before, current);
-          Object.assign(after, changes);
-          for (const key of ['domain', 'website'] as const) {
-            if (key in changes) after[key] = derived[key];
-          }
-        }
-      } else {
-        if (input.name !== undefined || COMPANY_FIELDS.some((f) => input[f] !== undefined)) {
-          throw invalid('kind', 'invalid');
-        }
-        const current = await tx.person.findFirstOrThrow({ where: { partyId: id } });
-        const changes = pick(input, PERSON_FIELDS) as Partial<UpdateCustomer>;
-        if (Object.keys(changes).length > 0) {
-          const saved = await tx.person.update({
-            where: { partyId: id },
-            data: changes as Prisma.PersonUncheckedUpdateInput,
-          });
-          displayName = personName(saved);
-          Object.assign(before, current);
-          Object.assign(after, pick(changes, ['jobTitle', 'socialProfiles']));
-        }
-      }
-      if (displayName !== party.displayName) {
-        Object.assign(partyChanges, nameColumns(displayName, party.kind));
-        after.displayName = displayName;
-      }
-
-      if (input.customFields) {
-        const current = party.customFields as Fields;
-        const next = await this.fields.apply(
-          tx,
-          await this.fields.definitions(tx, party.kind),
-          current,
-          input.customFields,
-          { creating: false, seesSensitive: this.reader.seesSensitive(ctx) },
-        );
-        partyChanges.customFields = next;
-        for (const key of Object.keys(input.customFields)) {
-          before[`customFields.${key}`] = current[key] ?? null;
-          after[`customFields.${key}`] = next[key] ?? null;
-        }
-      }
-      const collections = await this.updateCollections(tx, id, input);
-      Object.assign(before, collections.before);
-      Object.assign(after, collections.after);
-
-      const changes = diff<Fields>(before, after);
-      if (Object.keys(changes).length === 0) return this.reader.detail(tx, ctx, id);
-      await tx.party.update({
-        where: { id },
-        data: {
-          ...(partyChanges as Prisma.PartyUncheckedUpdateInput),
-          updatedBy: ctx.memberId,
-          version: { increment: 1 },
-        },
-      });
-      await this.audit.record(tx, {
-        category: 'data',
-        action: 'party.updated',
-        entityType: 'party',
-        entityId: id,
-        changes,
-      });
-      if (changes.relationshipStatus) await this.statusEntry(tx, id, changes.relationshipStatus);
-      const keyChanges = Object.keys(changes).filter((k) => KEY_FIELDS.has(k));
-      if (keyChanges.length > 0) {
-        await this.timeline.add(tx, {
-          type: 'updated_key_fields',
-          partyIds: [id],
-          payload: { fields: keyChanges },
-        });
-      }
-      await this.emit(tx, DomainEventType.partyUpdated, id, { fields: Object.keys(changes) });
+      await this.updateIn(tx, ctx, id, input, version);
       return this.reader.detail(tx, ctx, id);
     });
+  }
+
+  /** Dentro de una transacción ajena (importación). Sin `version`, se aplica sobre la actual. */
+  async updateIn(
+    tx: Tx,
+    ctx: AccessContext,
+    id: string,
+    input: Omit<UpdateCustomer, 'version'>,
+    version?: number,
+  ): Promise<void> {
+    const { party } = await this.access.load(tx, ctx, id, 'customers.edit', { lock: true });
+    if (version !== undefined && party.version !== version) {
+      throw new AppError(ErrorCode.versionConflict);
+    }
+    await this.writer.assertListValues(tx, input, party as Fields);
+    const partyChanges: Fields = pick(input, PARTY_FIELDS);
+    const before: Fields = { ...party, customerSince: dateOnly(party.customerSince) };
+    const after: Fields = { ...partyChanges };
+
+    if (input.customerSince !== undefined || input.relationshipStatus) {
+      const since = this.customerSince(
+        party.customerSince,
+        input.relationshipStatus,
+        input.customerSince,
+      );
+      partyChanges.customerSince = since;
+      after.customerSince = dateOnly(since);
+    }
+
+    let displayName = party.displayName;
+    if (party.kind === 'company') {
+      if (PERSON_FIELDS.some((f) => input[f] !== undefined)) throw invalid('kind', 'invalid');
+      const current = await tx.company.findFirstOrThrow({ where: { partyId: id } });
+      const changes = pick(input, COMPANY_FIELDS) as Partial<UpdateCustomer>;
+      displayName = input.name ?? displayName;
+      if (Object.keys(changes).length > 0) {
+        await this.writer.assertListValues(tx, { sizeId: changes.sizeId }, current);
+        if (changes.parentCompanyId && changes.parentCompanyId !== current.parentCompanyId) {
+          await this.access.load(tx, ctx, changes.parentCompanyId);
+          await this.writer.assertParent(tx, id, changes.parentCompanyId);
+        }
+        const next = { ...current, ...changes };
+        const derived = await this.writer.companyColumns(tx, id, next);
+        await tx.company.update({
+          where: { partyId: id },
+          data: {
+            ...(changes as Prisma.CompanyUncheckedUpdateInput),
+            ...derived,
+          },
+        });
+        Object.assign(before, current);
+        Object.assign(after, changes);
+        for (const key of ['domain', 'website'] as const) {
+          if (key in changes) after[key] = derived[key];
+        }
+      }
+    } else {
+      if (input.name !== undefined || COMPANY_FIELDS.some((f) => input[f] !== undefined)) {
+        throw invalid('kind', 'invalid');
+      }
+      const current = await tx.person.findFirstOrThrow({ where: { partyId: id } });
+      const changes = pick(input, PERSON_FIELDS) as Partial<UpdateCustomer>;
+      if (Object.keys(changes).length > 0) {
+        const saved = await tx.person.update({
+          where: { partyId: id },
+          data: changes as Prisma.PersonUncheckedUpdateInput,
+        });
+        displayName = personName(saved);
+        Object.assign(before, current);
+        Object.assign(after, pick(changes, ['jobTitle', 'socialProfiles']));
+      }
+    }
+    if (displayName !== party.displayName) {
+      Object.assign(partyChanges, nameColumns(displayName, party.kind));
+      after.displayName = displayName;
+    }
+
+    if (input.customFields) {
+      const current = party.customFields as Fields;
+      const next = await this.fields.apply(
+        tx,
+        await this.fields.definitions(tx, party.kind),
+        current,
+        input.customFields,
+        { creating: false, seesSensitive: this.reader.seesSensitive(ctx) },
+      );
+      partyChanges.customFields = next;
+      for (const key of Object.keys(input.customFields)) {
+        before[`customFields.${key}`] = current[key] ?? null;
+        after[`customFields.${key}`] = next[key] ?? null;
+      }
+    }
+    const collections = await this.updateCollections(tx, id, input);
+    Object.assign(before, collections.before);
+    Object.assign(after, collections.after);
+
+    const changes = diff<Fields>(before, after);
+    if (Object.keys(changes).length === 0) return;
+    await tx.party.update({
+      where: { id },
+      data: {
+        ...(partyChanges as Prisma.PartyUncheckedUpdateInput),
+        updatedBy: ctx.memberId,
+        version: { increment: 1 },
+      },
+    });
+    await this.audit.record(tx, {
+      category: 'data',
+      action: 'party.updated',
+      entityType: 'party',
+      entityId: id,
+      changes,
+    });
+    if (changes.relationshipStatus) await this.statusEntry(tx, id, changes.relationshipStatus);
+    const keyChanges = Object.keys(changes).filter((k) => KEY_FIELDS.has(k));
+    if (keyChanges.length > 0) {
+      await this.timeline.add(tx, {
+        type: 'updated_key_fields',
+        partyIds: [id],
+        payload: { fields: keyChanges },
+      });
+    }
+    await this.emit(tx, DomainEventType.partyUpdated, id, { fields: Object.keys(changes) });
   }
 
   // ── Responsable, papelera y acciones masivas ─────────────────
@@ -471,7 +506,7 @@ export class CustomersService {
     );
   }
 
-  private async assign(
+  async assign(
     tx: Tx,
     ctx: AccessContext,
     id: string,
@@ -508,8 +543,17 @@ export class CustomersService {
     await this.emit(tx, DomainEventType.partyOwnerChanged, id, changes);
   }
 
-  private async trash(tx: Tx, ctx: AccessContext, id: string): Promise<void> {
+  async trash(tx: Tx, ctx: AccessContext, id: string): Promise<void> {
     const { party } = await this.access.load(tx, ctx, id, 'customers.delete', { lock: true });
+    // E9: no se elimina un cliente con servicios vigentes (docs/modelo-datos.md §5).
+    const live = await tx.contractedService.count({
+      where: { partyId: id, deletedAt: null, status: { in: ['active', 'expiring', 'expired'] } },
+    });
+    if (live > 0) {
+      throw new AppError(ErrorCode.conflict, undefined, [
+        { path: 'services', code: 'has_live_services' },
+      ]);
+    }
     const now = this.clock.now();
     await tx.party.update({
       where: { id },
@@ -558,14 +602,41 @@ export class CustomersService {
     relationshipStatus: Party['relationshipStatus'],
   ): Promise<void> {
     const { party } = await this.access.load(tx, ctx, id, 'customers.edit', { lock: true });
+    await this.applyStatus(tx, party, relationshipStatus, ctx.memberId);
+  }
+
+  /**
+   * E9: la regla `cliente` / `ex cliente` la aplica el sistema, sin permiso de quien desencadenó el
+   * cambio. Queda auditada igual que un cambio manual.
+   */
+  async setStatusBySystem(
+    tx: Tx,
+    id: string,
+    relationshipStatus: Party['relationshipStatus'],
+    reason: string,
+  ): Promise<boolean> {
+    await tx.$queryRaw`SELECT id FROM party WHERE id = ${id}::uuid FOR UPDATE`;
+    const party = await tx.party.findFirst({ where: { id, deletedAt: null } });
+    if (!party) return false;
+    return this.applyStatus(tx, party, relationshipStatus, null, reason);
+  }
+
+  private async applyStatus(
+    tx: Tx,
+    party: Party,
+    relationshipStatus: Party['relationshipStatus'],
+    memberId: string | null,
+    reason?: string,
+  ): Promise<boolean> {
+    const id = party.id;
     const changes = diff<Fields>(party, { relationshipStatus });
-    if (!changes.relationshipStatus) return;
+    if (!changes.relationshipStatus) return false;
     await tx.party.update({
       where: { id },
       data: {
         relationshipStatus,
         customerSince: this.customerSince(party.customerSince, relationshipStatus),
-        updatedBy: ctx.memberId,
+        ...(memberId ? { updatedBy: memberId } : {}),
         version: { increment: 1 },
       },
     });
@@ -575,9 +646,11 @@ export class CustomersService {
       entityType: 'party',
       entityId: id,
       changes,
+      ...(reason ? { context: { rule: reason } } : {}),
     });
     await this.statusEntry(tx, id, changes.relationshipStatus);
     await this.emit(tx, DomainEventType.partyUpdated, id, { fields: ['relationshipStatus'] });
+    return true;
   }
 
   private async setTags(

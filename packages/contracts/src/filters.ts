@@ -2,7 +2,8 @@ import { z } from 'zod';
 
 /**
  * DSL de filtros (docs/arquitectura.md §10): lo comparten listados, vistas guardadas y, más
- * adelante, reportes, exportaciones y automatizaciones. Las condiciones se combinan con Y.
+ * adelante, reportes, exportaciones y automatizaciones. Las condiciones se combinan con Y; un grupo
+ * (`any`) se cumple si se cumple alguna de sus condiciones (grupos O, E8).
  */
 export const FILTER_OPS = {
   text: ['contains', 'eq', 'empty', 'not_empty'],
@@ -35,9 +36,27 @@ export const FilterConditionSchema = z
     path: ['value'],
   });
 
+/** Grupo O: alguna de sus condiciones. No se anidan. */
+export const FilterGroupSchema = z
+  .object({ any: z.array(FilterConditionSchema).min(2).max(10) })
+  .strict();
+
+export const FilterItemSchema = z.union([FilterConditionSchema, FilterGroupSchema]);
+
+/** Lista de filtros de un listado o una vista. */
+export const FiltersSchema = z.array(FilterItemSchema).max(30).default([]);
+
+export const isFilterGroup = (item: FilterItem): item is FilterGroup => 'any' in item;
+
+/** Todas las condiciones, también las de los grupos. */
+export const flatConditions = (items: readonly FilterItem[]): FilterCondition[] =>
+  items.flatMap((item) => (isFilterGroup(item) ? item.any : [item]));
+
 export const SortSchema = z
   .object({ field: z.string().min(1).max(40), dir: z.enum(['asc', 'desc']) })
   .strict();
 
 export type FilterCondition = z.infer<typeof FilterConditionSchema>;
+export type FilterGroup = z.infer<typeof FilterGroupSchema>;
+export type FilterItem = z.infer<typeof FilterItemSchema>;
 export type Sort = z.infer<typeof SortSchema>;

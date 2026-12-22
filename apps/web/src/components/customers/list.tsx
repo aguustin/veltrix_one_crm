@@ -1,26 +1,38 @@
 'use client';
 
-import type { CustomerPage, CustomerRow, Sort } from '@crm/contracts';
-import { Button, buttonClass, DataTable, EmptyState, PageHeader, Segmented } from '@crm/ui';
+import { GROUP_FIELDS, type CustomerPage, type CustomerRow, type Sort } from '@crm/contracts';
+import {
+  Button,
+  buttonClass,
+  DataTable,
+  EmptyState,
+  PageHeader,
+  Segmented,
+  type TableColumn,
+} from '@crm/ui';
 import { Building2, Plus, SearchX, UserPlus } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useEffect, useMemo, useState } from 'react';
+import { ExportButton } from '@/components/export-button';
+import { ImportLink } from '@/components/imports/new';
+import { GroupBySelect, GroupedTable, groupFilter } from '@/components/grouped-table';
 import { LoadError } from '@/components/load-error';
 import { SavedViews } from '@/components/saved-views';
 import { useSession } from '@/components/session';
-import { rememberList, useCustomers } from '@/lib/customers';
+import { rememberList, useCustomers, type ListQuery } from '@/lib/customers';
 import { useDebounced } from '@/lib/use-debounced';
 import { useFormat } from '@/lib/use-format';
 import { useListState } from '@/lib/use-list-state';
 import { customerHref } from './bits';
 import { BulkActions } from './bulk-actions';
 import { CreateCustomerDialog } from './create';
-import { CustomerFilters } from './filters';
+import { CustomerFilters, useCustomerFilterFields } from './filters';
 import { CustomerPreview } from './preview';
 import { useColumns } from './use-columns';
 import { CUSTOMER_LIST, LIST_TABS, toQuery } from './use-list-state';
+import { HelpButton } from '@/components/help/help';
 
 const NO_REFS: CustomerPage['refs'] = { members: {}, customers: {} };
 
@@ -41,7 +53,11 @@ export function CustomersPage() {
   }, [search, set]);
 
   const query = useMemo(() => toQuery(tab, state.q, filters, sort), [tab, state.q, filters, sort]);
-  const customers = useCustomers(query);
+  const fields = useCustomerFilterFields();
+  const groupBy = GROUP_FIELDS.customers.find((f) => f === state.groupBy) ?? null;
+  const customers = useCustomers(query, groupBy === null);
+  const groupLabel = (f: string) =>
+    f === 'kind' ? t('columns.kind') : (fields.find((x) => x.field === f)?.label ?? f);
   const pages = customers.data?.pages;
   const rows = useMemo(() => pages?.flatMap((p) => p.items) ?? [], [pages]);
   const refs = useMemo(
@@ -83,6 +99,7 @@ export function CustomersPage() {
     // La captura registra la posición antes de salir hacia una ficha por cualquier enlace.
     <div onClickCapture={remember} onAuxClickCapture={remember}>
       <PageHeader
+        help={<HelpButton />}
         title={t('title')}
         breadcrumbs={
           <div className="-ml-3">
@@ -96,12 +113,23 @@ export function CustomersPage() {
         }
         actions={
           <>
+            <GroupBySelect
+              fields={GROUP_FIELDS.customers.map((f) => ({ value: f, label: groupLabel(f) }))}
+              value={groupBy}
+              onChange={(v) => set({ group: v })}
+            />
             {can('customers.merge') ? (
               <Link href="/customers/duplicates" className={buttonClass('tertiary')}>
                 {t('duplicates')}
               </Link>
             ) : null}
             {/* En pantallas chicas se crea desde el botón flotante. */}
+            <ImportLink entity="companies" />
+            <ExportButton
+              entity="customers"
+              query={query}
+              visible={state.columns.map((c) => c.id)}
+            />
             {canCreate ? <span className="contents max-md:hidden">{create}</span> : null}
           </>
         }
@@ -117,6 +145,31 @@ export function CustomersPage() {
       <CustomerFilters q={text} onSearch={setText} filters={filters} onChange={state.setFilters} />
       {customers.error && !customers.data ? (
         <LoadError error={customers.error} retry={customers.refetch} />
+      ) : groupBy ? (
+        <GroupedTable
+          path="customers"
+          query={{ ...query, sort: undefined }}
+          groupBy={groupBy}
+          field={fields.find((f) => f.field === groupBy)}
+          label={groupBy === 'kind' ? (key) => t(`kinds.${key}`) : undefined}
+        >
+          {(key) => (
+            <CustomerGroupRows
+              query={
+                groupBy === 'kind'
+                  ? { ...query, kind: key as 'company' | 'person' }
+                  : { ...query, filters: [...(query.filters ?? []), groupFilter(groupBy, key)] }
+              }
+              view={state.columns}
+              onViewChange={state.setColumns}
+              onSortChange={(next) => state.setSort(next)}
+              onOpen={(id) => {
+                if (window.matchMedia('(max-width: 767px)').matches) router.push(customerHref(id));
+                else set({ open: id });
+              }}
+            />
+          )}
+        </GroupedTable>
       ) : (
         <DataTable<CustomerRow>
           caption={t('title')}
@@ -199,5 +252,56 @@ export function CustomersPage() {
         />
       ) : null}
     </div>
+  );
+}
+
+/** Filas de un grupo de la tabla agrupada. */
+function CustomerGroupRows({
+  query,
+  view,
+  onViewChange,
+  onSortChange,
+  onOpen,
+}: {
+  query: ListQuery;
+  view: TableColumn[];
+  onViewChange: (view: TableColumn[]) => void;
+  onSortChange: (sort: Sort[]) => void;
+  onOpen: (id: string) => void;
+}) {
+  const t = useTranslations('customers');
+  const customers = useCustomers(query);
+  const pages = customers.data?.pages;
+  const rows = useMemo(() => pages?.flatMap((p) => p.items) ?? [], [pages]);
+  const refs = useMemo(
+    () =>
+      (pages ?? []).reduce(
+        (all, p) => ({
+          members: { ...all.members, ...p.refs.members },
+          customers: { ...all.customers, ...p.refs.customers },
+        }),
+        NO_REFS,
+      ),
+    [pages],
+  );
+  const columns = useColumns(refs);
+  return (
+    <DataTable<CustomerRow>
+      caption={t('title')}
+      columns={columns}
+      data={rows}
+      getRowId={(r) => r.id}
+      loading={customers.isPending}
+      view={view}
+      onViewChange={onViewChange}
+      sort={query.sort ?? []}
+      onSortChange={(next) => onSortChange(next as Sort[])}
+      onRowClick={(r) => onOpen(r.id)}
+      bulkActions={(selected, clear) => <BulkActions rows={selected} clear={clear} />}
+      hasMore={customers.hasNextPage}
+      loadingMore={customers.isFetchingNextPage}
+      onLoadMore={() => void customers.fetchNextPage()}
+      empty={null}
+    />
   );
 }

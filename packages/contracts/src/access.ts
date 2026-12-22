@@ -120,6 +120,12 @@ const special = {
   'settings.pipelines.manage': flag('settings'),
   'settings.proposals.manage': flag('settings'),
   'settings.fields.manage': flag('settings'),
+  /** Vistas de organización y por defecto por rol; vistas de cualquier equipo (E8). */
+  'settings.views.manage': flag('settings'),
+  /** Pipeline de renovaciones, días de aviso y reglas de salud (E9). */
+  'settings.renewals.manage': flag('settings', undefined, 'crm.renewals'),
+  /** Seguimiento de aperturas y clics (D15) y plantillas de correo compartidas (E10). */
+  'settings.communication.manage': flag('settings', undefined, 'crm.communication'),
 } satisfies Record<string, PermissionDefinition>;
 
 export type PermissionKey =

@@ -1,7 +1,8 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import type { Clock } from '@crm/shared';
 import { CLOCK } from '../../../core/clock/clock';
 import { requestContext } from '../../../core/context/request-context';
+import { SecurityEvents } from '../../../core/security/security-events';
 import { SECURITY_EVENT_GATEWAY, type SecurityEventGateway } from '../ports';
 
 /**
@@ -9,15 +10,20 @@ import { SECURITY_EVENT_GATEWAY, type SecurityEventGateway } from '../ports';
  * existe: el adaptador de desarrollo sólo los registra. Nunca interrumpe la operación que lo origina.
  */
 @Injectable()
-export class SecurityEventReporter {
+export class SecurityEventReporter implements OnModuleInit {
   private readonly logger = new Logger(SecurityEventReporter.name);
 
   constructor(
     @Inject(SECURITY_EVENT_GATEWAY) private readonly gateway: SecurityEventGateway,
     @Inject(CLOCK) private readonly clock: Clock,
+    private readonly events: SecurityEvents,
   ) {}
 
-  async report(type: string, data: Record<string, unknown> = {}): Promise<void> {
+  onModuleInit(): void {
+    this.events.register((type, data) => this.report(type, data));
+  }
+
+  private async report(type: string, data: Record<string, unknown>): Promise<void> {
     const ctx = requestContext.get();
     if (!ctx?.platformOrgId) return;
     await this.gateway

@@ -38,7 +38,9 @@
     "orderedList": "Lista numerada",
     "link": "Enlace",
     "linkUrl": "Dirección del enlace",
-    "more": "Más acciones"
+    "more": "Más acciones",
+    "or": "o",
+    "addAlternative": "Agregar alternativa a {filter}"
   },
   "common": {
     "save": "Guardar cambios",
@@ -89,7 +91,9 @@
       "opportunities": "Ventas",
       "activities": "Agenda"
     },
-    "overdue": "{count, plural, one {# vencida} other {# vencidas}}"
+    "overdue": "{count, plural, one {# vencida} other {# vencidas}}",
+    "pinnedViews": "Vistas fijadas",
+    "renewals": "Servicios y renovaciones"
   },
   "header": {
     "search": "Buscar o ejecutar…",
@@ -130,7 +134,29 @@
     "emptyBody": "Tu resumen aparecerá aquí cuando estén disponibles los módulos comerciales.",
     "setupTitle": "Configuración del CRM",
     "agenda": "Tu agenda",
-    "openAgenda": "Abrir agenda"
+    "openAgenda": "Abrir agenda",
+    "line": "{today, plural, =0 {No tienes actividades hoy} one {Tienes # actividad hoy} other {Tienes # actividades hoy}}, {overdue, plural, =0 {ninguna vencida} one {# vencida} other {# vencidas}} y {stalled, plural, =0 {ninguna oportunidad estancada} one {# oportunidad estancada por {amount}} other {# oportunidades estancadas por {amount}}}.",
+    "widgets": {
+      "kpis": "Indicadores",
+      "evolution": "Evolución comercial",
+      "distribution": "Distribución del pipeline",
+      "agenda": "Próximas actividades",
+      "overdue": "Pendientes y vencidas",
+      "stalled": "Oportunidades estancadas",
+      "proposals": "Propuestas pendientes",
+      "leads": "Leads",
+      "health": "Salud de la configuración",
+      "renewals": "Renovaciones"
+    },
+    "customize": "Personalizar",
+    "customizeTitle": "Personalizar Inicio",
+    "customizeHint": "Elige qué bloques ver y en qué orden.",
+    "moveUp": "Subir {name}",
+    "moveDown": "Bajar {name}",
+    "reset": "Restablecer",
+    "saved": "Inicio actualizado",
+    "owner": "Ver vendedor",
+    "noReports": "Tu rol no incluye reportes: aquí verás tu agenda."
   },
   "module": {
     "emptyTitle": "Este módulo aún no está disponible",
@@ -272,7 +298,27 @@
     "deleted": "El registro fue eliminado.",
     "duplicate": "Ya existe.",
     "edit_prices": "No tienes permiso para cambiar precios de lista.",
-    "no_price": "Este producto no tiene precio vigente en la lista."
+    "no_price": "Este producto no tiene precio vigente en la lista.",
+    "already_loaded": "Ya hay datos de demostración cargados.",
+    "base_currency_required": "Define la moneda base antes de continuar.",
+    "demo_in_use": "Hay registros reales que dependen de datos de demostración (por ejemplo, oportunidades o propuestas sobre clientes de demostración). Elimínalos antes de quitar la demostración.",
+    "required_fields": "Faltan campos obligatorios para este cambio.",
+    "sensitive_not_allowed": "Un campo sensible no puede ser obligatorio.",
+    "not_shared": "Sólo una vista de la organización puede ser predeterminada.",
+    "too_many": "Alcanzaste el máximo permitido.",
+    "overlaps": "Se superpone con otro período del servicio.",
+    "required_for_automatic": "La renovación automática necesita una duración.",
+    "not_won": "La oportunidad tiene que estar ganada.",
+    "other_customer": "La oportunidad es de otro cliente.",
+    "other_opportunity": "La línea es de otra oportunidad.",
+    "has_live_services": "Tiene servicios vigentes. Dalos de baja antes de enviarlo a la papelera.",
+    "renewal_decided": "La renovación ya se decidió desde esta oportunidad: no se puede reabrir.",
+    "next_term_in_use": "El período siguiente ya está en gestión: no se puede deshacer.",
+    "not_customer": "Sólo los clientes tienen salud.",
+    "in_progress": "La renovación está en gestión: se decide desde su oportunidad.",
+    "renewed": "La renovación ya se decidió.",
+    "not_renewed": "La renovación ya se decidió.",
+    "upcoming": "La renovación todavía no se decidió."
   },
   "scopes": {
     "none": "Ninguno",
@@ -359,6 +405,12 @@
         },
         "fields": {
           "manage": "Configurar campos personalizados"
+        },
+        "views": {
+          "manage": "Publicar vistas de la organización y elegir las predeterminadas"
+        },
+        "renewals": {
+          "manage": "Configurar renovaciones y salud del cliente"
         }
       }
     }
@@ -558,7 +610,8 @@
         "pipeline": "Pipeline",
         "activity_template": "Plantilla de actividad",
         "export": "Exportación",
-        "import": "Importación"
+        "import": "Importación",
+        "service": "Servicio contratado"
       },
       "detail": {
         "action": "Código de acción",
@@ -570,6 +623,35 @@
       },
       "empty": "Todavía no hay registros de auditoría",
       "emptyFiltered": "Ningún registro coincide con los filtros"
+    },
+    "imports": "Importaciones",
+    "requirements": "Campos obligatorios",
+    "forms": "Formularios",
+    "sharedViews": "Vistas compartidas",
+    "sectorPackages": "Paquetes de sector",
+    "renewals": "Renovaciones y salud",
+    "renewalsPage": {
+      "title": "Renovaciones y salud del cliente",
+      "description": "Pipeline de las renovaciones, aviso de vencimiento y reglas de salud.",
+      "renewalsSection": "Renovaciones",
+      "pipeline": "Pipeline de renovaciones",
+      "pipelineHint": "Donde se crean las oportunidades de renovación.",
+      "defaultPipeline": "El pipeline predeterminado",
+      "noticeDays": "Aviso por defecto (días antes del vencimiento)",
+      "noticeHint": "Cada servicio puede tener su propio aviso.",
+      "healthSection": "Salud del cliente",
+      "healthHint": "Si se cumplen varias reglas, gana \"En riesgo\". La salud se recalcula cada día y con cada cambio relevante.",
+      "rules": {
+        "atRiskNoInteractionDays": "En riesgo: días sin interacción con un servicio vigente",
+        "overdueRenewalGraceDays": "En riesgo: días de gracia de una renovación vencida sin gestionar",
+        "activeWonMonths": "Activo: meses desde la última venta ganada"
+      },
+      "rulesHint": {
+        "atRiskNoInteractionDays": "Cuenta actividades realizadas, notas y correos.",
+        "overdueRenewalGraceDays": "0: desde el día siguiente al vencimiento.",
+        "activeWonMonths": "También marca como ex cliente a quien tuvo servicios, ya no tiene ninguno vigente y no ganó ventas en ese plazo."
+      },
+      "saved": "Se guardó la configuración de renovaciones"
     }
   },
   "organization": {
@@ -800,7 +882,28 @@
     "saved": "Vista guardada",
     "deleted": "Vista eliminada",
     "deleteTitle": "¿Eliminar la vista {name}?",
-    "deleteBody": "Los registros no cambian."
+    "deleteBody": "Los registros no cambian.",
+    "ofTeam": "Del equipo",
+    "ofOrg": "De la organización",
+    "roleDefault": "predeterminada",
+    "pin": "Fijar en la navegación",
+    "unpin": "Quitar de la navegación",
+    "pinned": "Vista fijada en la navegación",
+    "unpinned": "Vista quitada de la navegación",
+    "edit": "Editar vista",
+    "deleteShared": "Deja de estar disponible para quienes la usan. Los registros no cambian.",
+    "visibility": "Quién la ve",
+    "team": "Equipo",
+    "visibilities": {
+      "private": "Sólo yo",
+      "team": "Un equipo",
+      "org": "Toda la organización"
+    },
+    "visibilityHint": {
+      "private": "Sólo aparece en tus vistas.",
+      "team": "La ven los miembros del equipo; sólo quienes la publican pueden cambiarla.",
+      "org": "La ve toda la organización y puede ser la predeterminada de un rol."
+    }
   },
   "customers": {
     "title": "Clientes y contactos",
@@ -820,7 +923,8 @@
       "history": "Historial",
       "data": "Datos",
       "opportunities": "Oportunidades",
-      "proposals": "Propuestas"
+      "proposals": "Propuestas",
+      "services": "Servicios"
     },
     "search": "Buscar en la vista",
     "searchPlaceholder": "Buscar por nombre, correo o teléfono",
@@ -1092,7 +1196,12 @@
       "proposal_accepted": "{actor} registró la aceptación de la propuesta {number}",
       "proposal_declined": "{actor} registró el rechazo de la propuesta {number}",
       "proposal_withdrawn": "{actor} retiró la propuesta {number}",
-      "proposal_expired": "Venció la propuesta {number}"
+      "proposal_expired": "Venció la propuesta {number}",
+      "service_added": "{actor} registró el servicio {name}",
+      "service_renewed": "{actor} renovó {name} hasta el {date}",
+      "service_renewed_auto": "{name} se renovó automáticamente hasta el {date}",
+      "service_not_renewed": "{actor} marcó {name} como no renovado ({reason})",
+      "service_cancelled": "{actor} dio de baja {name} ({reason})"
     }
   },
   "files": {
@@ -1240,7 +1349,38 @@
       "lead_transferred": "transfirió el lead",
       "lead_converted": "convirtió el lead",
       "lead_deleted": "lo envió a la papelera",
-      "lead_restored": "lo recuperó"
+      "lead_restored": "lo recuperó",
+      "export_created": "Exportó datos",
+      "export_large": "Hizo una exportación grande",
+      "access_denied_repeatedly": "Acumuló accesos denegados",
+      "import_completed": "Importó datos",
+      "import_failed": "Falló una importación",
+      "import_cancelled": "Detuvo una importación",
+      "import_reverted": "Deshizo una importación",
+      "report_exported": "Exportó datos de un reporte",
+      "onboarding_template_applied": "Aplicó una plantilla sectorial",
+      "onboarding_demo_loaded": "Cargó datos de demostración",
+      "onboarding_demo_removed": "Quitó los datos de demostración",
+      "onboarding_completed": "Terminó el asistente de configuración",
+      "view_created": "Vista compartida creada",
+      "view_updated": "Vista compartida actualizada",
+      "view_deleted": "Vista compartida eliminada",
+      "view_role_default_set": "Vista predeterminada de rol cambiada",
+      "field_requirement_updated": "Campos obligatorios actualizados",
+      "form_layout_updated": "Formulario actualizado",
+      "form_layout_reset": "Formulario restablecido",
+      "service_created": "registró el servicio",
+      "service_updated": "modificó el servicio",
+      "service_cancelled": "dio de baja el servicio",
+      "service_deleted": "lo envió a la papelera",
+      "service_restored": "lo recuperó",
+      "service_purged": "lo eliminó definitivamente",
+      "service_renewed": "renovó el servicio",
+      "service_not_renewed": "lo marcó como no renovado",
+      "renewal_started": "inició la renovación",
+      "party_health_set": "ajustó la salud del cliente",
+      "health_rules_updated": "cambió las reglas de salud",
+      "renewal_settings_updated": "cambió la configuración de renovaciones"
     }
   },
   "sharing": {
@@ -1668,7 +1808,12 @@
       "team_opportunity_lost": "{count, plural, one {{owner} perdió: {name}} other {Tu equipo perdió # oportunidades}}",
       "proposal_approval_requested": "{count, plural, one {{actor} pidió tu aprobación: {name}} other {# propuestas esperan tu aprobación}}",
       "proposal_approved": "{count, plural, one {{actor} aprobó {name}} other {Se aprobaron # propuestas}}",
-      "proposal_changes_requested": "{count, plural, one {{actor} pidió cambios en {name}} other {Pidieron cambios en # propuestas}}"
+      "proposal_changes_requested": "{count, plural, one {{actor} pidió cambios en {name}} other {Pidieron cambios en # propuestas}}",
+      "import_finished": "Terminó la importación de «{name}»",
+      "import_failed": "La importación de «{name}» no pudo terminar",
+      "import_reverted": "Se deshizo la importación de «{name}»",
+      "renewal_due": "{count, plural, one {Vence el {date}: {name}} other {Vencen # servicios}}",
+      "renewal_auto_renewed": "Se renovó automáticamente hasta el {date}: {name}"
     },
     "email": {
       "open": "Abrir en el CRM",
@@ -1687,7 +1832,10 @@
       "opportunity_stalled": "Se estanca una oportunidad mía",
       "team_opportunity_closed": "Se gana o se pierde una oportunidad de mi equipo",
       "proposal_approval_requested": "Me piden aprobar una propuesta",
-      "proposal_approval_decided": "Aprueban o piden cambios en una propuesta mía"
+      "proposal_approval_decided": "Aprueban o piden cambios en una propuesta mía",
+      "import_finished": "Termina una importación mía",
+      "renewal_due": "Se acerca el vencimiento de un servicio mío",
+      "renewal_auto_renewed": "Se renueva automáticamente un servicio mío"
     },
     "typeHints": {
       "record_assigned": "Una empresa o persona pasa a estar a tu cargo.",
@@ -1793,7 +1941,10 @@
       "city": "Ciudad",
       "tags": "Etiquetas",
       "countryCode": "País",
-      "statusChangedAt": "Cambio de estado"
+      "statusChangedAt": "Cambio de estado",
+      "convertedAt": "Fecha de conversión",
+      "disqualifiedAt": "Fecha de descarte",
+      "disqualifyReasonId": "Motivo de descarte"
     },
     "fields": {
       "name": "Nombre y apellido",
@@ -1845,7 +1996,8 @@
       "distributeTitle": "Repartir {count, plural, one {# lead} other {# leads}}",
       "distributeBody": "Se reparten en partes iguales, en el orden del listado, entre las personas que elijas.",
       "distributeAction": "Repartir entre {people} personas",
-      "addMember": "Agregar persona"
+      "addMember": "Agregar persona",
+      "failedRequired": "{count, plural, one {A # le faltan campos obligatorios.} other {A # les faltan campos obligatorios.}}"
     },
     "disqualify": "Descartar",
     "disqualifyTitle": "Descartar {count, plural, one {lead} other {# leads}}",
@@ -2050,7 +2202,8 @@
       "tagsTitle": "Etiquetas de {count, plural, one {# oportunidad} other {# oportunidades}}",
       "addTags": "Agregar",
       "removeTags": "Quitar",
-      "apply": "Aplicar a {count, plural, one {# oportunidad} other {# oportunidades}}"
+      "apply": "Aplicar a {count, plural, one {# oportunidad} other {# oportunidades}}",
+      "failedRequired": "{count, plural, one {A # le faltan campos obligatorios.} other {A # les faltan campos obligatorios.}}"
     },
     "close": {
       "openActivities": "Actividades pendientes vinculadas",
@@ -2158,7 +2311,8 @@
       "total": "Total",
       "pastNote": "Comprometido y Pipeline no se muestran en períodos pasados: no se guardan fotos de cómo estaba el pipeline.",
       "quarterLabel": "T{quarter} {year} (fiscal)"
-    }
+    },
+    "renewalOf": "Renovación del período que vence el {date}:"
   },
   "pipelines": {
     "description": "Etapas de venta de cada pipeline: su orden, probabilidad y cuándo se considera estancada una oportunidad.",
@@ -2651,6 +2805,1232 @@
       "signatureCustomer": "Firma y aclaración del cliente",
       "signatureDate": "Fecha",
       "draft": "Borrador"
+    }
+  },
+  "exchange": {
+    "export": "Exportar",
+    "exportTitle": "Exportar {entity}",
+    "exportHint": "Incluye las filas que ves con los filtros actuales. El archivo se puede descargar durante 24 horas.",
+    "tooLarge": "Son más de 5.000 filas. Ajusta los filtros o pide el permiso de exportaciones grandes a un administrador.",
+    "format": "Formato",
+    "formats": {
+      "xlsx": "Excel (XLSX)",
+      "csv": "CSV"
+    },
+    "columnsTitle": "Columnas",
+    "all": "Todas",
+    "onlyVisible": "Las del listado",
+    "recent": "Tus exportaciones recientes",
+    "rows": "{count, plural, one {# fila} other {# filas}}",
+    "download": "Descargar",
+    "statuses": {
+      "queued": "En cola",
+      "running": "Generando…",
+      "ready": "Lista",
+      "failed": "Falló",
+      "expired": "Vencida"
+    },
+    "errors": {
+      "too_many_rows": "Supera las 100.000 filas",
+      "forbidden": "Ya no tienes permiso",
+      "failed": "No se pudo generar"
+    },
+    "entities": {
+      "customers": "Clientes y contactos",
+      "leads": "Leads",
+      "opportunities": "Oportunidades",
+      "proposals": "Propuestas",
+      "activities": "Actividades",
+      "products": "Productos",
+      "audit": "Auditoría"
+    },
+    "columns": {
+      "firstContactedAt": "Primer contacto",
+      "pipeline": "Pipeline",
+      "status": "Estado",
+      "amountBase": "Importe en moneda base",
+      "currency": "Moneda",
+      "entityId": "Id. del registro"
+    },
+    "import": {
+      "title": "Importaciones",
+      "subtitle": "Carga empresas, personas, leads, oportunidades y actividades desde una planilla.",
+      "new": "Importar",
+      "newTitle": "Nueva importación",
+      "empty": "Todavía no hay importaciones",
+      "emptyBody": "Trae tu base desde Excel o CSV. Antes de guardar nada verás qué se va a crear y qué hay que corregir.",
+      "entity": "Qué vas a importar",
+      "entities": {
+        "companies": "Empresas",
+        "people": "Personas",
+        "leads": "Leads",
+        "opportunities": "Oportunidades",
+        "activities": "Actividades"
+      },
+      "file": "Archivo",
+      "fileHint": "Excel (.xlsx) o CSV, hasta 50.000 filas y 25 MB. La primera fila debe tener los nombres de las columnas.",
+      "choose": "Elegir archivo",
+      "drop": "Arrastra el archivo aquí",
+      "badFile": "Elige un archivo .xlsx o .csv de hasta 25 MB.",
+      "sample": "Descargar plantilla de ejemplo",
+      "continue": "Continuar",
+      "back": "Volver al mapeo",
+      "steps": {
+        "file": "Archivo",
+        "mapping": "Columnas",
+        "review": "Revisión",
+        "result": "Resultado"
+      },
+      "progress": {
+        "analyzing": "Leyendo el archivo…",
+        "validating": "Validando las filas…",
+        "running": "Importando…",
+        "reverting": "Deshaciendo la importación…",
+        "hint": "Puedes salir de esta página: te avisaremos al terminar.",
+        "done": "{done} de {total} filas"
+      },
+      "sheet": "Hoja",
+      "sheetOption": "{name} ({count, plural, one {# fila} other {# filas}})",
+      "noRows": "Esta hoja no tiene datos. Elige otra.",
+      "mappingTitle": "Vincula las columnas con los campos del CRM",
+      "mappingHint": "Sugerimos los vínculos por el nombre de cada columna. Las columnas sin campo no se importan.",
+      "column": "Columna del archivo",
+      "example": "Ejemplos",
+      "field": "Campo del CRM",
+      "skipColumn": "No importar",
+      "missingFields": "Falta vincular: {fields}",
+      "nameFields": "Nombre y apellido",
+      "matchValues": "Vincular valores",
+      "matchValuesTitle": "Valores de «{column}»",
+      "matchValuesHint": "Los que coinciden por nombre ya están vinculados.",
+      "automatic": "Por nombre",
+      "dateFormat": "Formato de fecha",
+      "dateFormats": {
+        "dmy": "Día/mes/año",
+        "mdy": "Mes/día/año",
+        "ymd": "Año/mes/día"
+      },
+      "decimal": "Separador decimal",
+      "decimals": {
+        "comma": "Coma (1.234,50)",
+        "point": "Punto (1,234.50)"
+      },
+      "duplicatesTitle": "Registros que ya existen",
+      "matchBy": "Reconocerlos por",
+      "noMatch": "No buscar coincidencias",
+      "matchKeys": {
+        "email": "Correo",
+        "domain": "Dominio web",
+        "taxId": "Identificación fiscal",
+        "externalId": "ID externo",
+        "id": "ID del CRM"
+      },
+      "strategy": "Qué hacer",
+      "strategies": {
+        "create": "Crear sólo los nuevos",
+        "update": "Actualizar sólo los existentes",
+        "both": "Crear y actualizar"
+      },
+      "skipEmpty": "Una celda vacía no borra el dato actual",
+      "templates": "Mapeos guardados",
+      "applyTemplate": "Usar un mapeo guardado",
+      "saveTemplate": "Guardar este mapeo",
+      "templateName": "Nombre del mapeo",
+      "templateSaved": "Mapeo guardado",
+      "deleteTemplate": "Eliminar mapeo",
+      "validate": "Validar",
+      "reviewTitle": "Revisa antes de importar",
+      "reviewHint": "Todavía no se guardó nada. Corrige los valores aquí o sigue: las filas con errores no se importan.",
+      "counts": {
+        "total": "Filas",
+        "pending": "Pendientes",
+        "create": "Se crean",
+        "update": "Se actualizan",
+        "invalid": "Con errores",
+        "skipped": "Omitidas",
+        "created": "Creados",
+        "updated": "Actualizados",
+        "failed": "No se pudieron guardar",
+        "reverted": "Eliminados al deshacer"
+      },
+      "rowStatuses": {
+        "pending": "Pendiente",
+        "create": "Se crea",
+        "update": "Se actualiza",
+        "invalid": "Con errores",
+        "skipped": "Omitida",
+        "created": "Creado",
+        "updated": "Actualizado",
+        "failed": "No se guardó",
+        "reverted": "Eliminado"
+      },
+      "allRows": "Todas",
+      "noRowsWithStatus": "No hay filas en este estado",
+      "more": "Ver más filas",
+      "fix": "Corregir",
+      "fixTitle": "Corregir la fila {row}",
+      "optionsTitle": "Opciones",
+      "defaultOwner": "Responsable por defecto",
+      "defaultOwnerHint": "Para las filas sin responsable en el archivo.",
+      "defaultTeam": "Equipo por defecto",
+      "noTeam": "Sin equipo",
+      "tag": "Etiqueta de la importación",
+      "tagHint": "Se agrega a todos los registros para que puedas encontrarlos después. Déjala vacía si no la necesitas.",
+      "tagDefault": "Importación {date}",
+      "run": "Importar {count, plural, one {# fila} other {# filas}}",
+      "stop": "Detener",
+      "stopTitle": "¿Detener la importación?",
+      "stopBody": "Lo que ya se importó queda guardado. Las demás filas no se importan.",
+      "discard": "Descartar",
+      "discardTitle": "¿Descartar esta importación?",
+      "discardBody": "No se guardó ningún registro.",
+      "statuses": {
+        "uploading": "Subiendo",
+        "analyzing": "Leyendo el archivo",
+        "mapping": "Falta vincular columnas",
+        "validating": "Validando",
+        "ready": "Lista para importar",
+        "running": "Importando",
+        "completed": "Terminada",
+        "failed": "Falló",
+        "cancelled": "Cancelada",
+        "reverting": "Deshaciendo",
+        "reverted": "Deshecha"
+      },
+      "result": {
+        "completed": "La importación terminó",
+        "cancelled": "La importación se canceló",
+        "failed": "La importación no pudo terminar",
+        "reverted": "La importación se deshizo"
+      },
+      "kept": "{count, plural, one {# registro se conservó} other {# registros se conservaron}} porque alguien lo modificó después.",
+      "viewRecords": "Ver los registros",
+      "downloadErrors": "Descargar reporte de errores",
+      "undo": "Deshacer importación",
+      "undoTitle": "¿Deshacer esta importación?",
+      "undoBody": "Se enviarán a la papelera los registros que creó y que nadie modificó después. Los actualizados conservan sus cambios.",
+      "undoUntil": "Puedes deshacerla hasta el {date}.",
+      "rowsPurged": "El detalle de filas se borra a los 30 días.",
+      "by": "Importada por",
+      "date": "Fecha",
+      "status": "Estado",
+      "resultColumn": "Resultado",
+      "summary": "{created} creados · {updated} actualizados · {failed} sin guardar",
+      "rowNumber": "Fila",
+      "reason": "Motivo",
+      "errorSheet": "Errores de importación",
+      "fields": {
+        "externalId": "ID externo",
+        "id": "ID del CRM",
+        "line1": "Dirección",
+        "region": "Provincia o región",
+        "postalCode": "Código postal",
+        "fullName": "Nombre y apellido",
+        "company": "Empresa",
+        "customer": "Cliente",
+        "lead": "Lead",
+        "opportunity": "Oportunidad"
+      },
+      "errors": {
+        "unreadable": "No pudimos leer el archivo. Guárdalo de nuevo como .xlsx o .csv.",
+        "empty_file": "El archivo no tiene filas con datos.",
+        "too_many_rows": "El archivo supera las 50.000 filas. Divídelo en partes.",
+        "too_many_columns": "El archivo supera las 200 columnas.",
+        "infected": "El archivo contiene un virus y se rechazó.",
+        "missing": "El archivo ya no está disponible.",
+        "unexpected": "Ocurrió un error inesperado.",
+        "invalid_option": "No coincide con ninguna opción",
+        "invalid_country": "No reconocemos ese país",
+        "invalid_number": "No es un número con el formato elegido",
+        "invalid_date": "No es una fecha con el formato elegido",
+        "invalid_amount": "No es un importe válido",
+        "member_not_found": "No hay un usuario activo con ese correo o nombre",
+        "company_not_found": "No encontramos esa empresa",
+        "customer_not_found": "No encontramos ese cliente",
+        "lead_not_found": "No encontramos ese lead",
+        "opportunity_not_found": "No encontramos esa oportunidad",
+        "ambiguous": "Coincide con más de un registro",
+        "repeated_in_file": "Repetida en el archivo",
+        "already_exists": "Ya existe",
+        "no_match": "No existe en el CRM",
+        "not_editable": "No tienes permiso para modificar ese registro",
+        "not_allowed": "No tienes permiso para asignar este valor",
+        "other_pipeline": "La etapa es de otro pipeline",
+        "name_required": "Falta el nombre",
+        "conflict": "El registro cambió mientras se importaba",
+        "kept_modified": "Se conservó porque alguien lo modificó después",
+        "nothing_to_import": "No hay filas para importar.",
+        "not_mapped": "Vincula una columna con ese dato."
+      }
+    }
+  },
+  "reports": {
+    "title": "Reportes",
+    "subtitle": "Cifras calculadas sobre los registros que puedes ver.",
+    "sections": {
+      "summary": "Resumen comercial",
+      "pipeline": "Pipeline y conversión",
+      "performance": "Rendimiento",
+      "activity": "Actividad",
+      "losses": "Pérdidas y descartes",
+      "renewals": "Renovaciones y salud"
+    },
+    "section": "Sección",
+    "blocks": {
+      "kpis": "Indicadores",
+      "evolution": "Evolución",
+      "funnel": "Pipeline por etapa",
+      "proposals": "Propuestas",
+      "stages": "Etapas del pipeline",
+      "risk": "Riesgo y pronóstico",
+      "velocity": "Velocidad",
+      "leads": "Leads",
+      "ranking": "Rendimiento",
+      "breakdown": "Detalle",
+      "health": "Salud de clientes"
+    },
+    "tables": {
+      "funnel": "Pipeline por etapa",
+      "distribution": "Pipeline por etapa",
+      "stages": "Etapas del pipeline",
+      "bySource": "Conversión por fuente",
+      "ranking": "Ranking",
+      "byType": "Por tipo",
+      "byOwner": "Por responsable",
+      "byOutcome": "Por resultado",
+      "lostByReason": "Pérdidas por motivo",
+      "lostByStage": "Pérdidas por etapa",
+      "lostByOwner": "Pérdidas por responsable",
+      "disqualifiedByReason": "Descartes por motivo",
+      "overdueBy": "Vencidas",
+      "stalledTop": "Estancadas con más importe",
+      "health": "Clientes por salud",
+      "renewalsUpcoming": "Próximos vencimientos"
+    },
+    "columns": {
+      "count": "Cantidad",
+      "amount": "Importe",
+      "days": "Días en la etapa",
+      "K04_previous": "Ganado (período anterior)",
+      "daysToDue": "Días al vencimiento",
+      "current": "Ahora",
+      "previous": "Período anterior"
+    },
+    "series": {
+      "won": "Ganado",
+      "created": "Creado",
+      "current": "Este período",
+      "previousYear": "Año anterior",
+      "other": "Otros"
+    },
+    "activityTypes": {
+      "call": "Llamadas",
+      "meeting": "Reuniones",
+      "email": "Correos",
+      "task": "Tareas"
+    },
+    "none": "Sin valor",
+    "noOwner": "Sin responsable",
+    "noTeam": "Sin equipo",
+    "inactive": "sin acceso",
+    "notes": {
+      "small_sample": "Muestra pequeña",
+      "no_closures": "Sin cierres",
+      "no_history": "Sin dato histórico",
+      "no_comparable": "Sin dato comparable",
+      "stale_rate": "Tasa de cambio desactualizada",
+      "live": "En vivo",
+      "not_filterable": "No admite los filtros aplicados"
+    },
+    "change": {
+      "new": "Nuevo",
+      "vsPrevious": "contra {from} – {to}",
+      "pp": "{value} pp"
+    },
+    "detail": {
+      "amount": "Importe: {value}",
+      "average": "Promedio: {value}",
+      "openShare": "{value} sigue abierto",
+      "contactedShare": "{value} contactado",
+      "overdue": "{value} con actividad vencida",
+      "total": "{value} sin contactar en total",
+      "expiring": "{value} vencen en 7 días",
+      "oldestDays": "La más antigua espera hace {value} días",
+      "rescheduledShare": "{value} reprogramadas",
+      "won": "Ganado: {value}",
+      "weighted": "Abierto ponderado: {value}",
+      "withAccess": "{active} de {withAccess} usuarios",
+      "quality": "Sin importe: {withoutAmount} · Sin cierre estimado: {withoutDate} · Sin tasa: {withoutRate} · Tasa desactualizada: {staleRate} · A cargo de usuarios sin acceso: {orphaned}",
+      "services": "{value} servicios",
+      "overdueRenewals": "{value} vencidas sin decidir",
+      "pendingRenewals": "{value} sin decidir",
+      "renewed": "{value} renovaciones"
+    },
+    "excluded": "{count, plural, one {# registro excluido} other {# registros excluidos}}",
+    "sample": "{count, plural, one {# caso} other {# casos}}",
+    "open": "Ver registros",
+    "scope": {
+      "own": "Datos de tu alcance: tus registros",
+      "team": "Datos de tu alcance: tu equipo",
+      "org": "Datos de tu alcance: toda la organización"
+    },
+    "conversion": "Importes convertidos a {currency} con la tasa vigente; lo cerrado, con la del cierre.",
+    "noCurrency": "Define la moneda base para ver importes.",
+    "staleRate": "Alguna tasa de cambio tiene más de 31 días.",
+    "filters": {
+      "period": "Período",
+      "presets": {
+        "this_week": "Esta semana",
+        "this_month": "Este mes",
+        "this_quarter": "Este trimestre",
+        "this_year": "Este año",
+        "last_30": "Últimos 30 días",
+        "last_90": "Últimos 90 días",
+        "custom": "Personalizado"
+      },
+      "from": "Desde",
+      "to": "Hasta",
+      "compare": "Comparar con",
+      "compares": {
+        "previous": "Período anterior",
+        "year": "Mismo período del año anterior",
+        "none": "Sin comparar"
+      },
+      "team": "Equipo",
+      "owner": "Vendedor",
+      "pipeline": "Pipeline",
+      "dealType": "Tipo",
+      "source": "Fuente",
+      "groupBy": "Agrupar por",
+      "groups": {
+        "owner": "Vendedor",
+        "team": "Equipo"
+      },
+      "all": "Todos",
+      "clear": "Quitar filtros"
+    },
+    "inProgress": "Período en curso: se compara con el mismo tramo del período anterior.",
+    "table": "Ver tabla",
+    "chart": "Ver gráfico",
+    "export": "Exportar datos",
+    "exportCsv": "CSV",
+    "exportXlsx": "Excel (XLSX)",
+    "exportFailed": "No se pudo exportar.",
+    "bucket": "Período",
+    "empty": "No hay datos para este período.",
+    "noPipeline": "No hay pipelines activos.",
+    "performanceDenied": "Ver el rendimiento del equipo requiere el permiso correspondiente.",
+    "metrics": {
+      "K01": {
+        "name": "Pipeline abierto",
+        "help": "Valor de las oportunidades abiertas a la fecha de corte, en moneda base."
+      },
+      "K02": {
+        "name": "Oportunidades abiertas",
+        "help": "Cantidad de oportunidades abiertas, con o sin importe."
+      },
+      "K03": {
+        "name": "Pipeline ponderado",
+        "help": "Pipeline abierto multiplicado por la probabilidad de cada oportunidad."
+      },
+      "K04": {
+        "name": "Ganado en el período",
+        "help": "Importe de las oportunidades ganadas en el período, congelado al cerrar."
+      },
+      "K05": {
+        "name": "Oportunidades ganadas",
+        "help": "Cantidad de oportunidades ganadas en el período."
+      },
+      "K06": {
+        "name": "Oportunidades perdidas",
+        "help": "Cantidad de oportunidades perdidas en el período."
+      },
+      "K07": {
+        "name": "Tasa de éxito (cantidad)",
+        "help": "Ganadas sobre ganadas y perdidas del período."
+      },
+      "K07b": {
+        "name": "Tasa de éxito (importe)",
+        "help": "Importe ganado sobre importe ganado y perdido del período."
+      },
+      "K08": {
+        "name": "Ticket medio ganado",
+        "help": "Importe ganado dividido por las ganadas con importe."
+      },
+      "K09": {
+        "name": "Ciclo de venta",
+        "help": "Mediana de días entre la creación y el cierre ganado."
+      },
+      "K10": {
+        "name": "Oportunidades creadas",
+        "help": "Oportunidades creadas en el período, en cualquier estado."
+      },
+      "K11": {
+        "name": "Conversión de creadas",
+        "help": "De las creadas en el período, cuántas se ganaron hasta hoy."
+      },
+      "K12": {
+        "name": "Estancadas",
+        "help": "Abiertas que superaron los días máximos de su etapa."
+      },
+      "K13": {
+        "name": "Sin próxima actividad",
+        "help": "Abiertas sin ninguna actividad planificada."
+      },
+      "K14": {
+        "name": "Tiempo en etapa",
+        "help": "Mediana de permanencia en la etapa de las salidas del período."
+      },
+      "K15": {
+        "name": "Avance desde la etapa",
+        "help": "De las que entraron a la etapa en el período, cuántas avanzaron."
+      },
+      "K16": {
+        "name": "Comprometido",
+        "help": "Abiertas en etapas de compromiso con cierre estimado en el período."
+      },
+      "K17": {
+        "name": "Pronóstico ponderado",
+        "help": "Ganado del período más lo abierto que estima cerrar, ponderado."
+      },
+      "K18": {
+        "name": "Cierres estimados vencidos",
+        "help": "Abiertas cuyo cierre estimado ya pasó."
+      },
+      "K19": {
+        "name": "Leads creados",
+        "help": "Leads creados en el período, en cualquier estado."
+      },
+      "K20": {
+        "name": "Leads sin contactar",
+        "help": "Leads abiertos sin primer contacto hace más de 24 horas."
+      },
+      "K21": {
+        "name": "Conversión de leads",
+        "help": "De los leads creados en el período, cuántos se convirtieron."
+      },
+      "K22": {
+        "name": "Leads convertidos",
+        "help": "Conversiones ocurridas en el período."
+      },
+      "K23": {
+        "name": "Tiempo hasta el primer contacto",
+        "help": "Mediana de horas entre la creación y el primer contacto."
+      },
+      "K24": {
+        "name": "Tiempo de conversión",
+        "help": "Mediana de días entre la creación y la conversión del lead."
+      },
+      "K25": {
+        "name": "Tasa de descarte",
+        "help": "De los leads creados en el período, cuántos se descartaron."
+      },
+      "K26": {
+        "name": "Actividades completadas",
+        "help": "Actividades completadas en el período."
+      },
+      "K27": {
+        "name": "Actividades vencidas",
+        "help": "Planificadas cuyo vencimiento ya pasó."
+      },
+      "K28": {
+        "name": "Actividades de hoy",
+        "help": "Tus actividades planificadas para hoy."
+      },
+      "K29": {
+        "name": "Cumplimiento en plazo",
+        "help": "Completadas antes del vencimiento original."
+      },
+      "K30": {
+        "name": "Clientes sin interacción",
+        "help": "Clientes sin interacción en los últimos 60 días."
+      },
+      "K31": {
+        "name": "Propuestas enviadas",
+        "help": "Propuestas enviadas por primera vez en el período."
+      },
+      "K32": {
+        "name": "Propuestas sin respuesta",
+        "help": "Propuestas enviadas que esperan la decisión del cliente."
+      },
+      "K33": {
+        "name": "Aceptación de propuestas",
+        "help": "Aceptadas sobre aceptadas, rechazadas y vencidas del período."
+      },
+      "K34": {
+        "name": "Pendientes de aprobación",
+        "help": "Versiones que esperan una aprobación interna."
+      },
+      "K35": {
+        "name": "Tiempo de aprobación",
+        "help": "Mediana de horas entre el pedido y la decisión de aprobación."
+      },
+      "K44": {
+        "name": "Usuarios activos",
+        "help": "Usuarios con ingreso en los últimos 7 días sobre los que tienen acceso."
+      },
+      "K45": {
+        "name": "Calidad de datos",
+        "help": "Registros con datos incompletos o a cargo de usuarios sin acceso."
+      },
+      "withoutRole": {
+        "name": "Usuarios sin rol",
+        "help": "Usuarios activos que todavía no tienen un rol del CRM."
+      },
+      "unusedPipelines": {
+        "name": "Pipelines sin uso",
+        "help": "Pipelines activos sin oportunidades."
+      },
+      "failedImports": {
+        "name": "Importaciones con errores",
+        "help": "Importaciones de los últimos 30 días con filas con error o fallidas."
+      },
+      "recentImports": {
+        "name": "Importaciones recientes",
+        "help": "Importaciones de los últimos 30 días."
+      },
+      "K39": {
+        "name": "Importe a renovar",
+        "help": "Importe de los períodos vigentes que vencen en el período, en moneda base."
+      },
+      "K40": {
+        "name": "Renovaciones pendientes",
+        "help": "Renovaciones sin decidir que vencen en los próximos 30 días o ya vencieron."
+      },
+      "K41": {
+        "name": "Tasa de renovación",
+        "help": "Renovadas sobre renovadas y no renovadas, entre las que vencieron en el período."
+      },
+      "K41b": {
+        "name": "Retención de importe",
+        "help": "Importe de los períodos nuevos sobre el de los que vencían, entre las decididas. Supera 100 % si los clientes amplían."
+      },
+      "K42": {
+        "name": "Clientes con salud calculada",
+        "help": "Clientes actuales según su salud: activo, inactivo o en riesgo."
+      },
+      "K43": {
+        "name": "Importe renovado",
+        "help": "Importe de los períodos nuevos de las renovaciones decididas en el período, en moneda base."
+      }
+    },
+    "healthStatuses": {
+      "active": "Activo",
+      "inactive": "Inactivo",
+      "at_risk": "En riesgo"
+    }
+  },
+  "onboarding": {
+    "title": "Configura tu CRM",
+    "description": "Cuatro pasos para empezar. Puedes cambiar todo después desde Configuración.",
+    "skip": "Saltar asistente",
+    "back": "Volver",
+    "steps": {
+      "commercial": "Datos comerciales",
+      "template": "Plantilla sectorial",
+      "team": "Equipos y roles",
+      "data": "Cargar datos"
+    },
+    "commercial": {
+      "title": "Datos comerciales",
+      "description": "Moneda base, zona horaria e inicio del año fiscal. Los importes y los períodos de los indicadores se calculan con estos datos."
+    },
+    "sectors": {
+      "agency": "Agencia",
+      "consulting": "Consultora",
+      "professional_firm": "Estudio profesional",
+      "software": "Software",
+      "training": "Capacitación"
+    },
+    "template": {
+      "title": "Plantilla sectorial",
+      "description": "Agrega un pipeline, fuentes de leads, motivos de pérdida, categorías de actividad y campos pensados para tu sector.",
+      "preview": "Qué agrega",
+      "onlyAdds": "Sólo agrega: lo que ya existe no se modifica ni se elimina.",
+      "pipeline": "Pipeline «{name}»",
+      "fields": "Campos de empresa",
+      "apply": "Aplicar plantilla",
+      "later": "Ahora no",
+      "current": "Aplicada",
+      "applied": "Plantilla aplicada",
+      "result": "Agregados: {pipelines} pipeline, {values} valores de lista y {fields} campos. Ya existían: {skipped}."
+    },
+    "team": {
+      "title": "Equipos y roles",
+      "description": "Los usuarios llegan desde la plataforma de tu organización. Aquí les asignas un rol del CRM y armas los equipos.",
+      "teams": "Equipos",
+      "createTeam": "Crear equipo",
+      "noTeams": "Todavía no hay equipos.",
+      "pending": "Usuarios pendientes de rol",
+      "pendingHint": "No pueden usar el CRM hasta tener un rol.",
+      "noPending": "No hay usuarios pendientes de rol.",
+      "assignRole": "Asignar rol",
+      "continue": "Continuar"
+    },
+    "data": {
+      "title": "Cargar datos",
+      "description": "Elige cómo empezar.",
+      "importTitle": "Importar",
+      "importDescription": "Clientes, leads, oportunidades o actividades desde un archivo CSV o XLSX.",
+      "import": "Ir a importar",
+      "demoTitle": "Datos de demostración",
+      "demoDescription": "Un conjunto de ejemplo acorde a tu plantilla para explorar el CRM. Se quita en un paso.",
+      "demo": "Cargar demostración",
+      "demoLoaded": "Cargados",
+      "demoDone": "{count} registros de demostración cargados",
+      "demoNote": "Los datos de demostración están marcados y se incluyen en listados e indicadores mientras estén cargados.",
+      "emptyTitle": "Empezar vacío",
+      "emptyDescription": "Crea tus primeros registros a mano.",
+      "empty": "Empezar",
+      "later": "Puedes cambiar esto más tarde en",
+      "settingsLink": "Configuración"
+    },
+    "checklist": {
+      "title": {
+        "admin": "Primeros pasos de la configuración",
+        "seller": "Primeros pasos"
+      },
+      "progress": "{done} de {total} listos",
+      "dismiss": "Ocultar primeros pasos",
+      "done": "Hecho",
+      "pending": "Pendiente",
+      "tasks": {
+        "organization": "Completa los datos comerciales",
+        "template": "Aplica una plantilla sectorial",
+        "teams": "Crea un equipo",
+        "roles": "Asigna un rol a todos los usuarios",
+        "data": "Carga tus datos",
+        "preferences": "Revisa tus preferencias",
+        "customer": "Crea tu primer cliente",
+        "lead": "Registra tu primer lead",
+        "opportunity": "Crea tu primera oportunidad",
+        "activity": "Registra una actividad"
+      }
+    },
+    "demo": {
+      "active": "Modo demostración: hay datos de ejemplo cargados. Se incluyen en listados e indicadores.",
+      "remove": "Quitar datos de demostración",
+      "confirmText": "Se eliminarán definitivamente los registros de demostración y lo que dependa de ellos. Tus datos no se tocan.",
+      "confirm": "Quitar",
+      "cancel": "Cancelar"
+    },
+    "tours": {
+      "label": "Recorrido del módulo",
+      "step": "{current} de {total}",
+      "skip": "Omitir",
+      "next": "Siguiente",
+      "done": "Entendido",
+      "home": [
+        {
+          "title": "Tu resumen",
+          "body": "Las cifras corresponden a tu alcance y al período elegido arriba."
+        },
+        {
+          "title": "Personaliza",
+          "body": "Con Personalizar muestras, ocultas o reordenas los bloques."
+        },
+        {
+          "title": "Al detalle",
+          "body": "Cada cifra lleva a los registros que la componen."
+        }
+      ],
+      "customers": [
+        {
+          "title": "Empresas y personas",
+          "body": "Cambia entre pestañas; una persona puede vincularse a varias empresas."
+        },
+        {
+          "title": "Filtros y vistas",
+          "body": "Filtra el listado y guarda la combinación como vista."
+        }
+      ],
+      "leads": [
+        {
+          "title": "Leads",
+          "body": "Los contactos aún no calificados. Conviértelos cuando haya oportunidad."
+        },
+        {
+          "title": "Sin contactar",
+          "body": "Los leads nuevos esperan un primer contacto: aparecen en Inicio."
+        }
+      ],
+      "opportunities": [
+        {
+          "title": "Tablero y tabla",
+          "body": "Arrastra entre etapas en el tablero o usa la tabla para editar en bloque."
+        },
+        {
+          "title": "Estancadas",
+          "body": "Una oportunidad se marca estancada cuando supera los días de su etapa."
+        }
+      ],
+      "activities": [
+        {
+          "title": "Tu agenda",
+          "body": "Llamadas, reuniones, correos y tareas, con vencimientos y recordatorios."
+        },
+        {
+          "title": "Vinculadas",
+          "body": "Vincula cada actividad a clientes, leads u oportunidades para verla en su historial."
+        }
+      ],
+      "proposals": [
+        {
+          "title": "Propuestas",
+          "body": "Se arman desde una oportunidad, con productos del catálogo y su aprobación."
+        },
+        {
+          "title": "Versiones",
+          "body": "Cada envío queda como versión; la aceptación puede marcar la oportunidad como ganada."
+        }
+      ],
+      "reports": [
+        {
+          "title": "Secciones",
+          "body": "Resumen, pipeline, rendimiento, actividad y pérdidas, con los mismos filtros."
+        },
+        {
+          "title": "Exportar",
+          "body": "Descarga los datos del reporte en CSV o XLSX; la exportación queda auditada."
+        }
+      ]
+    }
+  },
+  "help": {
+    "open": "Ayuda",
+    "panel": "Ayuda de esta pantalla",
+    "shortcuts": "Atajos de teclado",
+    "fields": {
+      "probability": {
+        "label": "Qué es la probabilidad",
+        "body": "Chance estimada de ganar. La define la etapa; quien tiene permiso puede ajustarla en una oportunidad. Se usa para el pipeline ponderado."
+      },
+      "stalled": {
+        "label": "Qué es estancada",
+        "body": "Una oportunidad abierta queda estancada cuando pasa en su etapa más días que los configurados. Sin valor, la etapa nunca la marca."
+      },
+      "scope": {
+        "label": "Qué es el alcance",
+        "body": "Las cifras incluyen sólo los registros que tu rol te permite ver: los tuyos, los de tu equipo o los de toda la organización."
+      }
+    },
+    "articles": {
+      "home": {
+        "title": "Inicio",
+        "intro": "Tu resumen comercial según tu rol.",
+        "points": [
+          "Las cifras respetan tu alcance: la leyenda debajo de los indicadores lo indica.",
+          "Elige el período y la comparación; un período en curso se compara con el mismo tramo del anterior.",
+          "Haz clic en una cifra para ver los registros que la componen.",
+          "Personalizar te deja mostrar, ocultar y ordenar los bloques."
+        ]
+      },
+      "customers": {
+        "title": "Clientes",
+        "intro": "Empresas y personas con las que trabajas.",
+        "points": [
+          "Una persona puede vincularse a varias empresas, con su cargo en cada una.",
+          "Los posibles duplicados se detectan al crear y se pueden fusionar.",
+          "Importa o exporta el listado con los filtros actuales."
+        ]
+      },
+      "leads": {
+        "title": "Leads",
+        "intro": "Contactos interesados que todavía no son clientes.",
+        "points": [
+          "Cada lead tiene un estado; descartarlo pide un motivo.",
+          "Convertir un lead crea el cliente y, si quieres, la oportunidad.",
+          "Los leads sin contactar en 24 horas se destacan en Inicio."
+        ]
+      },
+      "opportunities": {
+        "title": "Oportunidades",
+        "intro": "Negocios en curso, por pipeline y etapa.",
+        "points": [
+          "La probabilidad viene de la etapa y alimenta el pipeline ponderado.",
+          "Una oportunidad queda estancada si supera los días configurados en su etapa.",
+          "Al cerrar como perdida se pide un motivo; al ganar, el cliente puede pasar a \"cliente\"."
+        ]
+      },
+      "activities": {
+        "title": "Actividades",
+        "intro": "Llamadas, reuniones, correos y tareas.",
+        "points": [
+          "Una actividad vencida aparece en Pendientes y vencidas.",
+          "Vincúlala a clientes, leads u oportunidades para que figure en su historial.",
+          "Los recordatorios avisan antes del vencimiento o del inicio."
+        ]
+      },
+      "proposals": {
+        "title": "Propuestas",
+        "intro": "Ofertas comerciales con versiones y aprobaciones.",
+        "points": [
+          "Se crean desde una oportunidad con productos y precios del catálogo.",
+          "Los descuentos fuera de regla requieren aprobación antes de enviar.",
+          "Registrar la aceptación puede marcar la oportunidad como ganada."
+        ]
+      },
+      "catalog": {
+        "title": "Catálogo",
+        "intro": "Productos, servicios, listas de precios y descuentos.",
+        "points": [
+          "Las listas de precios pueden asignarse a segmentos o clientes.",
+          "Los paquetes agrupan productos con su propio precio."
+        ]
+      },
+      "reports": {
+        "title": "Reportes",
+        "intro": "Indicadores comerciales con definición única.",
+        "points": [
+          "Cada cifra sigue la ficha del indicador: misma regla en Inicio y en Reportes.",
+          "Los registros sin datos necesarios (por ejemplo, sin importe) se excluyen y se pueden ver aparte.",
+          "Las cifras en moneda base usan la tasa vigente a la fecha correspondiente.",
+          "Exporta los datos del reporte; la exportación queda auditada."
+        ]
+      },
+      "imports": {
+        "title": "Importaciones",
+        "intro": "Carga de datos desde CSV o XLSX.",
+        "points": [
+          "Mapea las columnas, revisa los errores por celda y corrígelos antes de importar.",
+          "Puedes deshacer una importación durante 7 días: sólo se eliminan los registros que nadie modificó.",
+          "Descarga el reporte de errores desde el detalle."
+        ]
+      },
+      "audit": {
+        "title": "Auditoría",
+        "intro": "Registro de cambios y eventos de seguridad.",
+        "points": [
+          "Cada cambio guarda quién, cuándo, qué valores tenía y cuáles tiene.",
+          "Filtra por período, actor, acción, entidad o categoría.",
+          "La auditoría no se edita ni se elimina; se conserva 2 años."
+        ]
+      },
+      "settings": {
+        "title": "Configuración",
+        "intro": "Datos de la organización, permisos y personalización.",
+        "points": [
+          "Las plantillas sectoriales sólo agregan configuración.",
+          "Los roles definen qué ve y qué hace cada usuario.",
+          "Las listas y los campos personalizados se adaptan a tu forma de trabajar."
+        ]
+      },
+      "renewals": {
+        "title": "Servicios y renovaciones",
+        "intro": "Lo que cada cliente tiene contratado y cuándo vence.",
+        "points": [
+          "Los servicios se registran al ganar una venta o aceptar una propuesta, o a mano.",
+          "Antes del vencimiento llega un aviso; la renovación puede negociarse con una oportunidad o hacerse directa.",
+          "La salud del cliente muestra qué reglas se cumplen y puede ajustarse a mano con un motivo."
+        ]
+      }
+    }
+  },
+  "groups": {
+    "groupBy": "Agrupar por",
+    "none": "Sin agrupar",
+    "by": "Agrupar por {field}",
+    "empty": "Sin valor",
+    "noRecords": "No hay registros con estos filtros.",
+    "capped": "Se muestran los {count} grupos con más registros."
+  },
+  "requirements": {
+    "title": "Faltan datos obligatorios",
+    "body": "Para continuar, completa estos campos. Se guardan en el registro y después se aplica el cambio.",
+    "saveAndContinue": "Guardar y continuar"
+  },
+  "personalization": {
+    "requirements": {
+      "title": "Campos obligatorios",
+      "description": "Datos que se exigen al entrar en un estado, una etapa o un tipo de oportunidad, y que no se pueden vaciar mientras el registro esté ahí. Se aplican en cualquier camino: ficha, tablero, acciones masivas, importación y API.",
+      "leadStatuses": "Estados de lead",
+      "leadStatusesHint": "Al crear un lead o cambiarlo a este estado.",
+      "stages": "Etapas de {pipeline}",
+      "stagesHint": "Al crear una oportunidad o moverla a esta etapa, también al ganarla o perderla.",
+      "dealTypes": "Tipos de oportunidad",
+      "dealTypesHint": "Al crear una oportunidad de este tipo o cambiarle el tipo.",
+      "dealType": {
+        "new_business": "Negocio nuevo",
+        "renewal": "Renovación",
+        "upsell": "Venta adicional",
+        "cross_sell": "Venta cruzada"
+      },
+      "saved": "Campos obligatorios guardados",
+      "fieldsFor": "Campos obligatorios para {name}",
+      "none": "Ninguno"
+    },
+    "forms": {
+      "title": "Formularios",
+      "description": "Secciones y orden de los datos en las fichas. Ningún campo se oculta: los que no ubiques van al final de la última sección.",
+      "entity": "Registro",
+      "entities": {
+        "company": "Empresas",
+        "person": "Personas",
+        "lead": "Leads",
+        "opportunity": "Oportunidades"
+      },
+      "variant": "Tipo de oportunidad",
+      "variantHint": "Cada tipo puede tener su propio orden; si no, usa el general.",
+      "general": "General",
+      "dealType": {
+        "new_business": "Negocio nuevo",
+        "renewal": "Renovación",
+        "upsell": "Venta adicional",
+        "cross_sell": "Venta cruzada"
+      },
+      "saved": "Formulario guardado",
+      "resetDone": "Formulario restablecido",
+      "newSection": "Nueva sección",
+      "customized": "Este formulario está personalizado.",
+      "usingGeneral": "Este tipo usa el formulario general.",
+      "usingDefault": "Se usa el formulario predeterminado.",
+      "mainSection": "Sección principal",
+      "sectionName": "Nombre de la sección",
+      "sectionNameEn": "Nombre en inglés (opcional)",
+      "removeSection": "Quitar sección",
+      "emptySection": "Sin campos. Mueve campos a esta sección o quítala.",
+      "customBadge": "Personalizado",
+      "moveUp": "Subir {field}",
+      "moveDown": "Bajar {field}",
+      "moveTo": "Sección de {field}",
+      "untitled": "Sin nombre",
+      "addSection": "Agregar sección",
+      "restoreDefault": "Volver al orden predeterminado",
+      "useGeneral": "Usar el general",
+      "reset": "Restablecer",
+      "save": "Guardar formulario",
+      "noHiding": "Los campos obligatorios y los vacíos se siguen mostrando en la ficha.",
+      "useGeneralTitle": "¿Usar el formulario general para este tipo?",
+      "resetTitle": "¿Restablecer el formulario?",
+      "resetBody": "Se descarta el orden configurado. Los datos de los registros no cambian."
+    },
+    "views": {
+      "title": "Vistas compartidas",
+      "description": "Vistas publicadas para un equipo o para toda la organización, y la vista con la que abre cada listado según el rol.",
+      "defaultSaved": "Vista predeterminada guardada",
+      "deleted": "Vista eliminada",
+      "defaults": "Vista predeterminada por rol",
+      "defaultsHint": "Se aplica al abrir el listado sin filtros. Sólo pueden elegirse vistas de la organización.",
+      "role": "Rol",
+      "entities": {
+        "customers": "Clientes",
+        "leads": "Leads",
+        "opportunities": "Oportunidades",
+        "activities": "Actividades"
+      },
+      "defaultFor": "Vista predeterminada de {entity} para {role}",
+      "standard": "Estándar",
+      "shared": "Vistas publicadas",
+      "sharedHint": "Las vistas personales no aparecen aquí.",
+      "empty": "Todavía no hay vistas compartidas",
+      "emptyBody": "Se publican desde cada listado, con \"Guardar como vista nueva\".",
+      "ofTeam": "Equipo {team}",
+      "ofOrg": "Organización",
+      "delete": "Eliminar {name}",
+      "deleteTitle": "¿Eliminar la vista {name}?",
+      "deleteBody": "Deja de estar disponible para todos y deja de ser predeterminada. Los registros no cambian.",
+      "deleteAction": "Eliminar vista"
+    },
+    "sectors": {
+      "title": "Paquetes de sector",
+      "description": "Agrega el pipeline, los valores de listas y los campos de un sector. Sólo agrega lo que falta: no cambia ni borra lo que ya configuraste."
+    }
+  },
+  "renewals": {
+    "title": "Servicios y renovaciones",
+    "description": "Servicios contratados por tus clientes y sus vencimientos.",
+    "tabsLabel": "Vista",
+    "tabs": {
+      "upcoming": "Próximas renovaciones",
+      "services": "Servicios contratados",
+      "history": "Historial"
+    },
+    "recordTabs": "Secciones del servicio",
+    "detailTabs": {
+      "terms": "Períodos",
+      "renewals": "Renovaciones",
+      "history": "Historial"
+    },
+    "new": "Nuevo servicio",
+    "created": "Se registró {name}",
+    "saved": "Se guardaron los cambios",
+    "deleted": "Se envió {name} a la papelera",
+    "notFound": "No encontramos este servicio",
+    "backToList": "Volver a servicios y renovaciones",
+    "search": "Buscar",
+    "window": "Vencen en",
+    "windowDays": "{days} días",
+    "overdueAlwaysShown": "Las renovaciones vencidas sin decidir siempre aparecen.",
+    "dueIn": "{days, plural, =0 {vence hoy} one {en # día} other {en # días}}",
+    "overdueBy": "{days, plural, one {vencida hace # día} other {vencida hace # días}}",
+    "indefinite": "Sin vencimiento",
+    "currentTerm": "actual",
+    "automatic": "Automática",
+    "decidedOn": "Decidida:",
+    "noRenewals": "Este servicio no tiene renovaciones: no tiene vencimiento.",
+    "noneForCustomer": "Este cliente no tiene servicios contratados.",
+    "noticeDays": "{days, plural, =0 {Sin aviso} one {# día antes} other {# días antes}}",
+    "manualOrigin": "Registrado a mano",
+    "filters": {
+      "owner": "Responsable",
+      "allStatuses": "Todos",
+      "clear": "Quitar filtros"
+    },
+    "empty": {
+      "upcoming": "No hay renovaciones en este plazo",
+      "upcomingHint": "Aparecen los servicios con vencimiento que todavía no se decidieron.",
+      "history": "Todavía no hay renovaciones decididas",
+      "services": "Todavía no hay servicios contratados",
+      "servicesHint": "Se registran al ganar una venta o aceptar una propuesta, o con \"Nuevo servicio\".",
+      "filtered": "Ningún servicio coincide con los filtros"
+    },
+    "columns": {
+      "service": "Servicio",
+      "party": "Cliente",
+      "health": "Salud",
+      "dueDate": "Vencimiento",
+      "amount": "Importe del período",
+      "status": "Estado",
+      "opportunity": "Oportunidad",
+      "owner": "Responsable",
+      "outcome": "Resultado",
+      "from": "Importe anterior",
+      "to": "Importe nuevo",
+      "variation": "Variación",
+      "decidedAt": "Decidida",
+      "decidedBy": "Decidió",
+      "product": "Producto",
+      "recurringAmount": "Importe recurrente",
+      "startDate": "Inicio",
+      "endDate": "Fin",
+      "renewal": "Renovación",
+      "termNumber": "Período",
+      "termAmount": "Importe"
+    },
+    "statuses": {
+      "active": "Activo",
+      "expiring": "Por vencer",
+      "expired": "Vencido",
+      "not_renewed": "No renovado",
+      "cancelled": "Dado de baja"
+    },
+    "renewalStatuses": {
+      "upcoming": "Pendiente",
+      "in_progress": "En gestión",
+      "renewed": "Renovada",
+      "not_renewed": "No renovada",
+      "cancelled": "Cancelada"
+    },
+    "modes": {
+      "manual": "Manual",
+      "automatic_informative": "Automática con aviso"
+    },
+    "modeHints": {
+      "manual": "Al vencer, alguien decide si se renueva.",
+      "automatic_informative": "Al vencer se registra el período siguiente con la misma duración e importe, y se avisa al responsable."
+    },
+    "fields": {
+      "party": "Cliente",
+      "product": "Producto del catálogo",
+      "productHint": "Opcional: completa nombre, repetición e importe.",
+      "name": "Nombre",
+      "description": "Descripción",
+      "recurrence": "Repetición del cobro",
+      "recurringAmount": "Importe por cobro",
+      "currency": "Moneda",
+      "amountHint": "Corrige también el período en curso mientras su renovación no esté decidida.",
+      "startDate": "Inicio",
+      "termMonths": "Duración del período (meses)",
+      "termMonthsHint": "Vacío: sin vencimiento, no se renueva.",
+      "endDate": "Fin del primer período",
+      "currentEnd": "Fin del período en curso",
+      "endDateHint": "Sólo si no coincide con la duración.",
+      "renewalMode": "Renovación",
+      "renewalNoticeDays": "Aviso de vencimiento (días)",
+      "noticeHint": "Vacío: {days} días, como en la configuración.",
+      "owner": "Responsable",
+      "reason": "Motivo",
+      "comment": "Comentario",
+      "currentTerm": "Período en curso",
+      "termAmount": "Importe del período",
+      "nextRenewal": "Próxima renovación",
+      "origin": "Origen",
+      "proposal": "Propuesta",
+      "team": "Equipo"
+    },
+    "edit": "Editar",
+    "editTitle": "Editar {name}",
+    "delete": "Enviar a la papelera",
+    "start": "Iniciar renovación",
+    "startedToast": "Se creó la oportunidad de renovación de {name}",
+    "openOpportunity": "Ver la oportunidad",
+    "directRenewal": "Renovación directa",
+    "renewedToast": "Se renovó {name}",
+    "markNotRenewed": "No renovado",
+    "notRenewedToast": "{name} quedó como no renovado",
+    "cancelledToast": "Se dio de baja {name}",
+    "undoAutomatic": "Marcar como no renovado",
+    "upsell": "Oportunidad de upselling",
+    "crossSell": "Oportunidad de cross-selling",
+    "upsellName": "Ampliación de {name}",
+    "crossSellName": "Venta cruzada: {name}",
+    "noNotRenewedReasons": "La lista \"Motivos de no renovación\" está vacía. Agrega valores en Configuración › Listas.",
+    "noCancelReasons": "La lista \"Motivos de cancelación\" está vacía. Agrega valores en Configuración › Listas.",
+    "automaticBanner": "Se renovó automáticamente: el período actual empezó el {date}. Si el cliente no renueva, márcalo como no renovado y se deshace.",
+    "expiredBanner": "Venció el {date} y la renovación todavía no se decidió.",
+    "cancelledBanner": "Dado de baja el {date}",
+    "notRenewedBanner": "No se renovó al vencer el {date}",
+    "register": {
+      "offer": "Registrar los servicios contratados",
+      "title": "Registrar servicios contratados",
+      "body": "Elige qué quedó contratado. Las líneas recurrentes de la propuesta aceptada vienen marcadas.",
+      "empty": "No hay líneas para precargar. Puedes registrar servicios desde la ficha del cliente.",
+      "already": "ya registrado",
+      "skip": "Ahora no",
+      "submit": "{count, plural, =0 {Registrar} one {Registrar # servicio} other {Registrar # servicios}}",
+      "done": "{count, plural, one {Se registró # servicio} other {Se registraron # servicios}}"
+    },
+    "direct": {
+      "title": "Renovar {name}",
+      "body": "Registra el período siguiente sin negociar. Por defecto, misma duración e importe.",
+      "endHint": "Sólo si no coincide con la duración.",
+      "submit": "Renovar"
+    },
+    "notRenewed": {
+      "title": "No renovar {name}",
+      "body": "El servicio sigue vigente hasta el fin del período pagado.",
+      "undoBody": "Se deshace la renovación automática: se quita el período nuevo y el servicio termina al vencer el anterior."
+    },
+    "cancelService": {
+      "action": "Dar de baja",
+      "title": "Dar de baja {name}",
+      "body": "Termina el servicio antes de su vencimiento. Las renovaciones pendientes se cancelan.",
+      "submit": "Dar de baja"
+    },
+    "health": {
+      "label": "Salud del cliente",
+      "statuses": {
+        "active": "Activo",
+        "inactive": "Inactivo",
+        "at_risk": "En riesgo"
+      },
+      "adjust": "Ajustar",
+      "manual": "Fijada a mano",
+      "updatedAt": "Actualizada: {date}",
+      "manualReason": "La fijó {name} el {date}:",
+      "rulesSay": "Según las reglas sería {status}",
+      "why": "Por qué:",
+      "reasons": {
+        "renewal_overdue": "La renovación de {name} venció hace {days, plural, one {# día} other {# días}} y no se gestiona.",
+        "no_interaction": "Tiene servicios vigentes y {days, plural, one {# día} other {# días}} sin interacción.",
+        "never_interacted": "Tiene servicios vigentes y nunca tuvo una interacción registrada.",
+        "live_services": "{count, plural, one {Tiene # servicio vigente.} other {Tiene # servicios vigentes.}}",
+        "recent_win": "Ganó una venta el {date}.",
+        "nothing_recent": "No tiene servicios vigentes ni ventas ganadas en {months, plural, one {el último mes} other {los últimos # meses}}."
+      },
+      "setTitle": "Ajustar la salud del cliente",
+      "setBody": "Queda fija hasta que vuelvas al cálculo automático. El motivo se ve en la ficha.",
+      "backToAuto": "Volver al cálculo"
     }
   }
 }

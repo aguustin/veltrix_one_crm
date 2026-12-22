@@ -19,6 +19,7 @@ import {
   normalizeText,
 } from '@crm/shared';
 import { currentOrganizationId, type Tx } from '../../core/db/prisma.service';
+import { writeBatch } from '../../core/db/write-batch';
 import { AppError } from '../../core/errors/app-error';
 import { linkColumn, partyRef, type RecordRef } from '../collaboration/record-key';
 
@@ -70,11 +71,17 @@ export class PartyWriter {
     input: { ownerId?: string | null; teamId?: string | null },
   ): Promise<void> {
     if (input.ownerId) {
-      const n = await tx.member.count({ where: { id: input.ownerId, status: 'active' } });
+      const ownerId = input.ownerId;
+      const count = () => tx.member.count({ where: { id: ownerId, status: 'active' } });
+      const batch = writeBatch.current();
+      const n = await (batch ? batch.remember(`member:${ownerId}`, count) : count());
       if (n === 0) throw invalid('ownerId', 'not_found');
     }
     if (input.teamId) {
-      const n = await tx.team.count({ where: { id: input.teamId, isActive: true } });
+      const teamId = input.teamId;
+      const count = () => tx.team.count({ where: { id: teamId, isActive: true } });
+      const batch = writeBatch.current();
+      const n = await (batch ? batch.remember(`team:${teamId}`, count) : count());
       if (n === 0) throw invalid('teamId', 'not_found');
     }
   }
@@ -145,21 +152,31 @@ export class PartyWriter {
     }
   }
 
-  /** Reemplaza los datos de contacto conservando los ids de los que ya existían. */
+  /**
+   * Reemplaza los datos de contacto conservando los ids de los que ya existían.
+   * `fresh`: el registro se acaba de crear y no tiene ninguno (ahorra lecturas en importaciones).
+   */
   async setContactPoints(
     tx: Tx,
     owner: string | (RecordRef & { kind: 'party' | 'lead' }),
     input: ContactPointInput[],
+    { fresh = false }: { fresh?: boolean } = {},
   ): Promise<void> {
+    if (fresh && input.length === 0) return;
     const organizationId = currentOrganizationId();
     // Las oportunidades no tienen datos de contacto propios.
     const column = linkColumn(typeof owner === 'string' ? partyRef(owner) : owner) as
       { partyId: string } | { leadId: string };
     const existing = new Set(
-      (await tx.contactPoint.findMany({ where: column, select: { id: true } })).map((c) => c.id),
+      fresh
+        ? []
+        : (await tx.contactPoint.findMany({ where: column, select: { id: true } })).map(
+            (c) => c.id,
+          ),
     );
     const kept = input.flatMap((c) => (c.id && existing.has(c.id) ? [c.id] : []));
-    await tx.contactPoint.deleteMany({ where: { ...column, id: { notIn: kept } } });
+    if (!fresh) await tx.contactPoint.deleteMany({ where: { ...column, id: { notIn: kept } } });
+    const created: Prisma.ContactPointCreateManyInput[] = [];
     const seenPrimary = new Set<boolean>();
     const seen = new Set<string>();
     for (const [sort, c] of input.entries()) {
@@ -183,14 +200,20 @@ export class PartyWriter {
       if (c.id && existing.has(c.id)) {
         await tx.contactPoint.update({ where: { id: c.id }, data });
       } else {
-        await tx.contactPoint.create({ data: { id: newId(), organizationId, ...column, ...data } });
+        created.push({ id: newId(), organizationId, ...column, ...data });
       }
     }
+    if (created.length > 0) await tx.contactPoint.createMany({ data: created });
   }
 
-  async setAddresses(tx: Tx, partyId: string, input: AddressInput[]): Promise<void> {
+  async setAddresses(
+    tx: Tx,
+    partyId: string,
+    input: AddressInput[],
+    { fresh = false }: { fresh?: boolean } = {},
+  ): Promise<void> {
     const organizationId = currentOrganizationId();
-    await tx.address.deleteMany({ where: { partyId } });
+    if (!fresh) await tx.address.deleteMany({ where: { partyId } });
     const primary = Math.max(
       0,
       input.findIndex((a) => a.isPrimary),

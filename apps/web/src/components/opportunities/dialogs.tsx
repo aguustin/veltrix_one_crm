@@ -21,6 +21,8 @@ import {
   TeamSelect,
   useListValues,
 } from '@/components/customers/pickers';
+import { RegisterServicesDialog } from '@/components/renewals/dialogs';
+import { useSession } from '@/components/session';
 import { knownNames, refreshCustomers } from '@/lib/customers';
 import { openStages, useOpportunityAction, usePipelines } from '@/lib/opportunities';
 import { useFormErrors } from '@/lib/use-form-errors';
@@ -74,6 +76,11 @@ export function WinDialog({ opportunity: o, onClose, onDone }: Props) {
   const [currency, setCurrency] = useState(o.currency ?? '');
   const [markCustomer, setMarkCustomer] = useState(true);
   const [openActivities, setOpenActivities] = useState<'keep' | 'cancel'>('keep');
+  // F08: al ganar, registrar los servicios contratados (E9).
+  const { can, hasFeature } = useSession();
+  const offerServices = can('services.create') && hasFeature('crm.renewals');
+  const [registerServices, setRegisterServices] = useState(offerServices);
+  const [registering, setRegistering] = useState(false);
   const win = useOpportunityAction<Record<string, unknown>>(
     (id) => `opportunities/${id}/win`,
     'POST',
@@ -98,11 +105,13 @@ export function WinDialog({ opportunity: o, onClose, onDone }: Props) {
           toast({ title: t('opportunities.wonToast', { name: o.name }) });
           void refreshCustomers(client, o.party.id);
           onDone?.();
-          onClose();
+          if (offerServices && registerServices) setRegistering(true);
+          else onClose();
         },
         onError: (error) => errors.fromApi(error),
       },
     );
+  if (registering) return <RegisterServicesDialog opportunityId={o.id} onClose={onClose} />;
   return (
     <Dialog
       open
@@ -149,6 +158,15 @@ export function WinDialog({ opportunity: o, onClose, onDone }: Props) {
           <Checkbox checked={markCustomer} onCheckedChange={(v) => setMarkCustomer(v === true)} />
           {t('opportunities.close.markCustomer', { name: o.party.name })}
         </label>
+        {offerServices ? (
+          <label className="flex items-center gap-2 text-sm">
+            <Checkbox
+              checked={registerServices}
+              onCheckedChange={(v) => setRegisterServices(v === true)}
+            />
+            {t('renewals.register.offer')}
+          </label>
+        ) : null}
         <OpenActivities value={openActivities} onChange={setOpenActivities} />
       </div>
     </Dialog>

@@ -14,6 +14,7 @@ import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { LoadError } from '@/components/load-error';
 import { api } from '@/lib/client-api';
+import { uploadFile } from '@/lib/upload';
 import { recordKey, recordPath, type RecordTarget } from '@/lib/records';
 import { useErrors } from '@/lib/use-errors';
 import { useFormat } from '@/lib/use-format';
@@ -26,23 +27,6 @@ interface Upload {
   error?: string;
 }
 let nextKey = 1;
-
-/** PUT directo al almacenamiento. `fetch` no informa el avance de una subida. */
-const send = (
-  file: File,
-  { url, headers }: FileUpload['upload'],
-  onProgress: (p: number) => void,
-) =>
-  new Promise<void>((resolve, reject) => {
-    const request = new XMLHttpRequest();
-    request.open('PUT', url);
-    for (const [name, value] of Object.entries(headers)) request.setRequestHeader(name, value);
-    request.upload.onprogress = (e) => onProgress(e.total ? e.loaded / e.total : 0);
-    request.onload = () =>
-      request.status < 300 ? resolve() : reject(new Error(String(request.status)));
-    request.onerror = () => reject(new Error('network'));
-    request.send(file);
-  });
 
 export function Files({ record }: { record: RecordTarget }) {
   const t = useTranslations('files');
@@ -91,7 +75,7 @@ export function Files({ record }: { record: RecordTarget }) {
           visibility: restricted ? 'restricted' : 'normal',
         },
       });
-      await send(file, created.upload, (progress) => patch({ progress })).catch(() => {
+      await uploadFile(file, created.upload, (progress) => patch({ progress })).catch(() => {
         throw new Error('upload');
       });
       await api(`files/${created.file.id}/complete`, { method: 'POST' });

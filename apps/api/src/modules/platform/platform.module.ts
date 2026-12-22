@@ -27,12 +27,6 @@ import { SecurityEventReporter } from './security/security-event-reporter';
     AuthGuard,
     SecurityEventReporter,
   ],
-  exports: [
-    AuthGuard,
-    OrganizationSyncService,
-    MemberSyncService,
-    PlatformEventReceiver,
-    SecurityEventReporter,
-  ],
+  exports: [AuthGuard, OrganizationSyncService, MemberSyncService, PlatformEventReceiver],
 })
 export class PlatformModule {}

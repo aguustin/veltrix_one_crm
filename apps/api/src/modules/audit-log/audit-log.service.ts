@@ -24,7 +24,11 @@ export class AuditLogService {
     return this.tenantDb.run(async (tx) => {
       const { timezone } = await tx.orgSettings.findFirstOrThrow({ select: { timezone: true } });
       const where = this.where(query, timezone);
-      const page = keyset([{ field: 'occurredAt', dir: 'desc', date: true }], query.cursor, query.limit);
+      const page = keyset(
+        [{ field: 'occurredAt', dir: 'desc', date: true }],
+        query.cursor,
+        query.limit,
+      );
       const rows = await tx.auditLog.findMany({
         where: page.where ? { AND: [where, page.where as Prisma.AuditLogWhereInput] } : where,
         orderBy: page.orderBy as Prisma.AuditLogOrderByWithRelationInput[],

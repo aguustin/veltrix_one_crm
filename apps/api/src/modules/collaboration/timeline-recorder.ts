@@ -5,6 +5,7 @@ import { newId, type Clock } from '@crm/shared';
 import { CLOCK } from '../../core/clock/clock';
 import { requestContext } from '../../core/context/request-context';
 import { currentOrganizationId, type Tx } from '../../core/db/prisma.service';
+import { writeBatch } from '../../core/db/write-batch';
 
 export interface TimelineInput {
   type: TimelineType;
@@ -40,32 +41,36 @@ export class TimelineRecorder {
     const ctx = requestContext.get();
     const id = newId();
     const occurredAt = input.occurredAt ?? this.clock.now();
-    await tx.timelineEntry.create({
-      data: {
-        id,
-        organizationId,
-        occurredAt,
-        entryType: input.type,
-        actorType: input.memberId ? 'member' : (ctx?.actorType ?? 'system'),
-        actorId: input.memberId ?? ctx?.actorId ?? null,
-        sourceType: input.source?.type ?? null,
-        sourceId: input.source?.id ?? null,
-        payload: input.payload ?? {},
-        authorPrivateMemberId: input.privateTo ?? null,
-      },
-    });
+    const entry = {
+      id,
+      organizationId,
+      occurredAt,
+      entryType: input.type,
+      actorType: input.memberId ? 'member' : (ctx?.actorType ?? 'system'),
+      actorId: input.memberId ?? ctx?.actorId ?? null,
+      sourceType: input.source?.type ?? null,
+      sourceId: input.source?.id ?? null,
+      payload: input.payload ?? {},
+      authorPrivateMemberId: input.privateTo ?? null,
+    } satisfies Prisma.TimelineEntryCreateManyInput;
     const link = { organizationId, entryId: id, occurredAt };
-    await tx.timelineEntryLink.createMany({
-      data: [
-        ...[...new Set(input.partyIds)].map((partyId) => ({ ...link, id: newId(), partyId })),
-        ...[...new Set(input.leadIds ?? [])].map((leadId) => ({ ...link, id: newId(), leadId })),
-        ...[...new Set(input.opportunityIds ?? [])].map((opportunityId) => ({
-          ...link,
-          id: newId(),
-          opportunityId,
-        })),
-      ],
-    });
+    const links: Prisma.TimelineEntryLinkCreateManyInput[] = [
+      ...[...new Set(input.partyIds)].map((partyId) => ({ ...link, id: newId(), partyId })),
+      ...[...new Set(input.leadIds ?? [])].map((leadId) => ({ ...link, id: newId(), leadId })),
+      ...[...new Set(input.opportunityIds ?? [])].map((opportunityId) => ({
+        ...link,
+        id: newId(),
+        opportunityId,
+      })),
+    ];
+    const batch = writeBatch.current();
+    if (batch) {
+      batch.entries.push(entry);
+      batch.links.push(...links);
+      return;
+    }
+    await tx.timelineEntry.create({ data: entry });
+    await tx.timelineEntryLink.createMany({ data: links });
   }
 
   /** Quita las entradas de un origen que dejó de corresponder (p. ej. una actividad reabierta). */

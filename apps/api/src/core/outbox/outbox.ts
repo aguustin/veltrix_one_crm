@@ -5,6 +5,7 @@ import type { Prisma } from '@crm/db';
 import { CLOCK } from '../clock/clock';
 import { requestContext } from '../context/request-context';
 import { currentOrganizationId, type Tx } from '../db/prisma.service';
+import { writeBatch } from '../db/write-batch';
 
 export interface DomainEventInput {
   eventType: DomainEventType;
@@ -26,21 +27,22 @@ export class Outbox {
     const organizationId = currentOrganizationId();
     const ctx = requestContext.get();
     const id = newId();
-    await tx.domainEvent.create({
-      data: {
-        id,
-        occurredAt: this.clock.now(),
-        organizationId,
-        eventType: input.eventType,
-        schemaVersion: input.schemaVersion ?? 1,
-        entityType: input.entityType,
-        entityId: input.entityId,
-        actorType: ctx?.actorType ?? 'system',
-        actorId: ctx?.actorId ?? null,
-        requestId: ctx?.requestId ?? null,
-        payload: input.payload ?? {},
-      },
-    });
+    const data = {
+      id,
+      occurredAt: this.clock.now(),
+      organizationId,
+      eventType: input.eventType,
+      schemaVersion: input.schemaVersion ?? 1,
+      entityType: input.entityType,
+      entityId: input.entityId,
+      actorType: ctx?.actorType ?? 'system',
+      actorId: ctx?.actorId ?? null,
+      requestId: ctx?.requestId ?? null,
+      payload: input.payload ?? {},
+    } satisfies Prisma.DomainEventCreateManyInput;
+    const batch = writeBatch.current();
+    if (batch) batch.events.push(data);
+    else await tx.domainEvent.create({ data });
     return id;
   }
 }

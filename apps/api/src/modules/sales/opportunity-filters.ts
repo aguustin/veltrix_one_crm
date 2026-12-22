@@ -1,9 +1,9 @@
 import {
   ErrorCode,
-  FILTER_ME,
   OPPORTUNITY_FILTERS,
   OPPORTUNITY_SORTS,
-  type FilterCondition,
+  type FilterItem,
+  type CustomFieldDto,
   type FilterType,
   type OpportunityTab,
   type Sort,
@@ -17,6 +17,7 @@ import {
   filterError,
   selectWhere,
 } from '../../core/db/filter-where';
+import { conditionValues, customCondition, withGroups } from '../../core/db/custom-field-where';
 import type { KeysetColumn } from '../../core/db/keyset';
 import { AppError } from '../../core/errors/app-error';
 import { dayDate } from './money';
@@ -24,6 +25,8 @@ import { dayDate } from './money';
 type Where = Prisma.OpportunityWhereInput;
 
 export interface FilterContext {
+  /** Campos personalizados filtrables que puede ver quien consulta. */
+  fields?: CustomFieldDto[];
   memberId: string;
   now: Date;
   timezone: string;
@@ -32,12 +35,15 @@ export interface FilterContext {
 }
 
 /** Traduce el DSL de filtros. Rechaza campos y operadores desconocidos. */
-export function opportunityWhere(conditions: FilterCondition[], ctx: FilterContext): Where[] {
-  return conditions.map((c, i) => {
+export function opportunityWhere(conditions: readonly FilterItem[], ctx: FilterContext): Where[] {
+  return withGroups(conditions, (c, i): Where => {
+    if (c.field.startsWith('cf:')) {
+      return customCondition(c, { ...ctx, fields: ctx.fields ?? [] }, i) as Where;
+    }
     const type = (OPPORTUNITY_FILTERS as Record<string, FilterType>)[c.field];
     if (!type) throw filterError(i, 'unknown_field');
     assertOp(type, c.op, i);
-    const values = [c.value ?? []].flat().map((v) => (v === FILTER_ME ? ctx.memberId : v));
+    const values = conditionValues(c, ctx.memberId);
     return fieldWhere(c.field as keyof typeof OPPORTUNITY_FILTERS, c.op, values, ctx, i);
   });
 }

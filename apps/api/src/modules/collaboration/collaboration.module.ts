@@ -234,6 +234,6 @@ export class CollaborationController {
           : new NoopScanner(),
     },
   ],
-  exports: [FilesService, OBJECT_STORAGE],
+  exports: [FilesService, OBJECT_STORAGE, FILE_SCANNER],
 })
 export class CollaborationModule {}

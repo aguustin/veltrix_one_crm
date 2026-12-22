@@ -2,6 +2,7 @@ import type { PermissionKey } from '@crm/contracts';
 import {
   BarChart3,
   Building2,
+  CalendarClock,
   CalendarDays,
   FileText,
   Handshake,
@@ -18,6 +19,7 @@ export type ModuleId =
   | 'leads'
   | 'opportunities'
   | 'proposals'
+  | 'renewals'
   | 'activities'
   | 'reports'
   | 'catalog'
@@ -38,8 +40,8 @@ export interface AppModule {
 }
 
 /**
- * Módulos en el orden de docs/ux-ui.md §2.2. Los de P2 (servicios, comunicación, automatizaciones)
- * se agregan con su etapa: no se muestran ítems "próximamente".
+ * Módulos en el orden de docs/ux-ui.md §2.2. Los de P2 (comunicación, automatizaciones) se agregan
+ * con su etapa: no se muestran ítems "próximamente".
  */
 export const MODULES: AppModule[] = [
   { id: 'home', href: '/home', icon: House, group: 'top', key: 'h', mobile: true },
@@ -76,6 +78,15 @@ export const MODULES: AppModule[] = [
     group: 'commercial',
     permission: 'proposals.view',
     key: 'p',
+  },
+  {
+    id: 'renewals',
+    href: '/renewals',
+    icon: CalendarClock,
+    group: 'commercial',
+    permission: 'services.view',
+    feature: 'crm.renewals',
+    key: 'r',
   },
   {
     id: 'activities',
@@ -184,8 +195,14 @@ export type SettingsPage =
   | 'templates'
   | 'currencies'
   | 'proposals'
+  | 'renewals'
   | 'trash'
-  | 'audit';
+  | 'imports'
+  | 'audit'
+  | 'requirements'
+  | 'forms'
+  | 'sharedViews'
+  | 'sectorPackages';
 
 export interface SettingsEntry {
   id: SettingsPage;
@@ -215,6 +232,11 @@ export const SETTINGS_GROUPS: { id: string; entries: SettingsEntry[] }[] = [
         href: '/settings/notifications',
         anyOf: ['settings.organization.manage'],
       },
+      {
+        id: 'sectorPackages',
+        href: '/settings/sector-packages',
+        anyOf: ['settings.organization.manage'],
+      },
     ],
   },
   {
@@ -235,6 +257,13 @@ export const SETTINGS_GROUPS: { id: string; entries: SettingsEntry[] }[] = [
     id: 'data',
     entries: [
       { id: 'fields', href: '/settings/fields', anyOf: ['settings.fields.manage'] },
+      {
+        id: 'requirements',
+        href: '/settings/requirements',
+        anyOf: ['settings.fields.manage'],
+      },
+      { id: 'forms', href: '/settings/forms', anyOf: ['settings.fields.manage'] },
+      { id: 'sharedViews', href: '/settings/views', anyOf: ['settings.views.manage'] },
       { id: 'lists', href: '/settings/lists', anyOf: ['settings.lists.manage'] },
       { id: 'tags', href: '/settings/tags', anyOf: ['settings.lists.manage'] },
       { id: 'leadStatuses', href: '/settings/lead-statuses', anyOf: ['settings.lists.manage'] },
@@ -246,16 +275,30 @@ export const SETTINGS_GROUPS: { id: string; entries: SettingsEntry[] }[] = [
       },
       { id: 'currencies', href: '/settings/currencies', anyOf: ['settings.currencies.manage'] },
       { id: 'proposals', href: '/settings/proposals', anyOf: ['settings.proposals.manage'] },
+      { id: 'renewals', href: '/settings/renewals', anyOf: ['settings.renewals.manage'] },
       {
         id: 'trash',
         href: '/settings/trash',
-        anyOf: ['customers.delete', 'leads.delete', 'opportunities.delete', 'proposals.delete'],
+        anyOf: [
+          'customers.delete',
+          'leads.delete',
+          'opportunities.delete',
+          'proposals.delete',
+          'services.delete',
+        ],
       },
     ],
   },
   {
     id: 'control',
-    entries: [{ id: 'audit', href: '/settings/audit', anyOf: ['audit.view'] }],
+    entries: [
+      {
+        id: 'imports',
+        href: '/settings/imports',
+        anyOf: ['customers.import', 'leads.import', 'opportunities.import', 'activities.import'],
+      },
+      { id: 'audit', href: '/settings/audit', anyOf: ['audit.view'] },
+    ],
   },
 ];
 

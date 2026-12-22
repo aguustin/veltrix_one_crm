@@ -13,6 +13,7 @@ export function useErrors() {
   const message = useCallback(
     (error: unknown): string => {
       if (!(error instanceof ApiError)) return t('errors.generic');
+      if (error.problem?.detail === 'required_fields') return t('validation.required_fields');
       const field = error.problem?.fieldErrors?.find((f) => t.has(`validation.${f.code}`));
       if (field) return t(`validation.${field.code}`);
       return t.has(`problems.${error.code}`) ? t(`problems.${error.code}`) : t('errors.generic');

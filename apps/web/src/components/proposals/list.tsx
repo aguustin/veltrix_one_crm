@@ -16,6 +16,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CustomerLink, Member, When } from '@/components/customers/bits';
+import { ExportButton } from '@/components/export-button';
 import { LoadError } from '@/components/load-error';
 import { useSession } from '@/components/session';
 import { opportunityHref } from '@/lib/opportunities';
@@ -23,6 +24,7 @@ import { proposalHref, useProposalCounts, useProposals } from '@/lib/proposals';
 import { useDebounced } from '@/lib/use-debounced';
 import { useFormat } from '@/lib/use-format';
 import { Money, ProposalLink, ProposalStatusBadge } from './bits';
+import { HelpButton } from '@/components/help/help';
 
 const TABS: ProposalTab[] = [
   'all',
@@ -130,7 +132,12 @@ export function ProposalsPage() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <PageHeader title={t('title')} description={t('newHint')} />
+      <PageHeader
+        help={<HelpButton />}
+        title={t('title')}
+        description={t('newHint')}
+        actions={<ExportButton entity="proposals" query={query} />}
+      />
       <div className="mb-3 flex flex-wrap items-center gap-3 overflow-x-auto">
         <Segmented
           label={t('tabsLabel')}

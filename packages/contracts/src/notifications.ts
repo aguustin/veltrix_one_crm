@@ -18,6 +18,11 @@ export const NotificationType = z.enum([
   'team_opportunity_closed',
   'proposal_approval_requested',
   'proposal_approval_decided',
+  'import_finished',
+  'renewal_due',
+  'renewal_auto_renewed',
+  'email_received',
+  'email_failed',
 ]);
 export const NotificationChannel = z.enum(['in_app', 'email']);
 /** Los resúmenes diario y semanal llegan en E13. */
@@ -45,6 +50,19 @@ export const NOTIFICATION_DEFAULTS: Record<NotificationType, Defaults> = {
   proposal_approval_requested: { in_app: 'immediate', email: 'immediate' },
   /** Al responsable, cuando se aprueba o se piden cambios. */
   proposal_approval_decided: { in_app: 'immediate', email: 'off' },
+  /** A quien la hizo, al terminar o fallar. */
+  import_finished: { in_app: 'immediate', email: 'off' },
+  /** Al responsable del servicio, N días antes del vencimiento (F09 paso 1). */
+  renewal_due: { in_app: 'immediate', email: 'immediate' },
+  /** Al responsable, cuando el CRM registró el período nuevo de una renovación automática. */
+  renewal_auto_renewed: { in_app: 'immediate', email: 'off' },
+  /**
+   * A quien inició el hilo, cuando llega una respuesta. Las respuestas van a la dirección del CRM
+   * (D29/D30), no al buzón del usuario: por eso empieza activado también por correo.
+   */
+  email_received: { in_app: 'immediate', email: 'immediate' },
+  /** A quien lo envió, si el correo rebotó o no se pudo enviar. */
+  email_failed: { in_app: 'immediate', email: 'immediate' },
 };
 /** Solapa "Asignaciones" de la bandeja. */
 export const ASSIGNMENT_NOTIFICATIONS: readonly NotificationType[] = [
@@ -67,6 +85,14 @@ export const NotificationSchema = z.object({
       z.object({ kind: z.literal('lead'), lead: LeadRefSchema }),
       z.object({ kind: z.literal('opportunity'), opportunity: OpportunityRefSchema }),
       z.object({ kind: z.literal('proposal'), proposal: ProposalRefSchema }),
+      z.object({ kind: z.literal('import'), id: Id, filename: z.string() }),
+      z.object({
+        kind: z.literal('service'),
+        id: Id,
+        name: z.string(),
+        customer: CustomerRefSchema,
+      }),
+      z.object({ kind: z.literal('email'), id: Id, subject: z.string() }),
       z.object({
         kind: z.literal('activity'),
         id: Id,

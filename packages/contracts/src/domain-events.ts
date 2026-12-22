@@ -70,6 +70,21 @@ export const DomainEventType = {
   activityOverdue: 'activity.overdue',
   activityDeleted: 'activity.deleted',
   activityRestored: 'activity.restored',
+  serviceCreated: 'service.created',
+  serviceUpdated: 'service.updated',
+  serviceCancelled: 'service.cancelled',
+  serviceDeleted: 'service.deleted',
+  serviceRestored: 'service.restored',
+  serviceStatusChanged: 'service.status_changed',
+  serviceRenewed: 'service.renewed',
+  serviceNotRenewed: 'service.not_renewed',
+  renewalStarted: 'renewal.started',
+  renewalDue: 'renewal.due',
+  partyHealthChanged: 'party.health_changed',
+  /** E10: para automatizaciones y secuencias (E11; p. ej. salir de una secuencia al responder). */
+  emailSent: 'email.sent',
+  emailReceived: 'email.received',
+  emailFailed: 'email.failed',
 } as const;
 
 export type DomainEventType = (typeof DomainEventType)[keyof typeof DomainEventType];

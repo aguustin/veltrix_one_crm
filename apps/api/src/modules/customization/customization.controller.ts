@@ -15,6 +15,9 @@ import {
   CreateSavedViewSchema,
   CreateTagSchema,
   FieldEntity,
+  SaveFormLayoutSchema,
+  SetRequirementsSchema,
+  SetViewRoleDefaultSchema,
   ReorderListSchema,
   UpdateCustomFieldSchema,
   UpdateSavedViewSchema,
@@ -24,6 +27,9 @@ import {
   type CreateSavedView,
   type CreateTag,
   type ReorderList,
+  type SaveFormLayout,
+  type SetRequirements,
+  type SetViewRoleDefault,
   type UpdateCustomField,
   type UpdateSavedView,
   type UpdateTag,
@@ -32,12 +38,16 @@ import { z } from 'zod';
 import { AnyMember, RequirePermission } from '../../core/auth/access.decorators';
 import { ZodPipe } from '../../core/validation/zod.pipe';
 import { CustomFieldsService } from './custom-fields.service';
+import { FormLayoutsService } from './form-layouts.service';
 import { LookupsService } from './lookups.service';
+import { RequirementsService } from './requirements.service';
 import { TagsService } from './tags.service';
+import { SavedViewsService } from './views.service';
 
 const Id = new ZodPipe(z.string().uuid());
 const Entity = new ZodPipe(FieldEntity);
 const MembersQuery = z.object({ q: z.string().trim().max(100).optional() });
+const VariantQuery = z.object({ variant: z.string().max(40).default('') });
 
 @Controller()
 export class CustomizationController {
@@ -45,6 +55,9 @@ export class CustomizationController {
     private readonly fields: CustomFieldsService,
     private readonly tags: TagsService,
     private readonly lookups: LookupsService,
+    private readonly savedViews: SavedViewsService,
+    private readonly requirementRules: RequirementsService,
+    private readonly forms: FormLayoutsService,
   ) {}
 
   /** El servicio exige un rol del CRM. */
@@ -61,17 +74,23 @@ export class CustomizationController {
     return this.lookups.members(query.q);
   }
 
-  // ── Vistas personales: cada quien ve y cambia sólo las suyas ──
+  // ── Vistas guardadas: privadas, de equipo y de organización ──
   @Get('views/:entity')
   @AnyMember()
   views(@Param('entity', new ZodPipe(ViewEntity)) entity: ViewEntity) {
-    return this.lookups.views(entity);
+    return this.savedViews.list(entity);
+  }
+
+  @Get('pinned-views')
+  @AnyMember()
+  pinnedViews() {
+    return this.savedViews.pinned();
   }
 
   @Post('views')
   @AnyMember()
   createView(@Body(new ZodPipe(CreateSavedViewSchema)) body: CreateSavedView) {
-    return this.lookups.createView(body);
+    return this.savedViews.create(body);
   }
 
   @Patch('views/:id')
@@ -80,14 +99,90 @@ export class CustomizationController {
     @Param('id', Id) id: string,
     @Body(new ZodPipe(UpdateSavedViewSchema)) body: UpdateSavedView,
   ) {
-    return this.lookups.updateView(id, body);
+    return this.savedViews.update(id, body);
   }
 
   @Delete('views/:id')
   @HttpCode(204)
   @AnyMember()
   deleteView(@Param('id', Id) id: string) {
-    return this.lookups.deleteView(id);
+    return this.savedViews.delete(id);
+  }
+
+  @Put('views/:id/pin')
+  @HttpCode(204)
+  @AnyMember()
+  pinView(@Param('id', Id) id: string) {
+    return this.savedViews.pin(id, true);
+  }
+
+  @Delete('views/:id/pin')
+  @HttpCode(204)
+  @AnyMember()
+  unpinView(@Param('id', Id) id: string) {
+    return this.savedViews.pin(id, false);
+  }
+
+  @Get('settings/views')
+  @RequirePermission('settings.views.manage')
+  sharedViews() {
+    return this.savedViews.shared();
+  }
+
+  @Get('settings/views/defaults')
+  @RequirePermission('settings.views.manage')
+  viewDefaults() {
+    return this.savedViews.roleDefaults();
+  }
+
+  @Put('settings/views/defaults')
+  @HttpCode(204)
+  @RequirePermission('settings.views.manage')
+  setViewDefault(@Body(new ZodPipe(SetViewRoleDefaultSchema)) body: SetViewRoleDefault) {
+    return this.savedViews.setRoleDefault(body);
+  }
+
+  // ── Campos obligatorios por etapa, estado o tipo ─────────────
+  /** Los formularios marcan y piden los campos exigidos. */
+  @Get('requirements')
+  @AnyMember()
+  requirements() {
+    return this.requirementRules.list();
+  }
+
+  @Put('settings/requirements')
+  @RequirePermission('settings.fields.manage')
+  setRequirements(@Body(new ZodPipe(SetRequirementsSchema)) body: SetRequirements) {
+    return this.requirementRules.set(body);
+  }
+
+  // ── Formularios configurables ────────────────────────────────
+  @Get('forms/:entity')
+  @AnyMember()
+  form(
+    @Param('entity', Entity) entity: FieldEntity,
+    @Query(new ZodPipe(VariantQuery)) query: z.infer<typeof VariantQuery>,
+  ) {
+    return this.forms.get(entity, query.variant);
+  }
+
+  @Put('settings/forms/:entity')
+  @RequirePermission('settings.fields.manage')
+  saveForm(
+    @Param('entity', Entity) entity: FieldEntity,
+    @Query(new ZodPipe(VariantQuery)) query: z.infer<typeof VariantQuery>,
+    @Body(new ZodPipe(SaveFormLayoutSchema)) body: SaveFormLayout,
+  ) {
+    return this.forms.save(entity, query.variant, body);
+  }
+
+  @Delete('settings/forms/:entity')
+  @RequirePermission('settings.fields.manage')
+  resetForm(
+    @Param('entity', Entity) entity: FieldEntity,
+    @Query(new ZodPipe(VariantQuery)) query: z.infer<typeof VariantQuery>,
+  ) {
+    return this.forms.reset(entity, query.variant);
   }
 
   // ── Campos personalizados ────────────────────────────────────

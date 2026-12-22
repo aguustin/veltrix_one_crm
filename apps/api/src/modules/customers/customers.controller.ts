@@ -4,6 +4,7 @@ import {
   CheckDuplicatesSchema,
   CreateCustomerSchema,
   CreateShareSchema,
+  CustomerGroupQuerySchema,
   CustomerQuerySchema,
   LinkCustomerSchema,
   MergeCustomersSchema,
@@ -15,6 +16,7 @@ import {
   type CheckDuplicates,
   type CreateCustomer,
   type CreateShare,
+  type CustomerGroupQuery,
   type CustomerQuery,
   type LinkCustomer,
   type MergeCustomers,
@@ -50,6 +52,14 @@ export class CustomersController {
   @RequirePermission('customers.view')
   query(@Body(new ZodPipe(CustomerQuerySchema)) body: CustomerQuery) {
     return this.customers.query(body);
+  }
+
+  /** Agrupación de la tabla (E8). */
+  @Post('groups')
+  @HttpCode(200)
+  @RequirePermission('customers.view')
+  groups(@Body(new ZodPipe(CustomerGroupQuerySchema)) body: CustomerGroupQuery) {
+    return this.customers.groups(body);
   }
 
   @Post()

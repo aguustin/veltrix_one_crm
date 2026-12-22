@@ -55,7 +55,13 @@ const toForm = (s: OrganizationSettings): UpdateOrganizationSettings => ({
   version: s.version,
 });
 
-function OrganizationForm({ settings }: { settings: OrganizationSettings }) {
+export function OrganizationForm({
+  settings,
+  onSaved,
+}: {
+  settings: OrganizationSettings;
+  onSaved?: () => void;
+}) {
   const t = useTranslations();
   const locale = useLocale();
   const router = useRouter();
@@ -81,6 +87,7 @@ function OrganizationForm({ settings }: { settings: OrganizationSettings }) {
       void queryClient.invalidateQueries({ queryKey: ['lookups'] });
       toast({ title: t('common.saved') });
       router.refresh();
+      onSaved?.();
     },
     onError: showError,
   });
@@ -90,7 +97,12 @@ function OrganizationForm({ settings }: { settings: OrganizationSettings }) {
       <Card
         className="max-w-160"
         footer={
-          <Button type="submit" variant="primary" disabled={!isDirty} loading={save.isPending}>
+          <Button
+            type="submit"
+            variant="primary"
+            disabled={!isDirty && !onSaved}
+            loading={save.isPending}
+          >
             {t('common.save')}
           </Button>
         }

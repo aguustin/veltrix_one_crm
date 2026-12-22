@@ -3,10 +3,12 @@ import {
   ErrorCode,
   MAX_CALENDAR_ITEMS,
   type ActivityCounts,
+  type ActivityGroupQuery,
   type ActivityPage,
   type ActivityQuery,
   type CalendarDto,
   type CalendarQuery,
+  type GroupsDto,
   type HistoryEntry,
   type MemberRef,
   type MyDay,
@@ -14,6 +16,7 @@ import {
 import type { Prisma } from '@crm/db';
 import { localDate, startOfDay, type Clock } from '@crm/shared';
 import { CLOCK } from '../../core/clock/clock';
+import { groupCount } from '../../core/db/group-count';
 import { keyset } from '../../core/db/keyset';
 import type { Tx } from '../../core/db/prisma.service';
 import { TenantDb } from '../../core/db/tenant-db';
@@ -47,15 +50,7 @@ export class AgendaService {
   query(query: ActivityQuery): Promise<ActivityPage> {
     const ctx = this.access.current();
     return this.tenantDb.run(async (tx) => {
-      const { timezone } = await this.preferences.effective(tx, ctx.memberId);
-      const filters = { memberId: ctx.memberId, now: this.clock.now(), timezone };
-      const conditions: Where[] = [
-        this.access.where(ctx),
-        { deletedAt: null },
-        ...tabWhere(query.tab, query.filters, filters),
-        ...activityWhere(query.filters, filters),
-        ...(query.q ? [{ subject: { contains: query.q, mode: 'insensitive' as const } }] : []),
-      ];
+      const conditions = await this.conditions(tx, ctx, query);
       const page = keyset(activitySort(query.sort, query.tab), query.cursor, query.limit);
       const rows = await tx.activity.findMany({
         where: { AND: [...conditions, ...(page.where ? [page.where] : [])] },
@@ -74,6 +69,37 @@ export class AgendaService {
         totalCapped: total !== null && total > COUNT_LIMIT,
       };
     });
+  }
+
+  /** Agrupación de la tabla: cantidad por valor, con los mismos filtros que el listado. */
+  groups(query: ActivityGroupQuery): Promise<GroupsDto> {
+    const ctx = this.access.current();
+    return this.tenantDb.run(async (tx) =>
+      groupCount(
+        (args) => tx.activity.groupBy(args as never) as never,
+        query.groupBy,
+        {
+          AND: await this.conditions(tx, ctx, query),
+        },
+        (ids) => this.lookups.memberRefs(tx, ids),
+      ),
+    );
+  }
+
+  private async conditions(
+    tx: Tx,
+    ctx: AccessContext,
+    query: Pick<ActivityQuery, 'tab' | 'filters' | 'q'>,
+  ): Promise<Where[]> {
+    const { timezone } = await this.preferences.effective(tx, ctx.memberId);
+    const filters = { memberId: ctx.memberId, now: this.clock.now(), timezone };
+    return [
+      this.access.where(ctx),
+      { deletedAt: null },
+      ...tabWhere(query.tab, query.filters, filters),
+      ...activityWhere(query.filters, filters),
+      ...(query.q ? [{ subject: { contains: query.q, mode: 'insensitive' as const } }] : []),
+    ];
   }
 
   myDay(): Promise<MyDay> {

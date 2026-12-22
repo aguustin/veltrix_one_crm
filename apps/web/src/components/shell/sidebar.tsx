@@ -2,11 +2,20 @@
 
 import { cn, Tip } from '@crm/ui';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useActivityCounts } from '@/lib/activities';
+import { usePinnedViews } from '@/lib/customers';
 import type { AppModule } from '@/lib/navigation';
 import { CountBadge } from './count-badge';
+
+/** Dónde abre una vista fijada de cada listado. */
+const VIEW_HREF: Record<string, (id: string) => string> = {
+  customers: (id) => `/customers?view=${id}`,
+  leads: (id) => `/leads?view=${id}`,
+  opportunities: (id) => `/opportunities?view=${id}`,
+  activities: (id) => `/activities?mode=list&view=${id}`,
+};
 
 const GROUPS: AppModule['group'][] = ['top', 'commercial', 'work', 'analysis', 'bottom'];
 
@@ -27,6 +36,8 @@ export function Sidebar({
   const t = useTranslations('nav');
   const pathname = usePathname();
   const overdue = useActivityCounts().data?.overdue ?? 0;
+  const pinned = usePinnedViews().data ?? [];
+  const currentView = useSearchParams().get('view');
   // Los rótulos se ocultan a la vista, no a los lectores de pantalla.
   const label = overlay ? '' : collapsed ? 'sr-only' : 'max-lg:sr-only';
   const rail = !overlay && collapsed;
@@ -101,6 +112,7 @@ export function Sidebar({
                       ) : null}
                     </Link>
                   );
+                  const views = VIEW_HREF[id] ? pinned.filter((v) => v.entityType === id) : [];
                   return (
                     <li key={id}>
                       {rail ? (
@@ -110,6 +122,36 @@ export function Sidebar({
                       ) : (
                         link
                       )}
+                      {views.length > 0 && !rail ? (
+                        <ul
+                          aria-label={t('pinnedViews')}
+                          className={cn(
+                            'mt-0.5 flex flex-col gap-0.5',
+                            !overlay && 'max-lg:hidden',
+                          )}
+                        >
+                          {views.map((v) => {
+                            const here = active && currentView === v.id;
+                            return (
+                              <li key={v.id}>
+                                <Link
+                                  href={VIEW_HREF[id]!(v.id)}
+                                  onClick={onNavigate}
+                                  aria-current={here ? 'page' : undefined}
+                                  className={cn(
+                                    'flex h-7 items-center rounded-sm pr-2.5 pl-10 text-sm transition-colors duration-120',
+                                    here
+                                      ? 'text-accent-ink font-medium'
+                                      : 'text-ink-2 hover:bg-line hover:text-ink',
+                                  )}
+                                >
+                                  <span className="truncate">{v.name}</span>
+                                </Link>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      ) : null}
                     </li>
                   );
                 })}

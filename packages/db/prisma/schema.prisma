@@ -48,29 +48,39 @@ model OrganizationRef {
 
 /// Configuración funcional del CRM por organización. Las etapas siguientes agregan columnas.
 model OrgSettings {
-  organizationId         String   @id @map("organization_id") @db.Uuid
+  organizationId         String    @id @map("organization_id") @db.Uuid
   /// Se completa en el onboarding (E1/E7); null hasta entonces.
-  baseCurrency           String?  @map("base_currency") @db.Char(3)
-  defaultLocale          String   @map("default_locale") @db.VarChar(20)
-  timezone               String   @db.VarChar(64)
-  fiscalYearStartMonth   Int      @default(1) @map("fiscal_year_start_month") @db.SmallInt
-  weekStart              Int      @default(1) @map("week_start") @db.SmallInt
+  baseCurrency           String?   @map("base_currency") @db.Char(3)
+  defaultLocale          String    @map("default_locale") @db.VarChar(20)
+  timezone               String    @db.VarChar(64)
+  fiscalYearStartMonth   Int       @default(1) @map("fiscal_year_start_month") @db.SmallInt
+  weekStart              Int       @default(1) @map("week_start") @db.SmallInt
   /// Recordatorio que proponen las actividades nuevas. null = ninguno.
-  defaultReminderMinutes Int?     @default(15) @map("default_reminder_minutes")
-  sectorTemplateKey      String?  @map("sector_template_key") @db.VarChar(50)
+  defaultReminderMinutes Int?      @default(15) @map("default_reminder_minutes")
+  sectorTemplateKey      String?   @map("sector_template_key") @db.VarChar(50)
   /// D08: `PRO-2026-0001`. El contador vuelve a 1 cada año.
-  proposalNumberPrefix   String   @default("PRO") @map("proposal_number_prefix") @db.VarChar(12)
-  proposalValidityDays   Int      @default(30) @map("proposal_validity_days") @db.SmallInt
+  proposalNumberPrefix   String    @default("PRO") @map("proposal_number_prefix") @db.VarChar(12)
+  proposalValidityDays   Int       @default(30) @map("proposal_validity_days") @db.SmallInt
   /// Valor inicial de "Marcar oportunidad como ganada" al registrar una aceptación.
-  proposalAcceptMarksWon Boolean  @default(true) @map("proposal_accept_marks_won")
+  proposalAcceptMarksWon Boolean   @default(true) @map("proposal_accept_marks_won")
+  /// E9: pipeline de las oportunidades de renovación. null = el pipeline por defecto.
+  renewalPipelineId      String?   @map("renewal_pipeline_id") @db.Uuid
+  /// E9: días de aviso que proponen los servicios nuevos.
+  renewalNoticeDays      Int       @default(30) @map("renewal_notice_days") @db.SmallInt
+  /// E10 (D15): seguimiento de aperturas y clics disponible para quien envía. Apagado por defecto.
+  emailTrackingEnabled   Boolean   @default(false) @map("email_tracking_enabled")
   /// Se incrementa ante cambios de roles, equipos o excepciones (invalida cachés de permisos).
-  permissionVersion      Int      @default(0) @map("permission_version")
+  permissionVersion      Int       @default(0) @map("permission_version")
   /// Usuarios de plataforma que deben recibir "Administrador del CRM" al sincronizarse por primera vez (D38).
-  bootstrapAdminIds      String[] @default([]) @map("bootstrap_admin_ids")
-  featureFlags           Json     @default("{}") @map("feature_flags")
-  version                Int      @default(1)
-  createdAt              DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt              DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  bootstrapAdminIds      String[]  @default([]) @map("bootstrap_admin_ids")
+  featureFlags           Json      @default("{}") @map("feature_flags")
+  /// Datos de demostración cargados: los indicadores los incluyen (R-EXC).
+  demoDataAt             DateTime? @map("demo_data_at") @db.Timestamptz(6)
+  /// Asistente del administrador terminado (o saltado).
+  onboardingCompletedAt  DateTime? @map("onboarding_completed_at") @db.Timestamptz(6)
+  version                Int       @default(1)
+  createdAt              DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   organization OrganizationRef @relation(fields: [organizationId], references: [id], onDelete: Restrict)
 
@@ -106,16 +116,18 @@ model Member {
   createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  organization OrganizationRef      @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  preference   UserPreference?
-  role         Role?                @relation(fields: [organizationId, roleId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict, map: "member_role_fkey")
-  teams        TeamMembership[]
-  overrides    PermissionOverride[]
-  parties      Party[]
-  shares       RecordShare[]
-  savedViews   SavedView[]
-  notes        Note[]
-  files        File[]
+  organization    OrganizationRef      @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  preference      UserPreference?
+  role            Role?                @relation(fields: [organizationId, roleId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict, map: "member_role_fkey")
+  dashboardLayout DashboardLayout?
+  onboarding      OnboardingProgress?
+  teams           TeamMembership[]
+  overrides       PermissionOverride[]
+  parties         Party[]
+  shares          RecordShare[]
+  savedViews      SavedView[]
+  notes           Note[]
+  files           File[]
 
   activities              Activity[]               @relation("activityOwner")
   activityParticipations  ActivityParticipant[]
@@ -127,6 +139,10 @@ model Member {
   proposals               Proposal[]               @relation("proposalOwner")
   proposalApprovals       ProposalApproval[]       @relation("proposalApprover")
   exportJobs              ExportJob[]
+  importJobs              ImportJob[]
+  importTemplates         ImportMappingTemplate[]
+
+  viewPins ViewPin[]
 
   @@unique([organizationId, platformUserId])
   @@unique([organizationId, id])
@@ -158,6 +174,8 @@ model UserPreference {
   density        DensityPreference @default(comfortable)
   locale         String?           @db.VarChar(20)
   timezone       String?           @db.VarChar(64)
+  /// E10: firma de correo (RichTextSchema). null = sin firma.
+  emailSignature Json?             @map("email_signature")
   version        Int               @default(1)
   createdAt      DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt      DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -200,6 +218,8 @@ model Role {
 
   permissions RolePermission[]
   members     Member[]
+
+  viewDefaults ViewRoleDefault[]
 
   @@unique([organizationId, key])
   @@unique([organizationId, id])
@@ -266,6 +286,8 @@ model Team {
   opportunities Opportunity[]
   pipelineTeams PipelineTeam[]
   proposals     Proposal[]
+
+  savedViews SavedView[]
 
   @@unique([organizationId, name])
   @@unique([organizationId, id])
@@ -422,6 +444,8 @@ model SavedView {
   name           String         @db.VarChar(80)
   ownerId        String         @map("owner_id") @db.Uuid
   visibility     ViewVisibility @default(private)
+  /// Sólo con visibilidad `team`: la ven los miembros de ese equipo.
+  teamId         String?        @map("team_id") @db.Uuid
   /// Filtros, orden y columnas (SavedViewConfigSchema en @crm/contracts).
   config         Json
   sort           Int            @default(0)
@@ -429,11 +453,80 @@ model SavedView {
   createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt      DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  owner Member @relation(fields: [organizationId, ownerId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  owner        Member            @relation(fields: [organizationId, ownerId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  team         Team?             @relation(fields: [organizationId, teamId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  pins         ViewPin[]
+  roleDefaults ViewRoleDefault[]
 
   @@unique([ownerId, entityType, name])
+  @@unique([organizationId, id])
   @@index([organizationId, ownerId, entityType])
+  @@index([organizationId, entityType, visibility])
   @@map("saved_view")
+}
+
+/// Vista fijada por un usuario en la navegación lateral.
+model ViewPin {
+  organizationId String @map("organization_id") @db.Uuid
+  memberId       String @map("member_id") @db.Uuid
+  savedViewId    String @map("saved_view_id") @db.Uuid
+  sort           Int    @default(0)
+
+  member Member    @relation(fields: [organizationId, memberId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  view   SavedView @relation(fields: [organizationId, savedViewId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@id([memberId, savedViewId])
+  @@map("view_pin")
+}
+
+/// Vista con la que abre un listado quien tiene ese rol (si no eligió otra en la URL).
+model ViewRoleDefault {
+  organizationId String @map("organization_id") @db.Uuid
+  roleId         String @map("role_id") @db.Uuid
+  entityType     String @map("entity_type") @db.VarChar(40)
+  savedViewId    String @map("saved_view_id") @db.Uuid
+
+  role Role      @relation(fields: [organizationId, roleId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  view SavedView @relation(fields: [organizationId, savedViewId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@id([organizationId, roleId, entityType])
+  @@map("view_role_default")
+}
+
+/// Campo que debe tener valor para entrar y permanecer en una etapa, estado o tipo (E8).
+model FieldRequirement {
+  id             String   @id @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  /// lead | opportunity
+  entityType     String   @map("entity_type") @db.VarChar(40)
+  /// Campo nativo (REQUIRABLE_FIELDS) o `cf:<clave>`.
+  fieldRef       String   @map("field_ref") @db.VarChar(80)
+  /// stage | deal_type | lead_status
+  conditionType  String   @map("condition_type") @db.VarChar(20)
+  /// Id de etapa o de estado, o el tipo de negocio.
+  conditionValue String   @map("condition_value") @db.VarChar(80)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([organizationId, entityType, conditionType, conditionValue, fieldRef], map: "field_requirement_condition_field_key")
+  @@map("field_requirement")
+}
+
+/// Orden y secciones del panel de atributos (E8).
+model FormLayout {
+  id             String   @id @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  /// company | person | lead | opportunity
+  entityType     String   @map("entity_type") @db.VarChar(40)
+  /// '' = general; para oportunidades, un tipo de negocio.
+  variant        String   @default("") @db.VarChar(40)
+  /// FormLayoutSchema en @crm/contracts.
+  sections       Json
+  version        Int      @default(1)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedBy      String?  @map("updated_by") @db.Uuid
+
+  @@unique([organizationId, entityType, variant])
+  @@map("form_layout")
 }
 
 model Tag {
@@ -501,6 +594,13 @@ model Party {
   /// Las mantiene el módulo de actividades (E3).
   lastInteractionAt    DateTime?          @map("last_interaction_at") @db.Timestamptz(6)
   nextActivityAt       DateTime?          @map("next_activity_at") @db.Timestamptz(6)
+  /// E9 (D04): salud vigente, sólo de los clientes. null en el resto.
+  healthStatus         HealthStatus?      @map("health_status")
+  /// Fijada a mano: el cálculo automático sigue en `health_reason.auto` como explicación.
+  healthIsManual       Boolean            @default(false) @map("health_is_manual")
+  /// { auto, reasons[], manual?: { status, reason, by, at } }
+  healthReason         Json?              @map("health_reason")
+  healthUpdatedAt      DateTime?          @map("health_updated_at") @db.Timestamptz(6)
   isDemo               Boolean            @default(false) @map("is_demo")
   mergedIntoId         String?            @map("merged_into_id") @db.Uuid
   /// Lead del que surgió por conversión.
@@ -530,6 +630,7 @@ model Party {
   proposalContactOf   Proposal[]            @relation("proposalContact")
   proposalDecisions   ProposalDecision[]    @relation("proposalDecider")
   priceLists          PriceListAssignment[]
+  services            ContractedService[]   @relation("partyServices")
 
   company       Company?
   person        Person?
@@ -1087,6 +1188,8 @@ model Activity {
   recurrenceDate        DateTime?          @map("recurrence_date") @db.Date
   isRecurrenceException Boolean            @default(false) @map("is_recurrence_exception")
   source                ActivitySource     @default(manual)
+  /// E10: correo registrado que la originó (enviado o recibido).
+  emailMessageId        String?            @map("email_message_id") @db.Uuid
   customFields          Json               @default("{}") @map("custom_fields")
   /// Se avisa una sola vez por vencimiento; reprogramar la vuelve a habilitar.
   overdueNotifiedAt     DateTime?          @map("overdue_notified_at") @db.Timestamptz(6)
@@ -1267,6 +1370,11 @@ model Notification {
   leadId         String?   @map("lead_id") @db.Uuid
   opportunityId  String?   @map("opportunity_id") @db.Uuid
   proposalId     String?   @map("proposal_id") @db.Uuid
+  importId       String?   @map("import_id") @db.Uuid
+  /// E9: servicio contratado (avisos de renovación).
+  serviceId      String?   @map("service_id") @db.Uuid
+  /// E10: hilo de correo (respuestas, rebotes y fallos de envío).
+  emailThreadId  String?   @map("email_thread_id") @db.Uuid
   dedupeKey      String    @map("dedupe_key") @db.VarChar(200)
   groupKey       String?   @map("group_key") @db.VarChar(200)
   groupCount     Int       @default(1) @map("group_count")
@@ -1282,6 +1390,7 @@ model Notification {
   lead        Lead?                  @relation(fields: [organizationId, leadId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
   opportunity Opportunity?           @relation(fields: [organizationId, opportunityId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
   proposal    Proposal?              @relation(fields: [organizationId, proposalId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  import      ImportJob?             @relation(fields: [organizationId, importId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
   parent      Notification?          @relation("group", fields: [organizationId, parentId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
   grouped     Notification[]         @relation("group")
   deliveries  NotificationDelivery[]
@@ -1732,6 +1841,8 @@ model Opportunity {
   /// Atribución de los indicadores de cierre (V01): se fijan al cerrar y se borran al reabrir.
   ownerAtCloseId      String?           @map("owner_at_close_id") @db.Uuid
   teamAtCloseId       String?           @map("team_at_close_id") @db.Uuid
+  /// E9: renovación que gestiona (tipo `renewal`).
+  renewalId           String?           @map("renewal_id") @db.Uuid
   ownerId             String            @map("owner_id") @db.Uuid
   teamId              String?           @map("team_id") @db.Uuid
   /// Sin interfaz todavía (E8).
@@ -2425,4 +2536,575 @@ model ExportJob {
   @@index([organizationId, requestedById, createdAt(sort: Desc)])
   @@index([status, expiresAt])
   @@map("export_job")
+}
+
+enum ImportStatus {
+  uploading
+  analyzing
+  mapping
+  validating
+  ready
+  running
+  completed
+  failed
+  cancelled
+  reverting
+  reverted
+
+  @@map("import_status")
+}
+
+enum ImportRowStatus {
+  /// Todavía sin validar.
+  pending
+  create
+  update
+  invalid
+  skipped
+  created
+  updated
+  failed
+  reverted
+
+  @@map("import_row_status")
+}
+
+model ImportJob {
+  id             String       @id @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
+  createdById    String       @map("created_by_id") @db.Uuid
+  /// companies | people | leads | opportunities | activities
+  entityType     String       @map("entity_type") @db.VarChar(40)
+  status         ImportStatus
+  filename       String       @db.VarChar(200)
+  sizeBytes      Int          @map("size_bytes")
+  /// null: el archivo ya se borró.
+  storageKey     String?      @map("storage_key") @db.VarChar(300)
+  /// [{ name, rows }]
+  sheets         Json         @default("[]")
+  sheet          Int          @default(0)
+  /// Nombres de columna, sin repetidos, en el orden del archivo.
+  headers        Json         @default("[]")
+  mapping        Json?
+  matchBy        String?      @map("match_by") @db.VarChar(20)
+  strategy       String       @default("create") @db.VarChar(10)
+  skipEmpty      Boolean      @default(true) @map("skip_empty")
+  /// Valores de la ejecución: { ownerId, teamId, tag, tagId }
+  options        Json         @default("{}")
+  /// Filas por estado al terminar cada paso: se conservan al borrar las filas.
+  counts         Json         @default("{}")
+  error          String?      @db.VarChar(60)
+  createdAt      DateTime     @map("created_at") @db.Timestamptz(6)
+  startedAt      DateTime?    @map("started_at") @db.Timestamptz(6)
+  finishedAt     DateTime?    @map("finished_at") @db.Timestamptz(6)
+  revertedAt     DateTime?    @map("reverted_at") @db.Timestamptz(6)
+  rowsPurgedAt   DateTime?    @map("rows_purged_at") @db.Timestamptz(6)
+
+  createdBy     Member         @relation(fields: [organizationId, createdById], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  rows          ImportRow[]
+  notifications Notification[]
+
+  @@unique([organizationId, id])
+  @@index([organizationId, createdAt(sort: Desc)])
+  @@map("import_job")
+}
+
+model ImportRow {
+  id             String          @id @db.Uuid
+  organizationId String          @map("organization_id") @db.Uuid
+  importId       String          @map("import_id") @db.Uuid
+  /// Número de fila en el archivo (la 1 es el encabezado).
+  rowNumber      Int             @map("row_number")
+  /// Celdas en el orden de las columnas.
+  raw            Json
+  /// Datos listos para guardar.
+  normalized     Json?
+  status         ImportRowStatus @default(pending)
+  /// [{ header, code }]
+  errors         Json            @default("[]")
+  targetId       String?         @map("target_id") @db.Uuid
+
+  import ImportJob @relation(fields: [organizationId, importId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@unique([organizationId, importId, rowNumber])
+  @@index([organizationId, importId, status, rowNumber])
+  @@map("import_row")
+}
+
+model ImportMappingTemplate {
+  id             String   @id @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  ownerId        String   @map("owner_id") @db.Uuid
+  entityType     String   @map("entity_type") @db.VarChar(40)
+  name           String   @db.VarChar(80)
+  mapping        Json
+  createdAt      DateTime @map("created_at") @db.Timestamptz(6)
+
+  owner Member @relation(fields: [organizationId, ownerId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@unique([organizationId, ownerId, entityType, name])
+  @@map("import_mapping_template")
+}
+
+/// Identificador de un registro en un sistema externo. En E7 sólo lo escribe la importación.
+model ExternalReference {
+  id             String   @id @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  /// external:import
+  system         String   @db.VarChar(60)
+  /// party | lead | opportunity | activity
+  entityType     String   @map("entity_type") @db.VarChar(40)
+  entityId       String   @map("entity_id") @db.Uuid
+  externalId     String   @map("external_id") @db.VarChar(200)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([organizationId, system, entityType, externalId])
+  @@index([organizationId, entityType, entityId])
+  @@map("external_reference")
+}
+
+/// Estado del pipeline abierto al cierre de un día (R-PER): fuente del stock de fechas pasadas.
+/// Único por (org, fecha, etapa, responsable, equipo, tipo), con NULLS NOT DISTINCT (en SQL).
+model PipelineSnapshot {
+  id                String   @id @db.Uuid
+  organizationId    String   @map("organization_id") @db.Uuid
+  snapshotDate      DateTime @map("snapshot_date") @db.Date
+  pipelineId        String   @map("pipeline_id") @db.Uuid
+  stageId           String   @map("stage_id") @db.Uuid
+  ownerId           String   @map("owner_id") @db.Uuid
+  teamId            String?  @map("team_id") @db.Uuid
+  dealType          DealType @map("deal_type")
+  openCount         Int      @map("open_count")
+  amountBase        Decimal  @map("amount_base") @db.Decimal(18, 2)
+  weightedBase      Decimal  @map("weighted_base") @db.Decimal(18, 2)
+  stalledCount      Int      @map("stalled_count")
+  stalledAmountBase Decimal  @map("stalled_amount_base") @db.Decimal(18, 2)
+  withoutAmount     Int      @map("without_amount")
+  withoutRate       Int      @map("without_rate")
+  fxRatesUsed       Json     @map("fx_rates_used")
+
+  @@map("pipeline_snapshot")
+}
+
+model PipelineSnapshotRun {
+  organizationId String   @map("organization_id") @db.Uuid
+  snapshotDate   DateTime @map("snapshot_date") @db.Date
+  takenAt        DateTime @map("taken_at") @db.Timestamptz(6)
+
+  @@id([organizationId, snapshotDate])
+  @@map("pipeline_snapshot_run")
+}
+
+/// Orden y visibilidad de los widgets de Inicio de un usuario (P1).
+model DashboardLayout {
+  id             String   @id @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  memberId       String   @map("member_id") @db.Uuid
+  widgets        Json
+  updatedAt      DateTime @map("updated_at") @db.Timestamptz(6)
+
+  member Member @relation(fields: [organizationId, memberId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@unique([organizationId, memberId])
+  @@map("dashboard_layout")
+}
+
+/// Avance del onboarding de un usuario (docs/ux-ui.md §7.20).
+model OnboardingProgress {
+  memberId             String    @id @map("member_id") @db.Uuid
+  organizationId       String    @map("organization_id") @db.Uuid
+  checklistDismissedAt DateTime? @map("checklist_dismissed_at") @db.Timestamptz(6)
+  toursSeen            String[]  @default([]) @map("tours_seen")
+  updatedAt            DateTime  @map("updated_at") @db.Timestamptz(6)
+
+  member Member @relation(fields: [organizationId, memberId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@unique([organizationId, memberId])
+  @@map("onboarding_progress")
+}
+
+/// Registro creado por los datos de demostración: se eliminan todos y sólo ellos.
+model DemoRecord {
+  organizationId String @map("organization_id") @db.Uuid
+  entityType     String @map("entity_type") @db.VarChar(40)
+  entityId       String @map("entity_id") @db.Uuid
+
+  @@id([organizationId, entityType, entityId])
+  @@map("demo_record")
+}
+
+// ── E9: ciclo de vida y renovaciones (docs/modelo-datos.md §3.11) ──────────
+
+enum HealthStatus {
+  active
+  inactive
+  at_risk
+
+  @@map("health_status")
+}
+
+/// `renewed` del documento no se usa: al renovar, el servicio sigue `active` con un período nuevo.
+enum ServiceStatus {
+  active
+  expiring
+  expired
+  not_renewed
+  cancelled
+
+  @@map("service_status")
+}
+
+enum RenewalMode {
+  manual
+  automatic_informative
+
+  @@map("renewal_mode")
+}
+
+enum RenewalStatus {
+  upcoming
+  in_progress
+  renewed
+  not_renewed
+  cancelled
+
+  @@map("renewal_status")
+}
+
+/// Servicio contratado por un cliente (registro comercial: responsable y equipo).
+model ContractedService {
+  id                   String        @id @db.Uuid
+  organizationId       String        @map("organization_id") @db.Uuid
+  partyId              String        @map("party_id") @db.Uuid
+  productId            String?       @map("product_id") @db.Uuid
+  name                 String        @db.VarChar(300)
+  nameKey              String        @map("name_key") @db.VarChar(300)
+  description          String?       @db.VarChar(4000)
+  originOpportunityId  String?       @map("origin_opportunity_id") @db.Uuid
+  originProposalLineId String?       @map("origin_proposal_line_id") @db.Uuid
+  status               ServiceStatus @default(active)
+  renewalMode          RenewalMode   @default(manual) @map("renewal_mode")
+  renewalNoticeDays    Int           @map("renewal_notice_days") @db.SmallInt
+  /// Duración de cada período; null = indefinido (sin renovaciones).
+  termMonths           Int?          @map("term_months") @db.SmallInt
+  /// Frecuencia del importe recurrente (informativa).
+  recurrence           Recurrence
+  recurringAmount      Decimal       @map("recurring_amount") @db.Decimal(18, 2)
+  currency             String        @db.Char(3)
+  currentTermId        String?       @map("current_term_id") @db.Uuid
+  cancelledAt          DateTime?     @map("cancelled_at") @db.Timestamptz(6)
+  cancelReasonId       String?       @map("cancel_reason_id") @db.Uuid
+  cancelComment        String?       @map("cancel_comment") @db.VarChar(2000)
+  ownerId              String        @map("owner_id") @db.Uuid
+  teamId               String?       @map("team_id") @db.Uuid
+  isDemo               Boolean       @default(false) @map("is_demo")
+  version              Int           @default(1)
+  createdAt            DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy            String?       @map("created_by") @db.Uuid
+  updatedAt            DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedBy            String?       @map("updated_by") @db.Uuid
+  deletedAt            DateTime?     @map("deleted_at") @db.Timestamptz(6)
+  deletedBy            String?       @map("deleted_by") @db.Uuid
+
+  party    Party         @relation("partyServices", fields: [organizationId, partyId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  terms    ServiceTerm[]
+  renewals Renewal[]
+
+  @@unique([organizationId, id])
+  @@index([organizationId, partyId])
+  @@index([organizationId, status])
+  @@index([organizationId, ownerId])
+  @@index([organizationId, nameKey, id])
+  @@map("contracted_service")
+}
+
+/// Período de un servicio. `amount` es el importe del período completo.
+model ServiceTerm {
+  id                  String    @id @db.Uuid
+  organizationId      String    @map("organization_id") @db.Uuid
+  contractedServiceId String    @map("contracted_service_id") @db.Uuid
+  termNumber          Int       @map("term_number")
+  startDate           DateTime  @map("start_date") @db.Date
+  endDate             DateTime? @map("end_date") @db.Date
+  amount              Decimal   @db.Decimal(18, 2)
+  currency            String    @db.Char(3)
+  /// Congelado con la tasa del inicio del período (D09).
+  amountBase          Decimal?  @map("amount_base") @db.Decimal(18, 2)
+  fxRate              Decimal?  @map("fx_rate") @db.Decimal(20, 10)
+  /// Renovación que lo originó.
+  renewalId           String?   @map("renewal_id") @db.Uuid
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy           String?   @map("created_by") @db.Uuid
+
+  service ContractedService @relation(fields: [organizationId, contractedServiceId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@unique([organizationId, id])
+  @@unique([contractedServiceId, termNumber])
+  @@index([organizationId, endDate])
+  @@map("service_term")
+}
+
+/// Renovación de un período con fin. Una por período.
+model Renewal {
+  id                  String        @id @db.Uuid
+  organizationId      String        @map("organization_id") @db.Uuid
+  contractedServiceId String        @map("contracted_service_id") @db.Uuid
+  termId              String        @unique @map("term_id") @db.Uuid
+  dueDate             DateTime      @map("due_date") @db.Date
+  status              RenewalStatus @default(upcoming)
+  opportunityId       String?       @map("opportunity_id") @db.Uuid
+  newTermId           String?       @map("new_term_id") @db.Uuid
+  outcomeReasonId     String?       @map("outcome_reason_id") @db.Uuid
+  outcomeComment      String?       @map("outcome_comment") @db.VarChar(2000)
+  /// Renovada por el CRM al vencer (modo automático informativo).
+  isAutomatic         Boolean       @default(false) @map("is_automatic")
+  /// Aviso de vencimiento ya enviado (F09 paso 1): se envía una vez por renovación.
+  noticeSentAt        DateTime?     @map("notice_sent_at") @db.Timestamptz(6)
+  decidedAt           DateTime?     @map("decided_at") @db.Timestamptz(6)
+  decidedBy           String?       @map("decided_by") @db.Uuid
+  ownerId             String        @map("owner_id") @db.Uuid
+  version             Int           @default(1)
+  createdAt           DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  service ContractedService @relation(fields: [organizationId, contractedServiceId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, status, dueDate])
+  @@index([organizationId, contractedServiceId])
+  @@index([organizationId, decidedAt])
+  @@map("renewal")
+}
+
+/// Umbrales de las reglas de salud (D04). Una por organización.
+model HealthRuleSet {
+  organizationId String   @id @map("organization_id") @db.Uuid
+  rules          Json
+  version        Int      @default(1)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedBy      String?  @map("updated_by") @db.Uuid
+
+  @@map("health_rule_set")
+}
+
+model PartyHealthHistory {
+  id             String        @id @db.Uuid
+  organizationId String        @map("organization_id") @db.Uuid
+  partyId        String        @map("party_id") @db.Uuid
+  fromStatus     HealthStatus? @map("from_status")
+  toStatus       HealthStatus? @map("to_status")
+  reason         Json
+  changedAt      DateTime      @map("changed_at") @db.Timestamptz(6)
+  /// null = el cálculo automático.
+  changedBy      String?       @map("changed_by") @db.Uuid
+
+  @@index([organizationId, partyId, changedAt(sort: Desc)])
+  @@index([organizationId, changedAt])
+  @@map("party_health_history")
+}
+
+// ─────────────────────────────────────────────────────────────
+// Comunicación (docs/modelo-datos.md §3.12, E10)
+// ─────────────────────────────────────────────────────────────
+
+enum EmailDirection {
+  outbound
+  inbound
+
+  @@map("email_direction")
+}
+
+enum EmailStatus {
+  scheduled
+  queued
+  sent
+  bounced
+  failed
+  received
+
+  @@map("email_status")
+}
+
+enum EmailSource {
+  crm
+  reply_tracking
+  bcc_dropbox
+
+  @@map("email_source")
+}
+
+enum InboundPurpose {
+  bcc_dropbox
+  reply_tracking
+
+  @@map("inbound_purpose")
+}
+
+/// Conversación registrada en el CRM. No es una bandeja de entrada: sólo lo enviado desde el CRM,
+/// las respuestas a esos envíos y lo que cada usuario copia a su dirección BCC.
+model EmailThread {
+  id             String    @id @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  subject        String    @db.VarChar(300)
+  /// Quien envió el primer mensaje o lo registró por BCC. Define el alcance de `communication.view`.
+  ownerId        String    @map("owner_id") @db.Uuid
+  /// Equipo del primer registro vinculado, para el alcance de equipo.
+  teamId         String?   @map("team_id") @db.Uuid
+  lastMessageAt  DateTime  @map("last_message_at") @db.Timestamptz(6)
+  messageCount   Int       @default(0) @map("message_count")
+  hasOutbound    Boolean   @default(false) @map("has_outbound")
+  hasInbound     Boolean   @default(false) @map("has_inbound")
+  /// Sin vínculos: filtro "Sin vincular".
+  linkCount      Int       @default(0) @map("link_count")
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  messages EmailMessage[]
+  links    EmailThreadLink[]
+
+  @@unique([organizationId, id])
+  @@index([organizationId, lastMessageAt(sort: Desc), id])
+  @@index([organizationId, ownerId, lastMessageAt(sort: Desc)])
+  @@map("email_thread")
+}
+
+/// Registros en cuya ficha aparece el hilo. Exactamente uno por fila (docs/modelo-datos.md §1.3).
+model EmailThreadLink {
+  id             String  @id @db.Uuid
+  organizationId String  @map("organization_id") @db.Uuid
+  threadId       String  @map("thread_id") @db.Uuid
+  partyId        String? @map("party_id") @db.Uuid
+  leadId         String? @map("lead_id") @db.Uuid
+  opportunityId  String? @map("opportunity_id") @db.Uuid
+
+  thread EmailThread @relation(fields: [organizationId, threadId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@unique([threadId, partyId])
+  @@unique([threadId, leadId])
+  @@unique([threadId, opportunityId])
+  @@index([organizationId, partyId])
+  @@index([organizationId, leadId])
+  @@index([organizationId, opportunityId])
+  @@map("email_thread_link")
+}
+
+model EmailMessage {
+  id                String         @id @db.Uuid
+  organizationId    String         @map("organization_id") @db.Uuid
+  threadId          String         @map("thread_id") @db.Uuid
+  direction         EmailDirection
+  /// `Message-ID` sin los signos `<>`. Único por organización: un mensaje se registra una vez.
+  messageIdHeader   String         @map("message_id_header") @db.VarChar(500)
+  inReplyTo         String?        @map("in_reply_to") @db.VarChar(500)
+  fromAddress       String         @map("from_address") @db.Citext
+  fromName          String?        @map("from_name") @db.VarChar(300)
+  /// [{ address, name }]
+  to                Json           @default("[]")
+  cc                Json           @default("[]")
+  bcc               Json           @default("[]")
+  subject           String         @db.VarChar(300)
+  /// Enviados: el documento del redactor (RichTextSchema). Recibidos: null.
+  bodyDoc           Json?          @map("body_doc")
+  /// Recibidos: HTML saneado. Enviados: el HTML generado del documento.
+  bodyHtml          String?        @map("body_html")
+  bodyText          String         @default("") @map("body_text")
+  status            EmailStatus
+  /// Motivo del rebote o del fallo, tal como lo informó el servidor.
+  errorDetail       String?        @map("error_detail") @db.VarChar(1000)
+  scheduledAt       DateTime?      @map("scheduled_at") @db.Timestamptz(6)
+  sentAt            DateTime?      @map("sent_at") @db.Timestamptz(6)
+  receivedAt        DateTime?      @map("received_at") @db.Timestamptz(6)
+  sentBy            String?        @map("sent_by") @db.Uuid
+  providerMessageId String?        @map("provider_message_id") @db.VarChar(500)
+  templateId        String?        @map("template_id") @db.Uuid
+  /// Propuesta enviada con este correo (su PDF va adjunto).
+  proposalId        String?        @map("proposal_id") @db.Uuid
+  proposalVersionId String?        @map("proposal_version_id") @db.Uuid
+  trackingEnabled   Boolean        @default(false) @map("tracking_enabled")
+  openCount         Int            @default(0) @map("open_count")
+  firstOpenedAt     DateTime?      @map("first_opened_at") @db.Timestamptz(6)
+  clickCount        Int            @default(0) @map("click_count")
+  /// Tarea de seguimiento si nadie responde antes de esta fecha.
+  followUpAt        DateTime?      @map("follow_up_at") @db.Timestamptz(6)
+  /// Un solo trabajo envía el mensaje: lo toma hasta esta hora (si el trabajo muere, vence).
+  sendLeaseUntil    DateTime?      @map("send_lease_until") @db.Timestamptz(6)
+  source            EmailSource
+  createdAt         DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  thread      EmailThread          @relation(fields: [organizationId, threadId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  attachments EmailAttachment[]
+  tracking    EmailTrackingEvent[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, messageIdHeader])
+  @@index([organizationId, threadId, createdAt])
+  @@index([organizationId, status, scheduledAt])
+  @@map("email_message")
+}
+
+model EmailAttachment {
+  id             String @id @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  messageId      String @map("message_id") @db.Uuid
+  fileId         String @map("file_id") @db.Uuid
+
+  message EmailMessage @relation(fields: [organizationId, messageId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@unique([messageId, fileId])
+  @@index([organizationId, fileId])
+  @@map("email_attachment")
+}
+
+model EmailTrackingEvent {
+  id             String   @id @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  messageId      String   @map("message_id") @db.Uuid
+  type           String   @db.VarChar(10)
+  url            String?  @db.VarChar(2000)
+  occurredAt     DateTime @map("occurred_at") @db.Timestamptz(6)
+
+  message EmailMessage @relation(fields: [organizationId, messageId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@index([organizationId, messageId, occurredAt])
+  @@map("email_tracking_event")
+}
+
+model EmailTemplate {
+  id             String         @id @db.Uuid
+  organizationId String         @map("organization_id") @db.Uuid
+  name           String         @db.VarChar(120)
+  nameKey        String         @map("name_key") @db.VarChar(120)
+  category       String?        @db.VarChar(60)
+  locale         String         @db.VarChar(20)
+  subject        String         @db.VarChar(300)
+  /// RichTextSchema con variables `{{persona.nombre}}` en el texto.
+  body           Json
+  visibility     ViewVisibility
+  ownerId        String         @map("owner_id") @db.Uuid
+  teamId         String?        @map("team_id") @db.Uuid
+  version        Int            @default(1)
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedBy      String?        @map("updated_by") @db.Uuid
+
+  @@unique([organizationId, id])
+  @@index([organizationId, visibility, nameKey])
+  @@index([organizationId, ownerId])
+  @@map("email_template")
+}
+
+/// Direcciones que reciben correo para el CRM (D30): la de respuesta de cada hilo y la BCC de cada
+/// usuario. El token es único entre organizaciones: con él se sabe a cuál pertenece lo recibido.
+model InboundAddress {
+  id             String         @id @db.Uuid
+  organizationId String         @map("organization_id") @db.Uuid
+  token          String         @unique @db.VarChar(40)
+  purpose        InboundPurpose
+  memberId       String?        @map("member_id") @db.Uuid
+  threadId       String?        @map("thread_id") @db.Uuid
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([organizationId, memberId, purpose])
+  @@unique([organizationId, threadId])
+  @@map("inbound_address")
 }

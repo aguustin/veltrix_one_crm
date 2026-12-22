@@ -5,7 +5,9 @@ import {
   LEAD_FILTERS,
   type BulkLeads,
   type BulkResult,
+  isFilterGroup,
   type FilterCondition,
+  type FilterItem,
   type LeadRow,
 } from '@crm/contracts';
 import {
@@ -28,7 +30,8 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
 import { ContactLink, Member, NextActivity, When } from '@/components/customers/bits';
-import { OwnerFacet, useFilterTools } from '@/components/customers/filters';
+import { useCustomColumns } from '@/components/customers/custom-fields';
+import { OwnerFacet, useCustomFilterFields, useFilterTools } from '@/components/customers/filters';
 import { MemberSelect, TeamSelect, tagOptions } from '@/components/customers/pickers';
 import { useSession } from '@/components/session';
 import { api } from '@/lib/client-api';
@@ -49,6 +52,7 @@ export function useLeadColumns(): Column[] {
   const label = useLabel();
   const format = useFormat();
   const { data: lookups } = useLookups();
+  const custom = useCustomColumns<LeadRow>('lead');
   return useMemo(() => {
     const column = (
       id: string,
@@ -117,12 +121,14 @@ export function useLeadColumns(): Column[] {
       ),
       column('daysInStatus', (r) => format.number(daysInStatus(r)), { size: 110 }),
       column('city', (r) => r.city, { size: 140 }),
+      ...custom,
     ];
-  }, [t, label, format, lookups]);
+  }, [t, label, format, lookups, custom]);
 }
 
 const FACETS = ['statusId', 'ownerId', 'sourceId'];
-const isFacet = (c: FilterCondition) => c.op === 'eq' && FACETS.includes(c.field);
+const isFacet = (c: FilterItem): c is FilterCondition =>
+  !isFilterGroup(c) && c.op === 'eq' && FACETS.includes(c.field);
 
 /** Filtros del listado: estado, responsable y fuente a la vista; el resto, en "Filtro". */
 export function LeadFilters({
@@ -133,15 +139,14 @@ export function LeadFilters({
 }: {
   q: string;
   onSearch: (q: string) => void;
-  filters: FilterCondition[];
-  onChange: (filters: FilterCondition[]) => void;
+  filters: FilterItem[];
+  onChange: (filters: FilterItem[]) => void;
 }) {
   const t = useTranslations();
   const label = useLabel();
-  const { locale } = useFormat();
   const { data: lookups } = useLookups();
   const statuses = useLeadStatuses();
-  const { operators, formatValue, member } = useFilterTools();
+  const fields = useLeadFilterFields();
   const facets = filters.filter(isFacet);
   const rest = filters.filter((c) => !isFacet(c));
   const facet = (field: string) =>
@@ -159,28 +164,6 @@ export function LeadFilters({
     label: label(v.label),
   }));
 
-  const fields = useMemo((): FilterFieldDef[] => {
-    const options: Partial<Record<keyof typeof LEAD_FILTERS, FilterFieldDef['options']>> = {
-      statusId: statusOptions,
-      sourceId: sources,
-      teamId: lookups?.teams.map((x) => ({ value: x.id, label: x.name })),
-      tagId: tagOptions(lookups?.tags),
-      countryCode: countryOptions(locale),
-    };
-    const columnOf: Record<string, string> = { ownerId: 'owner', teamId: 'team', tagId: 'tags' };
-    return Object.entries(LEAD_FILTERS).map(([field, type]) => ({
-      field,
-      label: t(`leads.columns.${columnOf[field] ?? field}`),
-      operators: operators(type),
-      input: type,
-      options: options[field as keyof typeof LEAD_FILTERS],
-      format: formatValue(type),
-      ...(field === 'ownerId' ? member : {}),
-    }));
-    // statusOptions y sources se recalculan con lookups y el idioma.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [t, locale, lookups, statuses, operators, formatValue, member]);
-
   return (
     <FilterBar
       search={q}
@@ -188,7 +171,7 @@ export function LeadFilters({
       searchLabel={t('leads.search')}
       fields={fields}
       conditions={rest}
-      onChange={(next) => onChange([...facets, ...(next as FilterCondition[])])}
+      onChange={(next) => onChange([...facets, ...(next as FilterItem[])])}
       labels={{
         field: t('filters.field'),
         operator: t('filters.operator'),
@@ -217,6 +200,46 @@ export function LeadFilters({
   );
 }
 
+/** Campos del filtro de leads; también dan los nombres de los grupos de la tabla. */
+export function useLeadFilterFields(): FilterFieldDef[] {
+  const t = useTranslations();
+  const label = useLabel();
+  const { locale } = useFormat();
+  const { data: lookups } = useLookups();
+  const statuses = useLeadStatuses();
+  const { operators, formatValue, member } = useFilterTools();
+  const custom = useCustomFilterFields(['lead']);
+  return useMemo((): FilterFieldDef[] => {
+    const options: Partial<Record<keyof typeof LEAD_FILTERS, FilterFieldDef['options']>> = {
+      statusId: statuses
+        .filter((s) => !s.isArchived)
+        .map((s) => ({ value: s.id, label: label(s.name) })),
+      sourceId: (lookups?.lists.lead_source ?? []).map((v) => ({
+        value: v.id,
+        label: label(v.label),
+      })),
+      disqualifyReasonId: (lookups?.lists.disqualify_reason ?? []).map((v) => ({
+        value: v.id,
+        label: label(v.label),
+      })),
+      teamId: lookups?.teams.map((x) => ({ value: x.id, label: x.name })),
+      tagId: tagOptions(lookups?.tags),
+      countryCode: countryOptions(locale),
+    };
+    const columnOf: Record<string, string> = { ownerId: 'owner', teamId: 'team', tagId: 'tags' };
+    const native = Object.entries(LEAD_FILTERS).map(([field, type]) => ({
+      field,
+      label: t(`leads.columns.${columnOf[field] ?? field}`),
+      operators: operators(type),
+      input: type,
+      options: options[field as keyof typeof LEAD_FILTERS],
+      format: formatValue(type),
+      ...(field === 'ownerId' ? member : {}),
+    }));
+    return [...native, ...custom];
+  }, [t, label, locale, lookups, statuses, operators, formatValue, member, custom]);
+}
+
 type Action = BulkLeads['action'];
 
 /** Acciones sobre los leads elegidos. Cada uno comprueba su permiso en la API. */
@@ -240,7 +263,11 @@ export function LeadBulkActions({ rows, clear }: { rows: LeadRow[]; clear: () =>
       clear();
       toast({
         title: t(`done.${action.type}`, { count: done.length }),
-        ...(failed.length > 0 ? { description: t('failed', { count: failed.length }) } : {}),
+        ...(failed.length > 0
+          ? {
+              description: failureText(t, failed),
+            }
+          : {}),
       });
     },
     onError: showError,
@@ -428,4 +455,17 @@ function DistributeDialog({ count, saving, onClose, onSave }: DialogProps) {
       </div>
     </Dialog>
   );
+}
+
+/** Los que fallaron por campos obligatorios se cuentan aparte: se resuelven completándolos. */
+function failureText(
+  t: (key: string, values: { count: number }) => string,
+  failed: { code: string }[],
+): string {
+  const required = failed.filter((f) => f.code === 'required_fields').length;
+  const other = failed.length - required;
+  return [
+    ...(other > 0 ? [t('failed', { count: other })] : []),
+    ...(required > 0 ? [t('failedRequired', { count: required })] : []),
+  ].join(' ');
 }

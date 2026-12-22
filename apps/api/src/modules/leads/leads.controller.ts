@@ -7,6 +7,7 @@ import {
   CreateLeadSchema,
   CreateLeadStatusSchema,
   DisqualifyLeadSchema,
+  LeadGroupQuerySchema,
   LeadQuerySchema,
   PageQuerySchema,
   ReopenLeadSchema,
@@ -21,6 +22,7 @@ import {
   type CreateLead,
   type CreateLeadStatus,
   type DisqualifyLead,
+  type LeadGroupQuery,
   type LeadQuery,
   type PageQuery,
   type ReopenLead,
@@ -54,6 +56,14 @@ export class LeadsController {
   @RequirePermission('leads.view')
   query(@Body(new ZodPipe(LeadQuerySchema)) body: LeadQuery) {
     return this.leads.query(body);
+  }
+
+  /** Agrupación de la tabla (E8). */
+  @Post('groups')
+  @HttpCode(200)
+  @RequirePermission('leads.view')
+  groups(@Body(new ZodPipe(LeadGroupQuerySchema)) body: LeadGroupQuery) {
+    return this.leads.groups(body);
   }
 
   @Post()

@@ -3,10 +3,11 @@ import {
   BULK_LIMIT,
   ContactPointInputSchema,
   CustomerRefSchema,
+  CustomRefsSchema,
   DuplicateReason,
 } from './customers';
 import { MemberRefSchema } from './customization';
-import { FilterConditionSchema, SortSchema, type FilterType } from './filters';
+import { FiltersSchema, SortSchema, type FilterType } from './filters';
 import { pageSchema } from './pagination';
 import { CategoryColor } from './settings';
 
@@ -61,6 +62,8 @@ const leadFields = {
   sourceDetail: optionalText(300),
   contactPoints: z.array(ContactPointInputSchema).max(10),
   tagIds: z.array(Id).max(50),
+  /** Por clave de campo. Al editar se combinan con los actuales; null borra el valor. */
+  customFields: z.record(z.unknown()),
 };
 
 const named = (l: {
@@ -184,6 +187,9 @@ export const LEAD_FILTERS = {
   countryCode: 'select',
   createdAt: 'date',
   statusChangedAt: 'date',
+  convertedAt: 'date',
+  disqualifiedAt: 'date',
+  disqualifyReasonId: 'select',
   lastInteractionAt: 'date',
   nextActivityAt: 'date',
 } as const satisfies Record<string, FilterType>;
@@ -201,7 +207,7 @@ export const LeadQuerySchema = z
   .object({
     tab: LeadTab.default('open'),
     q: text(200).optional(),
-    filters: z.array(FilterConditionSchema).max(30).default([]),
+    filters: FiltersSchema,
     sort: z.array(SortSchema).max(3).default([]),
     cursor: z.string().max(2000).optional(),
     limit: z.number().int().min(1).max(200).default(50),
@@ -229,6 +235,9 @@ export const LeadRowSchema = z.object({
   tagIds: z.array(Id),
   city: z.string().nullable(),
   countryCode: z.string().nullable(),
+  customFields: z.record(z.unknown()),
+  /** Nombres de los usuarios y clientes que aparecen en sus campos personalizados. */
+  customRefs: CustomRefsSchema,
   statusChangedAt: z.string(),
   firstContactedAt: z.string().nullable(),
   lastInteractionAt: z.string().nullable(),

@@ -32,15 +32,15 @@ Cada decisión pertenece a **una** de cuatro categorías:
 | D16 | Variante de español en la UI | C | E1 | ✅ 2026-12-15: español neutro con tuteo. |
 | D22 | Librería de calendario | C | E3 | ✅ 2026-12-16: FullCalendar 6 con los estilos propios. |
 | D03 | ¿Ganar convierte al registro en `cliente`? | B | E5 | ✅ 2026-12-17: casilla en el diálogo de cierre, marcada por defecto. |
-| D04 | Reglas de salud del cliente | B | E9 | 🟡 Propuesta en §2.2. |
-| D07 | Aceptación online de propuestas | B | E10 | 🟡 Interna en P1; decidir si la online entra en P2 o P3. |
+| D04 | Reglas de salud del cliente | B | E9 | ✅ 2026-12-22: la propuesta de §2.2, con umbrales configurables, override manual con motivo y explicación visible. Si cumple varias reglas, gana *en riesgo*. |
+| D07 | Aceptación online de propuestas | B | E10 | ✅ 2026-12-22: sigue interna; la aceptación online pasa a P3. El envío por correo de E10 adjunta el PDF. |
 | D08 | Numeración de propuestas | B | E6 | ✅ 2026-12-18: prefijo configurable + año + correlativo que vuelve a 1 cada año (`PRO-2026-0001`). |
 | D09 | Política de tasas de cambio | B | E5 (P1), E13 (P2) | ✅ 2026-12-17 (P1): cerradas a la tasa del cierre; abiertas a la vigente; sin tasa del día, la anterior más reciente (V04). |
 | D10 | Modelo de pronóstico y ajustes por supervisor | B | E5 / E12 | ✅ 2026-12-17 (P1): ganado + comprometido + ponderado. 🟡 Ajustes en P2. |
 | D12 | Retención de auditoría y notificaciones | B | E7 | ✅ 2026-12-18: auditoría 2 años, fijo; variar por plan queda como dependencia de C04. Notificaciones 90/180 días (aplicado en E3). |
 | D13 | Retención de papelera y reversión de fusiones | A | E2 | ✅ 2026-12-16: 30 días. Plazo en `TRASH_RETENTION_DAYS`. |
 | D14 | Protección de exportaciones | B | E7 | ✅ 2026-12-18: permisos `export` y `exports.large`, límite de filas por rol, campos sensibles sólo con su permiso, auditoría de cada exportación y evento de seguridad en las grandes. Sin aprobación ni marca de agua. |
-| D15 | Privacidad, consentimiento, seguimiento de correos | B | E2 (campos), E10 | 🟡 Requiere asesoramiento legal. En E2 los campos de consentimiento existen en la base, sin mostrarse. |
+| D15 | Privacidad, consentimiento, seguimiento de correos | B | E2 (campos), E10 | ✅ 2026-12-22 (E10): seguimiento de aperturas y clics opcional, apagado por defecto, lo activa el administrador por organización con aviso de precisión y privacidad; quien envía lo elige en cada correo. 🟡 Consentimiento: los campos siguen reservados hasta el asesoramiento legal. |
 | D17 | Lectura offline en móvil | B | E3 | 🟡 Sólo caché de lectura; sin escritura offline. Sin implementar en E3. |
 | D20 | La asignación automática considera ausencias | B | E11 | 🟡 No; sólo "activo en el grupo de reparto". |
 | D21 | Deshacer importación | B | E7 | ✅ 2026-12-18: 7 días; se eliminan sólo los registros creados que nadie modificó después, y se informan los demás. |
@@ -48,8 +48,8 @@ Cada decisión pertenece a **una** de cuatro categorías:
 | D25 | Visibilidad de registros referenciados fuera de alcance | A | E2 | ✅ 2026-12-16: Nombre como referencia, sin ficha. En duplicados se ve además quién lo tiene a cargo; en los contactos vinculados, el correo y el teléfono principales. |
 | D26 | Campos sensibles en auditoría | A | E7 | ✅ 2026-12-16: Enmascarados; visibles con el permiso de campos sensibles. |
 | D28 | Proveedor de correo | B | E3 (sistema) | 🟡 Interfaz `MailProvider` con SMTP estándar implementada en E3. Falta elegir el proveedor; puede ser la plataforma (DP08). |
-| D29 | Remitente de correos comerciales | B | E10 | 🟡 Dominio verificado o remitente del CRM con `Reply-To`. |
-| D30 | Registro de correos recibidos antes de Gmail/Outlook | B | E10 | 🟡 Respuesta rastreable + BCC. |
+| D29 | Remitente de correos comerciales | B | E10 | ✅ 2026-12-22: remitente del CRM con el nombre del usuario y `Reply-To` a la dirección rastreable. El dominio verificado de la organización queda detrás de una interfaz, como dependencia de D28. |
+| D30 | Registro de correos recibidos antes de Gmail/Outlook | B | E10 | ✅ 2026-12-22: respuesta rastreable por envío y dirección BCC personal. La recepción entra por un punto genérico que recibe el MIME completo; el *inbound parsing* depende del proveedor (D28). |
 | D32 | Unicidad de la identificación fiscal | A | E2 | ✅ 2026-12-16: Única por organización, salvo sucursales, unidades de negocio y lo que está en la papelera. |
 | D33 | Modelado de precios temporales | B | E6 | ✅ 2026-12-18: por producto y lista, un precio habitual abierto y precios temporales con inicio y fin que no se superponen entre sí; en sus fechas el temporal reemplaza al habitual. |
 | D42 | Impuestos en propuestas | B | E6 | ✅ 2026-12-18: propuestas sin impuestos; precios y totales netos, aclarado en las condiciones. Los impuestos llegan con la facturación (D05). |

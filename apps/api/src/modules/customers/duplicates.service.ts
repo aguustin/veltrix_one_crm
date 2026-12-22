@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
   ErrorCode,
+  PARTY_FIELD_ENTITIES,
   type CheckDuplicates,
   type DuplicateMatch,
   type DuplicatePair,
@@ -136,7 +137,12 @@ export class DuplicatesService {
         where: { id: { in: page.flatMap((c) => [c.recordAId, c.recordBId]) } },
         include: ROW_INCLUDE,
       });
-      const { items } = await this.reader.rows(tx, ctx, rows, await this.fields.definitions(tx));
+      const { items } = await this.reader.rows(
+        tx,
+        ctx,
+        rows,
+        await this.fields.definitions(tx, PARTY_FIELD_ENTITIES),
+      );
       const byId = new Map(items.map((i) => [i.id, i]));
       return {
         items: page.flatMap((c) => {

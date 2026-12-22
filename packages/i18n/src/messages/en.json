@@ -38,7 +38,9 @@
     "orderedList": "Numbered list",
     "link": "Link",
     "linkUrl": "Link address",
-    "more": "More actions"
+    "more": "More actions",
+    "or": "or",
+    "addAlternative": "Add alternative to {filter}"
   },
   "common": {
     "save": "Save changes",
@@ -89,7 +91,9 @@
       "opportunities": "Deals",
       "activities": "Calendar"
     },
-    "overdue": "{count, plural, other {# overdue}}"
+    "overdue": "{count, plural, other {# overdue}}",
+    "pinnedViews": "Pinned views",
+    "renewals": "Services and renewals"
   },
   "header": {
     "search": "Search or run…",
@@ -130,7 +134,29 @@
     "emptyBody": "Your overview will appear here once the sales modules are available.",
     "setupTitle": "CRM setup",
     "agenda": "Your agenda",
-    "openAgenda": "Open agenda"
+    "openAgenda": "Open agenda",
+    "line": "{today, plural, =0 {You have no activities today} one {You have # activity today} other {You have # activities today}}, {overdue, plural, =0 {none overdue} one {# overdue} other {# overdue}} and {stalled, plural, =0 {no stalled opportunities} one {# stalled opportunity worth {amount}} other {# stalled opportunities worth {amount}}}.",
+    "widgets": {
+      "kpis": "Key figures",
+      "evolution": "Sales trend",
+      "distribution": "Pipeline distribution",
+      "agenda": "Upcoming activities",
+      "overdue": "Pending and overdue",
+      "stalled": "Stalled opportunities",
+      "proposals": "Pending proposals",
+      "leads": "Leads",
+      "health": "Setup health",
+      "renewals": "Renewals"
+    },
+    "customize": "Customize",
+    "customizeTitle": "Customize Home",
+    "customizeHint": "Choose which blocks to show and in what order.",
+    "moveUp": "Move {name} up",
+    "moveDown": "Move {name} down",
+    "reset": "Reset",
+    "saved": "Home updated",
+    "owner": "View sales rep",
+    "noReports": "Your role doesn’t include reports: your agenda shows here."
   },
   "module": {
     "emptyTitle": "This module is not available yet",
@@ -272,7 +298,27 @@
     "deleted": "The record was deleted.",
     "duplicate": "It already exists.",
     "edit_prices": "You are not allowed to change list prices.",
-    "no_price": "This product has no current price in the list."
+    "no_price": "This product has no current price in the list.",
+    "already_loaded": "Demo data is already loaded.",
+    "base_currency_required": "Set the base currency before continuing.",
+    "demo_in_use": "Some real records depend on demo data (for example, opportunities or proposals on demo customers). Delete them before removing the demo.",
+    "required_fields": "Required fields are missing for this change.",
+    "sensitive_not_allowed": "A sensitive field cannot be required.",
+    "not_shared": "Only an organization view can be a default.",
+    "too_many": "You reached the maximum allowed.",
+    "overlaps": "It overlaps another term of the service.",
+    "required_for_automatic": "Automatic renewal needs a term length.",
+    "not_won": "The opportunity must be won.",
+    "other_customer": "The opportunity belongs to another customer.",
+    "other_opportunity": "The line belongs to another opportunity.",
+    "has_live_services": "It has live services. Cancel them before moving it to the trash.",
+    "renewal_decided": "The renewal was already decided from this opportunity: it can’t be reopened.",
+    "next_term_in_use": "The next term is already being handled: it can’t be undone.",
+    "not_customer": "Only customers have health.",
+    "in_progress": "The renewal is in progress: it’s decided from its opportunity.",
+    "renewed": "The renewal was already decided.",
+    "not_renewed": "The renewal was already decided.",
+    "upcoming": "The renewal hasn’t been decided yet."
   },
   "scopes": {
     "none": "None",
@@ -359,6 +405,12 @@
         },
         "fields": {
           "manage": "Configure custom fields"
+        },
+        "views": {
+          "manage": "Publish organization views and choose defaults"
+        },
+        "renewals": {
+          "manage": "Configure renewals and customer health"
         }
       }
     }
@@ -558,7 +610,8 @@
         "pipeline": "Pipeline",
         "activity_template": "Activity template",
         "export": "Export",
-        "import": "Import"
+        "import": "Import",
+        "service": "Contracted service"
       },
       "detail": {
         "action": "Action code",
@@ -570,6 +623,35 @@
       },
       "empty": "No audit entries yet",
       "emptyFiltered": "No entries match the filters"
+    },
+    "imports": "Imports",
+    "requirements": "Required fields",
+    "forms": "Forms",
+    "sharedViews": "Shared views",
+    "sectorPackages": "Industry packages",
+    "renewals": "Renewals and health",
+    "renewalsPage": {
+      "title": "Renewals and customer health",
+      "description": "Renewal pipeline, expiry notice and health rules.",
+      "renewalsSection": "Renewals",
+      "pipeline": "Renewal pipeline",
+      "pipelineHint": "Where renewal opportunities are created.",
+      "defaultPipeline": "The default pipeline",
+      "noticeDays": "Default notice (days before expiry)",
+      "noticeHint": "Each service can have its own notice.",
+      "healthSection": "Customer health",
+      "healthHint": "If several rules match, \"At risk\" wins. Health is recalculated daily and on every relevant change.",
+      "rules": {
+        "atRiskNoInteractionDays": "At risk: days without interaction on a live service",
+        "overdueRenewalGraceDays": "At risk: grace days for an overdue renewal not being handled",
+        "activeWonMonths": "Active: months since the last won sale"
+      },
+      "rulesHint": {
+        "atRiskNoInteractionDays": "Counts completed activities, notes and emails.",
+        "overdueRenewalGraceDays": "0: from the day after expiry.",
+        "activeWonMonths": "Also marks as former customer anyone who had services, has none live and won no sale in that time."
+      },
+      "saved": "Renewal settings saved"
     }
   },
   "organization": {
@@ -800,7 +882,28 @@
     "saved": "View saved",
     "deleted": "View deleted",
     "deleteTitle": "Delete the view {name}?",
-    "deleteBody": "Records are not affected."
+    "deleteBody": "Records are not affected.",
+    "ofTeam": "Team",
+    "ofOrg": "Organization",
+    "roleDefault": "default",
+    "pin": "Pin to navigation",
+    "unpin": "Remove from navigation",
+    "pinned": "View pinned to navigation",
+    "unpinned": "View removed from navigation",
+    "edit": "Edit view",
+    "deleteShared": "It will no longer be available to the people using it. Records do not change.",
+    "visibility": "Who sees it",
+    "team": "Team",
+    "visibilities": {
+      "private": "Only me",
+      "team": "A team",
+      "org": "Whole organization"
+    },
+    "visibilityHint": {
+      "private": "Only shows in your views.",
+      "team": "Team members see it; only publishers can change it.",
+      "org": "The whole organization sees it and it can be a role default."
+    }
   },
   "customers": {
     "title": "Customers and contacts",
@@ -820,7 +923,8 @@
       "history": "History",
       "data": "Details",
       "opportunities": "Opportunities",
-      "proposals": "Proposals"
+      "proposals": "Proposals",
+      "services": "Services"
     },
     "search": "Search this view",
     "searchPlaceholder": "Search by name, email or phone",
@@ -1092,7 +1196,12 @@
       "proposal_accepted": "{actor} recorded the acceptance of proposal {number}",
       "proposal_declined": "{actor} recorded the rejection of proposal {number}",
       "proposal_withdrawn": "{actor} withdrew proposal {number}",
-      "proposal_expired": "Proposal {number} expired"
+      "proposal_expired": "Proposal {number} expired",
+      "service_added": "{actor} registered the service {name}",
+      "service_renewed": "{actor} renewed {name} until {date}",
+      "service_renewed_auto": "{name} renewed automatically until {date}",
+      "service_not_renewed": "{actor} marked {name} as not renewed ({reason})",
+      "service_cancelled": "{actor} cancelled {name} ({reason})"
     }
   },
   "files": {
@@ -1240,7 +1349,38 @@
       "lead_transferred": "transferred the lead",
       "lead_converted": "converted the lead",
       "lead_deleted": "moved it to the trash",
-      "lead_restored": "restored it"
+      "lead_restored": "restored it",
+      "export_created": "Exported data",
+      "export_large": "Ran a large export",
+      "access_denied_repeatedly": "Accumulated denied accesses",
+      "import_completed": "Imported data",
+      "import_failed": "An import failed",
+      "import_cancelled": "Stopped an import",
+      "import_reverted": "Undid an import",
+      "report_exported": "Exported report data",
+      "onboarding_template_applied": "Applied an industry template",
+      "onboarding_demo_loaded": "Loaded demo data",
+      "onboarding_demo_removed": "Removed demo data",
+      "onboarding_completed": "Finished the setup assistant",
+      "view_created": "Shared view created",
+      "view_updated": "Shared view updated",
+      "view_deleted": "Shared view deleted",
+      "view_role_default_set": "Role default view changed",
+      "field_requirement_updated": "Required fields updated",
+      "form_layout_updated": "Form updated",
+      "form_layout_reset": "Form reset",
+      "service_created": "registered the service",
+      "service_updated": "edited the service",
+      "service_cancelled": "cancelled the service",
+      "service_deleted": "moved it to the trash",
+      "service_restored": "restored it",
+      "service_purged": "deleted it permanently",
+      "service_renewed": "renewed the service",
+      "service_not_renewed": "marked it as not renewed",
+      "renewal_started": "started the renewal",
+      "party_health_set": "adjusted the customer health",
+      "health_rules_updated": "changed the health rules",
+      "renewal_settings_updated": "changed the renewal settings"
     }
   },
   "sharing": {
@@ -1668,7 +1808,12 @@
       "team_opportunity_lost": "{count, plural, one {{owner} lost: {name}} other {Your team lost # opportunities}}",
       "proposal_approval_requested": "{count, plural, one {{actor} asked for your approval: {name}} other {# proposals are waiting for your approval}}",
       "proposal_approved": "{count, plural, one {{actor} approved {name}} other {# proposals were approved}}",
-      "proposal_changes_requested": "{count, plural, one {{actor} requested changes to {name}} other {Changes were requested on # proposals}}"
+      "proposal_changes_requested": "{count, plural, one {{actor} requested changes to {name}} other {Changes were requested on # proposals}}",
+      "import_finished": "The import of “{name}” is complete",
+      "import_failed": "The import of “{name}” could not finish",
+      "import_reverted": "The import of “{name}” was undone",
+      "renewal_due": "{count, plural, one {Expires on {date}: {name}} other {# services are expiring}}",
+      "renewal_auto_renewed": "Renewed automatically until {date}: {name}"
     },
     "email": {
       "open": "Open in the CRM",
@@ -1687,7 +1832,10 @@
       "opportunity_stalled": "One of my opportunities stalls",
       "team_opportunity_closed": "My team wins or loses an opportunity",
       "proposal_approval_requested": "I am asked to approve a proposal",
-      "proposal_approval_decided": "A proposal of mine is approved or sent back"
+      "proposal_approval_decided": "A proposal of mine is approved or sent back",
+      "import_finished": "One of my imports finishes",
+      "renewal_due": "A service of mine is about to expire",
+      "renewal_auto_renewed": "A service of mine renews automatically"
     },
     "typeHints": {
       "record_assigned": "A company or person is now yours.",
@@ -1793,7 +1941,10 @@
       "city": "City",
       "tags": "Tags",
       "countryCode": "Country",
-      "statusChangedAt": "Status changed"
+      "statusChangedAt": "Status changed",
+      "convertedAt": "Conversion date",
+      "disqualifiedAt": "Disqualification date",
+      "disqualifyReasonId": "Disqualification reason"
     },
     "fields": {
       "name": "Full name",
@@ -1845,7 +1996,8 @@
       "distributeTitle": "Distribute {count, plural, one {# lead} other {# leads}}",
       "distributeBody": "They are split evenly, in list order, among the people you choose.",
       "distributeAction": "Distribute among {people} people",
-      "addMember": "Add person"
+      "addMember": "Add person",
+      "failedRequired": "{count, plural, one {# is missing required fields.} other {# are missing required fields.}}"
     },
     "disqualify": "Disqualify",
     "disqualifyTitle": "Disqualify {count, plural, one {lead} other {# leads}}",
@@ -2050,7 +2202,8 @@
       "tagsTitle": "Tags of {count, plural, one {# opportunity} other {# opportunities}}",
       "addTags": "Add",
       "removeTags": "Remove",
-      "apply": "Apply to {count, plural, one {# opportunity} other {# opportunities}}"
+      "apply": "Apply to {count, plural, one {# opportunity} other {# opportunities}}",
+      "failedRequired": "{count, plural, one {# is missing required fields.} other {# are missing required fields.}}"
     },
     "close": {
       "openActivities": "Linked pending activities",
@@ -2158,7 +2311,8 @@
       "total": "Total",
       "pastNote": "Commit and Pipeline aren't shown for past periods: pipeline snapshots aren't stored.",
       "quarterLabel": "Q{quarter} {year} (fiscal)"
-    }
+    },
+    "renewalOf": "Renewal of the term ending on {date}:"
   },
   "pipelines": {
     "description": "Sales stages of each pipeline: their order, probability and when an opportunity is considered stalled.",
@@ -2651,6 +2805,1232 @@
       "signatureCustomer": "Customer signature and name",
       "signatureDate": "Date",
       "draft": "Draft"
+    }
+  },
+  "exchange": {
+    "export": "Export",
+    "exportTitle": "Export {entity}",
+    "exportHint": "Includes the rows you see with the current filters. The file can be downloaded for 24 hours.",
+    "tooLarge": "There are more than 5,000 rows. Narrow the filters or ask an administrator for the large exports permission.",
+    "format": "Format",
+    "formats": {
+      "xlsx": "Excel (XLSX)",
+      "csv": "CSV"
+    },
+    "columnsTitle": "Columns",
+    "all": "All",
+    "onlyVisible": "As in the list",
+    "recent": "Your recent exports",
+    "rows": "{count, plural, one {# row} other {# rows}}",
+    "download": "Download",
+    "statuses": {
+      "queued": "Queued",
+      "running": "Generating…",
+      "ready": "Ready",
+      "failed": "Failed",
+      "expired": "Expired"
+    },
+    "errors": {
+      "too_many_rows": "Over 100,000 rows",
+      "forbidden": "You no longer have permission",
+      "failed": "Could not be generated"
+    },
+    "entities": {
+      "customers": "Customers and contacts",
+      "leads": "Leads",
+      "opportunities": "Opportunities",
+      "proposals": "Proposals",
+      "activities": "Activities",
+      "products": "Products",
+      "audit": "Audit log"
+    },
+    "columns": {
+      "firstContactedAt": "First contact",
+      "pipeline": "Pipeline",
+      "status": "Status",
+      "amountBase": "Amount in base currency",
+      "currency": "Currency",
+      "entityId": "Record ID"
+    },
+    "import": {
+      "title": "Imports",
+      "subtitle": "Load companies, people, leads, opportunities and activities from a spreadsheet.",
+      "new": "Import",
+      "newTitle": "New import",
+      "empty": "No imports yet",
+      "emptyBody": "Bring your data from Excel or CSV. Before anything is saved you will see what will be created and what needs fixing.",
+      "entity": "What you are importing",
+      "entities": {
+        "companies": "Companies",
+        "people": "People",
+        "leads": "Leads",
+        "opportunities": "Opportunities",
+        "activities": "Activities"
+      },
+      "file": "File",
+      "fileHint": "Excel (.xlsx) or CSV, up to 50,000 rows and 25 MB. The first row must contain the column names.",
+      "choose": "Choose file",
+      "drop": "Drop the file here",
+      "badFile": "Choose an .xlsx or .csv file up to 25 MB.",
+      "sample": "Download a sample template",
+      "continue": "Continue",
+      "back": "Back to mapping",
+      "steps": {
+        "file": "File",
+        "mapping": "Columns",
+        "review": "Review",
+        "result": "Result"
+      },
+      "progress": {
+        "analyzing": "Reading the file…",
+        "validating": "Checking the rows…",
+        "running": "Importing…",
+        "reverting": "Undoing the import…",
+        "hint": "You can leave this page: we will let you know when it is done.",
+        "done": "{done} of {total} rows"
+      },
+      "sheet": "Sheet",
+      "sheetOption": "{name} ({count, plural, one {# row} other {# rows}})",
+      "noRows": "This sheet has no data. Choose another one.",
+      "mappingTitle": "Match the columns to CRM fields",
+      "mappingHint": "We suggest matches based on each column name. Columns without a field are not imported.",
+      "column": "File column",
+      "example": "Examples",
+      "field": "CRM field",
+      "skipColumn": "Do not import",
+      "missingFields": "Still to match: {fields}",
+      "nameFields": "Full name",
+      "matchValues": "Match values",
+      "matchValuesTitle": "Values in “{column}”",
+      "matchValuesHint": "Values that match by name are already linked.",
+      "automatic": "By name",
+      "dateFormat": "Date format",
+      "dateFormats": {
+        "dmy": "Day/month/year",
+        "mdy": "Month/day/year",
+        "ymd": "Year/month/day"
+      },
+      "decimal": "Decimal separator",
+      "decimals": {
+        "comma": "Comma (1.234,50)",
+        "point": "Point (1,234.50)"
+      },
+      "duplicatesTitle": "Existing records",
+      "matchBy": "Recognise them by",
+      "noMatch": "Do not look for matches",
+      "matchKeys": {
+        "email": "Email",
+        "domain": "Web domain",
+        "taxId": "Tax ID",
+        "externalId": "External ID",
+        "id": "CRM ID"
+      },
+      "strategy": "What to do",
+      "strategies": {
+        "create": "Create new ones only",
+        "update": "Update existing ones only",
+        "both": "Create and update"
+      },
+      "skipEmpty": "An empty cell does not clear the current value",
+      "templates": "Saved mappings",
+      "applyTemplate": "Use a saved mapping",
+      "saveTemplate": "Save this mapping",
+      "templateName": "Mapping name",
+      "templateSaved": "Mapping saved",
+      "deleteTemplate": "Delete mapping",
+      "validate": "Check",
+      "reviewTitle": "Review before importing",
+      "reviewHint": "Nothing has been saved yet. Fix values here or go ahead: rows with errors are not imported.",
+      "counts": {
+        "total": "Rows",
+        "pending": "Pending",
+        "create": "To create",
+        "update": "To update",
+        "invalid": "With errors",
+        "skipped": "Skipped",
+        "created": "Created",
+        "updated": "Updated",
+        "failed": "Could not be saved",
+        "reverted": "Removed by undo"
+      },
+      "rowStatuses": {
+        "pending": "Pending",
+        "create": "Create",
+        "update": "Update",
+        "invalid": "With errors",
+        "skipped": "Skipped",
+        "created": "Created",
+        "updated": "Updated",
+        "failed": "Not saved",
+        "reverted": "Removed"
+      },
+      "allRows": "All",
+      "noRowsWithStatus": "No rows in this state",
+      "more": "Show more rows",
+      "fix": "Fix",
+      "fixTitle": "Fix row {row}",
+      "optionsTitle": "Options",
+      "defaultOwner": "Default owner",
+      "defaultOwnerHint": "For rows without an owner in the file.",
+      "defaultTeam": "Default team",
+      "noTeam": "No team",
+      "tag": "Import tag",
+      "tagHint": "Added to every record so you can find them later. Leave it empty if you do not need it.",
+      "tagDefault": "Import {date}",
+      "run": "Import {count, plural, one {# row} other {# rows}}",
+      "stop": "Stop",
+      "stopTitle": "Stop the import?",
+      "stopBody": "What has already been imported stays. The remaining rows are not imported.",
+      "discard": "Discard",
+      "discardTitle": "Discard this import?",
+      "discardBody": "No records have been saved.",
+      "statuses": {
+        "uploading": "Uploading",
+        "analyzing": "Reading the file",
+        "mapping": "Columns to match",
+        "validating": "Checking",
+        "ready": "Ready to import",
+        "running": "Importing",
+        "completed": "Completed",
+        "failed": "Failed",
+        "cancelled": "Cancelled",
+        "reverting": "Undoing",
+        "reverted": "Undone"
+      },
+      "result": {
+        "completed": "The import is complete",
+        "cancelled": "The import was cancelled",
+        "failed": "The import could not finish",
+        "reverted": "The import was undone"
+      },
+      "kept": "{count, plural, one {# record was kept} other {# records were kept}} because someone changed it afterwards.",
+      "viewRecords": "View the records",
+      "downloadErrors": "Download error report",
+      "undo": "Undo import",
+      "undoTitle": "Undo this import?",
+      "undoBody": "The records it created that nobody changed afterwards will be moved to the trash. Updated records keep their changes.",
+      "undoUntil": "You can undo it until {date}.",
+      "rowsPurged": "Row details are deleted after 30 days.",
+      "by": "Imported by",
+      "date": "Date",
+      "status": "Status",
+      "resultColumn": "Result",
+      "summary": "{created} created · {updated} updated · {failed} not saved",
+      "rowNumber": "Row",
+      "reason": "Reason",
+      "errorSheet": "Import errors",
+      "fields": {
+        "externalId": "External ID",
+        "id": "CRM ID",
+        "line1": "Address",
+        "region": "State or region",
+        "postalCode": "Postal code",
+        "fullName": "Full name",
+        "company": "Company",
+        "customer": "Customer",
+        "lead": "Lead",
+        "opportunity": "Opportunity"
+      },
+      "errors": {
+        "unreadable": "We could not read the file. Save it again as .xlsx or .csv.",
+        "empty_file": "The file has no rows with data.",
+        "too_many_rows": "The file has more than 50,000 rows. Split it into parts.",
+        "too_many_columns": "The file has more than 200 columns.",
+        "infected": "The file contains a virus and was rejected.",
+        "missing": "The file is no longer available.",
+        "unexpected": "An unexpected error occurred.",
+        "invalid_option": "Does not match any option",
+        "invalid_country": "Unknown country",
+        "invalid_number": "Not a number in the chosen format",
+        "invalid_date": "Not a date in the chosen format",
+        "invalid_amount": "Not a valid amount",
+        "member_not_found": "No active user with that email or name",
+        "company_not_found": "Company not found",
+        "customer_not_found": "Customer not found",
+        "lead_not_found": "Lead not found",
+        "opportunity_not_found": "Opportunity not found",
+        "ambiguous": "Matches more than one record",
+        "repeated_in_file": "Repeated in the file",
+        "already_exists": "Already exists",
+        "no_match": "Does not exist in the CRM",
+        "not_editable": "You cannot edit that record",
+        "not_allowed": "You cannot set this value",
+        "other_pipeline": "The stage belongs to another pipeline",
+        "name_required": "Name is missing",
+        "conflict": "The record changed during the import",
+        "kept_modified": "Kept because someone changed it afterwards",
+        "nothing_to_import": "There are no rows to import.",
+        "not_mapped": "Match a column with that value."
+      }
+    }
+  },
+  "reports": {
+    "title": "Reports",
+    "subtitle": "Figures calculated over the records you can see.",
+    "sections": {
+      "summary": "Sales summary",
+      "pipeline": "Pipeline and conversion",
+      "performance": "Performance",
+      "activity": "Activity",
+      "losses": "Losses and disqualifications",
+      "renewals": "Renewals and health"
+    },
+    "section": "Section",
+    "blocks": {
+      "kpis": "Key figures",
+      "evolution": "Trend",
+      "funnel": "Pipeline by stage",
+      "proposals": "Proposals",
+      "stages": "Pipeline stages",
+      "risk": "Risk and forecast",
+      "velocity": "Velocity",
+      "leads": "Leads",
+      "ranking": "Performance",
+      "breakdown": "Breakdown",
+      "health": "Customer health"
+    },
+    "tables": {
+      "funnel": "Pipeline by stage",
+      "distribution": "Pipeline by stage",
+      "stages": "Pipeline stages",
+      "bySource": "Conversion by source",
+      "ranking": "Ranking",
+      "byType": "By type",
+      "byOwner": "By owner",
+      "byOutcome": "By outcome",
+      "lostByReason": "Losses by reason",
+      "lostByStage": "Losses by stage",
+      "lostByOwner": "Losses by owner",
+      "disqualifiedByReason": "Disqualifications by reason",
+      "overdueBy": "Overdue",
+      "stalledTop": "Largest stalled deals",
+      "health": "Customers by health",
+      "renewalsUpcoming": "Upcoming expiries"
+    },
+    "columns": {
+      "count": "Count",
+      "amount": "Amount",
+      "days": "Days in stage",
+      "K04_previous": "Won (previous period)",
+      "daysToDue": "Days to expiry",
+      "current": "Now",
+      "previous": "Previous period"
+    },
+    "series": {
+      "won": "Won",
+      "created": "Created",
+      "current": "This period",
+      "previousYear": "Previous year",
+      "other": "Others"
+    },
+    "activityTypes": {
+      "call": "Calls",
+      "meeting": "Meetings",
+      "email": "Emails",
+      "task": "Tasks"
+    },
+    "none": "No value",
+    "noOwner": "No owner",
+    "noTeam": "No team",
+    "inactive": "no access",
+    "notes": {
+      "small_sample": "Small sample",
+      "no_closures": "No closed deals",
+      "no_history": "No historical data",
+      "no_comparable": "No comparable data",
+      "stale_rate": "Outdated exchange rate",
+      "live": "Live",
+      "not_filterable": "Doesn’t support the applied filters"
+    },
+    "change": {
+      "new": "New",
+      "vsPrevious": "vs {from} – {to}",
+      "pp": "{value} pp"
+    },
+    "detail": {
+      "amount": "Amount: {value}",
+      "average": "Average: {value}",
+      "openShare": "{value} still open",
+      "contactedShare": "{value} contacted",
+      "overdue": "{value} with an overdue activity",
+      "total": "{value} uncontacted in total",
+      "expiring": "{value} expire within 7 days",
+      "oldestDays": "The oldest has been waiting {value} days",
+      "rescheduledShare": "{value} rescheduled",
+      "won": "Won: {value}",
+      "weighted": "Weighted open: {value}",
+      "withAccess": "{active} of {withAccess} users",
+      "quality": "No amount: {withoutAmount} · No expected close: {withoutDate} · No rate: {withoutRate} · Outdated rate: {staleRate} · Owned by users without access: {orphaned}",
+      "services": "{value} services",
+      "overdueRenewals": "{value} overdue and undecided",
+      "pendingRenewals": "{value} undecided",
+      "renewed": "{value} renewals"
+    },
+    "excluded": "{count, plural, one {# record excluded} other {# records excluded}}",
+    "sample": "{count, plural, one {# case} other {# cases}}",
+    "open": "View records",
+    "scope": {
+      "own": "Data in your scope: your records",
+      "team": "Data in your scope: your team",
+      "org": "Data in your scope: the whole organization"
+    },
+    "conversion": "Amounts converted to {currency} at the current rate; closed deals at the closing rate.",
+    "noCurrency": "Set the base currency to see amounts.",
+    "staleRate": "An exchange rate is more than 31 days old.",
+    "filters": {
+      "period": "Period",
+      "presets": {
+        "this_week": "This week",
+        "this_month": "This month",
+        "this_quarter": "This quarter",
+        "this_year": "This year",
+        "last_30": "Last 30 days",
+        "last_90": "Last 90 days",
+        "custom": "Custom"
+      },
+      "from": "From",
+      "to": "To",
+      "compare": "Compare with",
+      "compares": {
+        "previous": "Previous period",
+        "year": "Same period last year",
+        "none": "No comparison"
+      },
+      "team": "Team",
+      "owner": "Sales rep",
+      "pipeline": "Pipeline",
+      "dealType": "Type",
+      "source": "Source",
+      "groupBy": "Group by",
+      "groups": {
+        "owner": "Sales rep",
+        "team": "Team"
+      },
+      "all": "All",
+      "clear": "Clear filters"
+    },
+    "inProgress": "Period in progress: compared with the same stretch of the previous period.",
+    "table": "Show table",
+    "chart": "Show chart",
+    "export": "Export data",
+    "exportCsv": "CSV",
+    "exportXlsx": "Excel (XLSX)",
+    "exportFailed": "Couldn’t export.",
+    "bucket": "Period",
+    "empty": "No data for this period.",
+    "noPipeline": "There are no active pipelines.",
+    "performanceDenied": "Viewing team performance requires the corresponding permission.",
+    "metrics": {
+      "K01": {
+        "name": "Open pipeline",
+        "help": "Value of open opportunities at the cut-off date, in base currency."
+      },
+      "K02": {
+        "name": "Open opportunities",
+        "help": "Number of open opportunities, with or without amount."
+      },
+      "K03": {
+        "name": "Weighted pipeline",
+        "help": "Open pipeline multiplied by each opportunity’s probability."
+      },
+      "K04": {
+        "name": "Won in period",
+        "help": "Amount of opportunities won in the period, frozen at closing."
+      },
+      "K05": {
+        "name": "Won opportunities",
+        "help": "Number of opportunities won in the period."
+      },
+      "K06": {
+        "name": "Lost opportunities",
+        "help": "Number of opportunities lost in the period."
+      },
+      "K07": {
+        "name": "Win rate (count)",
+        "help": "Won over won and lost in the period."
+      },
+      "K07b": {
+        "name": "Win rate (amount)",
+        "help": "Amount won over amount won and lost in the period."
+      },
+      "K08": {
+        "name": "Average won deal",
+        "help": "Amount won divided by won deals with an amount."
+      },
+      "K09": {
+        "name": "Sales cycle",
+        "help": "Median days from creation to won."
+      },
+      "K10": {
+        "name": "Opportunities created",
+        "help": "Opportunities created in the period, in any status."
+      },
+      "K11": {
+        "name": "Created-to-won",
+        "help": "Of those created in the period, how many have been won so far."
+      },
+      "K12": {
+        "name": "Stalled",
+        "help": "Open opportunities past their stage’s maximum days."
+      },
+      "K13": {
+        "name": "No next activity",
+        "help": "Open opportunities with no planned activity."
+      },
+      "K14": {
+        "name": "Time in stage",
+        "help": "Median time in the stage for exits during the period."
+      },
+      "K15": {
+        "name": "Stage progression",
+        "help": "Of those entering the stage in the period, how many moved forward."
+      },
+      "K16": {
+        "name": "Commit",
+        "help": "Open in commit stages with expected close in the period."
+      },
+      "K17": {
+        "name": "Weighted forecast",
+        "help": "Won in the period plus weighted open expected to close in it."
+      },
+      "K18": {
+        "name": "Overdue expected closes",
+        "help": "Open opportunities whose expected close date has passed."
+      },
+      "K19": {
+        "name": "Leads created",
+        "help": "Leads created in the period, in any status."
+      },
+      "K20": {
+        "name": "Uncontacted leads",
+        "help": "Open leads with no first contact for more than 24 hours."
+      },
+      "K21": {
+        "name": "Lead conversion",
+        "help": "Of the leads created in the period, how many converted."
+      },
+      "K22": {
+        "name": "Converted leads",
+        "help": "Conversions that happened in the period."
+      },
+      "K23": {
+        "name": "Time to first contact",
+        "help": "Median hours from creation to first contact."
+      },
+      "K24": {
+        "name": "Time to convert",
+        "help": "Median days from creation to lead conversion."
+      },
+      "K25": {
+        "name": "Disqualification rate",
+        "help": "Of the leads created in the period, how many were disqualified."
+      },
+      "K26": {
+        "name": "Completed activities",
+        "help": "Activities completed in the period."
+      },
+      "K27": {
+        "name": "Overdue activities",
+        "help": "Planned activities past their due date."
+      },
+      "K28": {
+        "name": "Today’s activities",
+        "help": "Your planned activities for today."
+      },
+      "K29": {
+        "name": "On-time completion",
+        "help": "Completed before the original due date."
+      },
+      "K30": {
+        "name": "Customers without interaction",
+        "help": "Customers with no interaction in the last 60 days."
+      },
+      "K31": {
+        "name": "Proposals sent",
+        "help": "Proposals sent for the first time in the period."
+      },
+      "K32": {
+        "name": "Proposals awaiting reply",
+        "help": "Sent proposals waiting for the customer’s decision."
+      },
+      "K33": {
+        "name": "Proposal acceptance",
+        "help": "Accepted over accepted, declined and expired in the period."
+      },
+      "K34": {
+        "name": "Pending approval",
+        "help": "Versions waiting for internal approval."
+      },
+      "K35": {
+        "name": "Approval time",
+        "help": "Median hours from request to approval decision."
+      },
+      "K44": {
+        "name": "Active users",
+        "help": "Users who signed in during the last 7 days over those with access."
+      },
+      "K45": {
+        "name": "Data quality",
+        "help": "Records with incomplete data or owned by users without access."
+      },
+      "withoutRole": {
+        "name": "Users without a role",
+        "help": "Active users who don’t have a CRM role yet."
+      },
+      "unusedPipelines": {
+        "name": "Unused pipelines",
+        "help": "Active pipelines with no opportunities."
+      },
+      "failedImports": {
+        "name": "Imports with errors",
+        "help": "Imports in the last 30 days with failed or invalid rows."
+      },
+      "recentImports": {
+        "name": "Recent imports",
+        "help": "Imports in the last 30 days."
+      },
+      "K39": {
+        "name": "Amount up for renewal",
+        "help": "Amount of live terms expiring in the period, in base currency."
+      },
+      "K40": {
+        "name": "Pending renewals",
+        "help": "Undecided renewals expiring in the next 30 days or already expired."
+      },
+      "K41": {
+        "name": "Renewal rate",
+        "help": "Renewed over renewed and not renewed, among those that expired in the period."
+      },
+      "K41b": {
+        "name": "Amount retention",
+        "help": "Amount of the new terms over the expiring ones, among the decided. Exceeds 100% when customers expand."
+      },
+      "K42": {
+        "name": "Customers with health",
+        "help": "Current customers by health: active, inactive or at risk."
+      },
+      "K43": {
+        "name": "Renewed amount",
+        "help": "Amount of the new terms of renewals decided in the period, in base currency."
+      }
+    },
+    "healthStatuses": {
+      "active": "Active",
+      "inactive": "Inactive",
+      "at_risk": "At risk"
+    }
+  },
+  "onboarding": {
+    "title": "Set up your CRM",
+    "description": "Four steps to get started. You can change everything later in Settings.",
+    "skip": "Skip setup",
+    "back": "Back",
+    "steps": {
+      "commercial": "Business details",
+      "template": "Industry template",
+      "team": "Teams and roles",
+      "data": "Load data"
+    },
+    "commercial": {
+      "title": "Business details",
+      "description": "Base currency, time zone and fiscal year start. Amounts and report periods are calculated with them."
+    },
+    "sectors": {
+      "agency": "Agency",
+      "consulting": "Consulting firm",
+      "professional_firm": "Professional firm",
+      "software": "Software",
+      "training": "Training"
+    },
+    "template": {
+      "title": "Industry template",
+      "description": "Adds a pipeline, lead sources, loss reasons, activity categories and fields designed for your industry.",
+      "preview": "What it adds",
+      "onlyAdds": "It only adds: nothing existing is changed or removed.",
+      "pipeline": "“{name}” pipeline",
+      "fields": "Company fields",
+      "apply": "Apply template",
+      "later": "Not now",
+      "current": "Applied",
+      "applied": "Template applied",
+      "result": "Added: {pipelines} pipeline, {values} list values and {fields} fields. Already existing: {skipped}."
+    },
+    "team": {
+      "title": "Teams and roles",
+      "description": "Users come from your organization’s platform. Here you give them a CRM role and build teams.",
+      "teams": "Teams",
+      "createTeam": "Create team",
+      "noTeams": "No teams yet.",
+      "pending": "Users pending a role",
+      "pendingHint": "They can’t use the CRM until they have a role.",
+      "noPending": "No users are pending a role.",
+      "assignRole": "Assign role",
+      "continue": "Continue"
+    },
+    "data": {
+      "title": "Load data",
+      "description": "Choose how to start.",
+      "importTitle": "Import",
+      "importDescription": "Customers, leads, opportunities or activities from a CSV or XLSX file.",
+      "import": "Go to import",
+      "demoTitle": "Demo data",
+      "demoDescription": "A sample set matching your template to explore the CRM. Removed in one step.",
+      "demo": "Load demo",
+      "demoLoaded": "Loaded",
+      "demoDone": "{count} demo records loaded",
+      "demoNote": "Demo data is flagged and included in lists and reports while it is loaded.",
+      "emptyTitle": "Start empty",
+      "emptyDescription": "Create your first records by hand.",
+      "empty": "Start",
+      "later": "You can change this later in",
+      "settingsLink": "Settings"
+    },
+    "checklist": {
+      "title": {
+        "admin": "Setup checklist",
+        "seller": "Getting started"
+      },
+      "progress": "{done} of {total} done",
+      "dismiss": "Hide checklist",
+      "done": "Done",
+      "pending": "Pending",
+      "tasks": {
+        "organization": "Complete the business details",
+        "template": "Apply an industry template",
+        "teams": "Create a team",
+        "roles": "Give every user a role",
+        "data": "Load your data",
+        "preferences": "Review your preferences",
+        "customer": "Create your first customer",
+        "lead": "Add your first lead",
+        "opportunity": "Create your first opportunity",
+        "activity": "Log an activity"
+      }
+    },
+    "demo": {
+      "active": "Demo mode: sample data is loaded. It is included in lists and reports.",
+      "remove": "Remove demo data",
+      "confirmText": "Demo records and everything depending on them will be permanently deleted. Your own data is not touched.",
+      "confirm": "Remove",
+      "cancel": "Cancel"
+    },
+    "tours": {
+      "label": "Module tour",
+      "step": "{current} of {total}",
+      "skip": "Skip",
+      "next": "Next",
+      "done": "Got it",
+      "home": [
+        {
+          "title": "Your summary",
+          "body": "Figures match your scope and the period chosen above."
+        },
+        {
+          "title": "Customize",
+          "body": "Use Customize to show, hide or reorder blocks."
+        },
+        {
+          "title": "Drill down",
+          "body": "Every figure links to the records behind it."
+        }
+      ],
+      "customers": [
+        {
+          "title": "Companies and people",
+          "body": "Switch tabs; a person can be linked to several companies."
+        },
+        {
+          "title": "Filters and views",
+          "body": "Filter the list and save the combination as a view."
+        }
+      ],
+      "leads": [
+        {
+          "title": "Leads",
+          "body": "Contacts not yet qualified. Convert them when there is an opportunity."
+        },
+        {
+          "title": "Not contacted",
+          "body": "New leads wait for a first contact: they show up on Home."
+        }
+      ],
+      "opportunities": [
+        {
+          "title": "Board and table",
+          "body": "Drag between stages on the board or use the table to edit in bulk."
+        },
+        {
+          "title": "Stalled",
+          "body": "An opportunity is stalled when it exceeds the days set for its stage."
+        }
+      ],
+      "activities": [
+        {
+          "title": "Your agenda",
+          "body": "Calls, meetings, emails and tasks, with due dates and reminders."
+        },
+        {
+          "title": "Linked",
+          "body": "Link each activity to customers, leads or opportunities to see it in their history."
+        }
+      ],
+      "proposals": [
+        {
+          "title": "Proposals",
+          "body": "Built from an opportunity, with catalog products and approvals."
+        },
+        {
+          "title": "Versions",
+          "body": "Each send is kept as a version; acceptance can mark the opportunity as won."
+        }
+      ],
+      "reports": [
+        {
+          "title": "Sections",
+          "body": "Summary, pipeline, performance, activity and losses, with the same filters."
+        },
+        {
+          "title": "Export",
+          "body": "Download report data as CSV or XLSX; exports are audited."
+        }
+      ]
+    }
+  },
+  "help": {
+    "open": "Help",
+    "panel": "Help for this screen",
+    "shortcuts": "Keyboard shortcuts",
+    "fields": {
+      "probability": {
+        "label": "What is probability",
+        "body": "Estimated chance of winning. It comes from the stage; users with permission can adjust it on an opportunity. It drives the weighted pipeline."
+      },
+      "stalled": {
+        "label": "What is stalled",
+        "body": "An open opportunity is stalled when it spends more days in its stage than configured. Without a value, the stage never flags it."
+      },
+      "scope": {
+        "label": "What is scope",
+        "body": "Figures only include records your role lets you see: yours, your team’s or the whole organization’s."
+      }
+    },
+    "articles": {
+      "home": {
+        "title": "Home",
+        "intro": "Your sales summary for your role.",
+        "points": [
+          "Figures follow your scope: the legend below the indicators says which.",
+          "Pick the period and comparison; a period in progress is compared with the same stretch of the previous one.",
+          "Click a figure to see the records behind it.",
+          "Customize lets you show, hide and reorder blocks."
+        ]
+      },
+      "customers": {
+        "title": "Customers",
+        "intro": "Companies and people you work with.",
+        "points": [
+          "A person can be linked to several companies, with a job title at each.",
+          "Possible duplicates are detected on creation and can be merged.",
+          "Import or export the list with the current filters."
+        ]
+      },
+      "leads": {
+        "title": "Leads",
+        "intro": "Interested contacts who are not customers yet.",
+        "points": [
+          "Each lead has a status; disqualifying asks for a reason.",
+          "Converting a lead creates the customer and, optionally, the opportunity.",
+          "Leads not contacted within 24 hours are highlighted on Home."
+        ]
+      },
+      "opportunities": {
+        "title": "Opportunities",
+        "intro": "Deals in progress, by pipeline and stage.",
+        "points": [
+          "Probability comes from the stage and feeds the weighted pipeline.",
+          "An opportunity is stalled if it exceeds the days set for its stage.",
+          "Losing asks for a reason; winning can turn the account into a customer."
+        ]
+      },
+      "activities": {
+        "title": "Activities",
+        "intro": "Calls, meetings, emails and tasks.",
+        "points": [
+          "Overdue activities show up under Pending and overdue.",
+          "Link them to customers, leads or opportunities so they appear in their history.",
+          "Reminders notify you before the due date or start."
+        ]
+      },
+      "proposals": {
+        "title": "Proposals",
+        "intro": "Sales offers with versions and approvals.",
+        "points": [
+          "Created from an opportunity with catalog products and prices.",
+          "Discounts outside the rules need approval before sending.",
+          "Recording acceptance can mark the opportunity as won."
+        ]
+      },
+      "catalog": {
+        "title": "Catalog",
+        "intro": "Products, services, price lists and discounts.",
+        "points": [
+          "Price lists can be assigned to segments or customers.",
+          "Bundles group products with their own price."
+        ]
+      },
+      "reports": {
+        "title": "Reports",
+        "intro": "Sales indicators with a single definition.",
+        "points": [
+          "Each figure follows its indicator sheet: the same rule on Home and in Reports.",
+          "Records missing required data (for example, no amount) are excluded and can be listed separately.",
+          "Base-currency figures use the rate in force on the relevant date.",
+          "Export report data; exports are audited."
+        ]
+      },
+      "imports": {
+        "title": "Imports",
+        "intro": "Load data from CSV or XLSX.",
+        "points": [
+          "Map columns, review errors cell by cell and fix them before importing.",
+          "You can undo an import for 7 days: only records nobody changed are deleted.",
+          "Download the error report from the detail."
+        ]
+      },
+      "audit": {
+        "title": "Audit",
+        "intro": "Change log and security events.",
+        "points": [
+          "Each change records who, when, the previous values and the new ones.",
+          "Filter by period, actor, action, entity or category.",
+          "The audit log cannot be edited or deleted; it is kept for 2 years."
+        ]
+      },
+      "settings": {
+        "title": "Settings",
+        "intro": "Organization details, permissions and customization.",
+        "points": [
+          "Industry templates only add configuration.",
+          "Roles define what each user sees and does.",
+          "Lists and custom fields adapt to the way you work."
+        ]
+      },
+      "renewals": {
+        "title": "Services and renewals",
+        "intro": "What each customer has contracted and when it expires.",
+        "points": [
+          "Services are registered when a sale is won or a proposal accepted, or by hand.",
+          "A notice arrives before expiry; the renewal can be negotiated with an opportunity or done directly.",
+          "Customer health shows which rules match and can be set by hand with a reason."
+        ]
+      }
+    }
+  },
+  "groups": {
+    "groupBy": "Group by",
+    "none": "No grouping",
+    "by": "Group by {field}",
+    "empty": "No value",
+    "noRecords": "No records match these filters.",
+    "capped": "Showing the {count} groups with the most records."
+  },
+  "requirements": {
+    "title": "Required data missing",
+    "body": "To continue, fill in these fields. They are saved to the record and then the change is applied.",
+    "saveAndContinue": "Save and continue"
+  },
+  "personalization": {
+    "requirements": {
+      "title": "Required fields",
+      "description": "Data required when entering a status, stage or opportunity type, which cannot be cleared while the record stays there. Applies on every path: record page, board, bulk actions, import and API.",
+      "leadStatuses": "Lead statuses",
+      "leadStatusesHint": "When creating a lead or changing it to this status.",
+      "stages": "{pipeline} stages",
+      "stagesHint": "When creating an opportunity or moving it to this stage, including winning or losing it.",
+      "dealTypes": "Opportunity types",
+      "dealTypesHint": "When creating an opportunity of this type or changing its type.",
+      "dealType": {
+        "new_business": "New business",
+        "renewal": "Renewal",
+        "upsell": "Upsell",
+        "cross_sell": "Cross-sell"
+      },
+      "saved": "Required fields saved",
+      "fieldsFor": "Required fields for {name}",
+      "none": "None"
+    },
+    "forms": {
+      "title": "Forms",
+      "description": "Sections and order of the data on record pages. No field is hidden: fields you do not place go at the end of the last section.",
+      "entity": "Record",
+      "entities": {
+        "company": "Companies",
+        "person": "People",
+        "lead": "Leads",
+        "opportunity": "Opportunities"
+      },
+      "variant": "Opportunity type",
+      "variantHint": "Each type can have its own order; otherwise it uses the general one.",
+      "general": "General",
+      "dealType": {
+        "new_business": "New business",
+        "renewal": "Renewal",
+        "upsell": "Upsell",
+        "cross_sell": "Cross-sell"
+      },
+      "saved": "Form saved",
+      "resetDone": "Form reset",
+      "newSection": "New section",
+      "customized": "This form is customized.",
+      "usingGeneral": "This type uses the general form.",
+      "usingDefault": "The default form is used.",
+      "mainSection": "Main section",
+      "sectionName": "Section name",
+      "sectionNameEn": "English name (optional)",
+      "removeSection": "Remove section",
+      "emptySection": "No fields. Move fields here or remove it.",
+      "customBadge": "Custom",
+      "moveUp": "Move {field} up",
+      "moveDown": "Move {field} down",
+      "moveTo": "Section for {field}",
+      "untitled": "Untitled",
+      "addSection": "Add section",
+      "restoreDefault": "Back to default order",
+      "useGeneral": "Use general",
+      "reset": "Reset",
+      "save": "Save form",
+      "noHiding": "Required and empty fields are still shown on the record page.",
+      "useGeneralTitle": "Use the general form for this type?",
+      "resetTitle": "Reset the form?",
+      "resetBody": "The configured order is discarded. Record data does not change."
+    },
+    "views": {
+      "title": "Shared views",
+      "description": "Views published for a team or the whole organization, and the view each list opens with per role.",
+      "defaultSaved": "Default view saved",
+      "deleted": "View deleted",
+      "defaults": "Default view per role",
+      "defaultsHint": "Applies when opening the list without filters. Only organization views can be chosen.",
+      "role": "Role",
+      "entities": {
+        "customers": "Customers",
+        "leads": "Leads",
+        "opportunities": "Opportunities",
+        "activities": "Activities"
+      },
+      "defaultFor": "Default {entity} view for {role}",
+      "standard": "Standard",
+      "shared": "Published views",
+      "sharedHint": "Personal views are not listed here.",
+      "empty": "No shared views yet",
+      "emptyBody": "They are published from each list, with \"Save as new view\".",
+      "ofTeam": "Team {team}",
+      "ofOrg": "Organization",
+      "delete": "Delete {name}",
+      "deleteTitle": "Delete the view {name}?",
+      "deleteBody": "It will no longer be available to anyone or be a default. Records do not change.",
+      "deleteAction": "Delete view"
+    },
+    "sectors": {
+      "title": "Industry packages",
+      "description": "Adds the pipeline, list values and fields of an industry. It only adds what is missing: it does not change or delete what you configured."
+    }
+  },
+  "renewals": {
+    "title": "Services and renewals",
+    "description": "Services your customers have contracted and when they expire.",
+    "tabsLabel": "View",
+    "tabs": {
+      "upcoming": "Upcoming renewals",
+      "services": "Contracted services",
+      "history": "History"
+    },
+    "recordTabs": "Service sections",
+    "detailTabs": {
+      "terms": "Terms",
+      "renewals": "Renewals",
+      "history": "History"
+    },
+    "new": "New service",
+    "created": "{name} registered",
+    "saved": "Changes saved",
+    "deleted": "{name} moved to the trash",
+    "notFound": "We couldn’t find this service",
+    "backToList": "Back to services and renewals",
+    "search": "Search",
+    "window": "Due within",
+    "windowDays": "{days} days",
+    "overdueAlwaysShown": "Overdue renewals not yet decided are always shown.",
+    "dueIn": "{days, plural, =0 {due today} one {in # day} other {in # days}}",
+    "overdueBy": "{days, plural, one {overdue by # day} other {overdue by # days}}",
+    "indefinite": "No expiry",
+    "currentTerm": "current",
+    "automatic": "Automatic",
+    "decidedOn": "Decided:",
+    "noRenewals": "This service has no renewals: it doesn’t expire.",
+    "noneForCustomer": "This customer has no contracted services.",
+    "noticeDays": "{days, plural, =0 {No notice} one {# day before} other {# days before}}",
+    "manualOrigin": "Registered by hand",
+    "filters": {
+      "owner": "Owner",
+      "allStatuses": "All",
+      "clear": "Clear filters"
+    },
+    "empty": {
+      "upcoming": "No renewals in this window",
+      "upcomingHint": "Services with an expiry that hasn’t been decided yet appear here.",
+      "history": "No decided renewals yet",
+      "services": "No contracted services yet",
+      "servicesHint": "They’re registered when a sale is won or a proposal accepted, or with \"New service\".",
+      "filtered": "No services match the filters"
+    },
+    "columns": {
+      "service": "Service",
+      "party": "Customer",
+      "health": "Health",
+      "dueDate": "Expiry",
+      "amount": "Term amount",
+      "status": "Status",
+      "opportunity": "Opportunity",
+      "owner": "Owner",
+      "outcome": "Outcome",
+      "from": "Previous amount",
+      "to": "New amount",
+      "variation": "Change",
+      "decidedAt": "Decided",
+      "decidedBy": "Decided by",
+      "product": "Product",
+      "recurringAmount": "Recurring amount",
+      "startDate": "Start",
+      "endDate": "End",
+      "renewal": "Renewal",
+      "termNumber": "Term",
+      "termAmount": "Amount"
+    },
+    "statuses": {
+      "active": "Active",
+      "expiring": "Expiring",
+      "expired": "Expired",
+      "not_renewed": "Not renewed",
+      "cancelled": "Cancelled"
+    },
+    "renewalStatuses": {
+      "upcoming": "Pending",
+      "in_progress": "In progress",
+      "renewed": "Renewed",
+      "not_renewed": "Not renewed",
+      "cancelled": "Cancelled"
+    },
+    "modes": {
+      "manual": "Manual",
+      "automatic_informative": "Automatic with notice"
+    },
+    "modeHints": {
+      "manual": "At expiry, someone decides whether it renews.",
+      "automatic_informative": "At expiry the next term is recorded with the same length and amount, and the owner is notified."
+    },
+    "fields": {
+      "party": "Customer",
+      "product": "Catalog product",
+      "productHint": "Optional: fills in name, recurrence and amount.",
+      "name": "Name",
+      "description": "Description",
+      "recurrence": "Billing recurrence",
+      "recurringAmount": "Amount per billing",
+      "currency": "Currency",
+      "amountHint": "Also corrects the current term while its renewal is undecided.",
+      "startDate": "Start",
+      "termMonths": "Term length (months)",
+      "termMonthsHint": "Empty: no expiry, it doesn’t renew.",
+      "endDate": "End of the first term",
+      "currentEnd": "End of the current term",
+      "endDateHint": "Only if it doesn’t match the length.",
+      "renewalMode": "Renewal",
+      "renewalNoticeDays": "Expiry notice (days)",
+      "noticeHint": "Empty: {days} days, as in the settings.",
+      "owner": "Owner",
+      "reason": "Reason",
+      "comment": "Comment",
+      "currentTerm": "Current term",
+      "termAmount": "Term amount",
+      "nextRenewal": "Next renewal",
+      "origin": "Origin",
+      "proposal": "Proposal",
+      "team": "Team"
+    },
+    "edit": "Edit",
+    "editTitle": "Edit {name}",
+    "delete": "Move to trash",
+    "start": "Start renewal",
+    "startedToast": "Renewal opportunity created for {name}",
+    "openOpportunity": "View the opportunity",
+    "directRenewal": "Direct renewal",
+    "renewedToast": "{name} renewed",
+    "markNotRenewed": "Not renewed",
+    "notRenewedToast": "{name} marked as not renewed",
+    "cancelledToast": "{name} cancelled",
+    "undoAutomatic": "Mark as not renewed",
+    "upsell": "Upsell opportunity",
+    "crossSell": "Cross-sell opportunity",
+    "upsellName": "Upsell of {name}",
+    "crossSellName": "Cross-sell: {name}",
+    "noNotRenewedReasons": "The \"Non-renewal reasons\" list is empty. Add values in Settings › Lists.",
+    "noCancelReasons": "The \"Cancellation reasons\" list is empty. Add values in Settings › Lists.",
+    "automaticBanner": "Renewed automatically: the current term started on {date}. If the customer doesn’t renew, mark it as not renewed to undo it.",
+    "expiredBanner": "Expired on {date} and the renewal hasn’t been decided yet.",
+    "cancelledBanner": "Cancelled on {date}",
+    "notRenewedBanner": "Not renewed at the expiry on {date}",
+    "register": {
+      "offer": "Register the contracted services",
+      "title": "Register contracted services",
+      "body": "Choose what was contracted. Recurring lines from the accepted proposal come selected.",
+      "empty": "There are no lines to preload. You can register services from the customer record.",
+      "already": "already registered",
+      "skip": "Not now",
+      "submit": "{count, plural, =0 {Register} one {Register # service} other {Register # services}}",
+      "done": "{count, plural, one {# service registered} other {# services registered}}"
+    },
+    "direct": {
+      "title": "Renew {name}",
+      "body": "Records the next term without negotiation. By default, same length and amount.",
+      "endHint": "Only if it doesn’t match the length.",
+      "submit": "Renew"
+    },
+    "notRenewed": {
+      "title": "Don’t renew {name}",
+      "body": "The service stays live until the end of the paid term.",
+      "undoBody": "This undoes the automatic renewal: the new term is removed and the service ends when the previous one expires."
+    },
+    "cancelService": {
+      "action": "Cancel service",
+      "title": "Cancel {name}",
+      "body": "Ends the service before it expires. Pending renewals are cancelled.",
+      "submit": "Cancel service"
+    },
+    "health": {
+      "label": "Customer health",
+      "statuses": {
+        "active": "Active",
+        "inactive": "Inactive",
+        "at_risk": "At risk"
+      },
+      "adjust": "Adjust",
+      "manual": "Set by hand",
+      "updatedAt": "Updated: {date}",
+      "manualReason": "Set by {name} on {date}:",
+      "rulesSay": "The rules would say {status}",
+      "why": "Why:",
+      "reasons": {
+        "renewal_overdue": "The renewal of {name} expired {days, plural, one {# day} other {# days}} ago and isn’t being handled.",
+        "no_interaction": "Has live services and {days, plural, one {# day} other {# days}} without interaction.",
+        "never_interacted": "Has live services and never had a recorded interaction.",
+        "live_services": "{count, plural, one {Has # live service.} other {Has # live services.}}",
+        "recent_win": "Won a sale on {date}.",
+        "nothing_recent": "Has no live services or won sales in {months, plural, one {the last month} other {the last # months}}."
+      },
+      "setTitle": "Adjust customer health",
+      "setBody": "It stays fixed until you go back to the automatic calculation. The reason shows on the record.",
+      "backToAuto": "Back to automatic"
     }
   }
 }

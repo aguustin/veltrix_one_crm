@@ -12,6 +12,7 @@ import type { Prisma, Tag } from '@crm/db';
 import { newId } from '@crm/shared';
 import { requestContext } from '../../core/context/request-context';
 import { currentOrganizationId, type Tx } from '../../core/db/prisma.service';
+import { writeBatch } from '../../core/db/write-batch';
 import { TenantDb } from '../../core/db/tenant-db';
 import { AppError } from '../../core/errors/app-error';
 import { Outbox } from '../../core/outbox/outbox';
@@ -105,7 +106,10 @@ export class TagsService {
       });
     }
     if (add.length === 0) return;
-    const known = await tx.tag.count({ where: { id: { in: add } } });
+    const ids = [...new Set(add)].sort();
+    const count = () => tx.tag.count({ where: { id: { in: ids } } });
+    const batch = writeBatch.current();
+    const known = await (batch ? batch.remember(`tags:${ids.join(',')}`, count) : count());
     if (known !== new Set(add).size) {
       throw new AppError(ErrorCode.validationFailed, undefined, [
         { path: 'tagIds', code: 'not_found' },

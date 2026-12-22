@@ -6,6 +6,7 @@ import { CustomersModule } from '../customers/customers.module';
 import { CustomizationModule } from '../customization/customization.module';
 import { SearchModule } from '../search/search.module';
 import { SettingsModule } from '../settings/settings.module';
+import { CloseHooks } from './close-hooks';
 import { OpportunitiesService } from './opportunities.service';
 import { OpportunityAccess } from './opportunity-access';
 import { OpportunityReader } from './opportunity-reader';
@@ -28,6 +29,7 @@ import { StageMover } from './stage-mover';
   ],
   controllers: [OpportunitiesController, PipelinesController],
   providers: [
+    CloseHooks,
     OpportunityAccess,
     OpportunityReader,
     StageMover,
@@ -36,6 +38,6 @@ import { StageMover } from './stage-mover';
     SalesAnalyticsService,
     SalesJobs,
   ],
-  exports: [OpportunityAccess, OpportunitiesService, SalesJobs],
+  exports: [CloseHooks, OpportunityAccess, OpportunitiesService, PipelinesService, SalesJobs],
 })
 export class SalesModule {}

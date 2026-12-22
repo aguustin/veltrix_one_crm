@@ -1,10 +1,10 @@
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 import type { Redis } from 'ioredis';
 import { TenantDb } from '../../core/db/tenant-db';
+import { SecurityEvents } from '../../core/security/security-events';
 import { DenialHub, type Denial } from '../../core/errors/denials';
 import { REDIS } from '../../core/redis/redis.module';
 import { AuditService } from '../audit/audit.service';
-import { SecurityEventReporter } from '../platform/security/security-event-reporter';
 
 /** Denegaciones de un mismo miembro que forman un evento de seguridad, y su ventana. */
 export const DENIAL_THRESHOLD = 10;
@@ -21,7 +21,7 @@ export class DenialMonitor implements OnModuleInit {
     @Inject(REDIS) private readonly redis: Redis,
     private readonly tenantDb: TenantDb,
     private readonly audit: AuditService,
-    private readonly security: SecurityEventReporter,
+    private readonly security: SecurityEvents,
   ) {}
 
   onModuleInit(): void {

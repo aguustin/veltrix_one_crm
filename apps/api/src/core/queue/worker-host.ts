@@ -18,6 +18,7 @@ const CONCURRENCY: Partial<Record<QueueName, number>> = {
   scheduled: 4,
   email: 5,
   documents: 2,
+  exchange: 2,
 };
 
 /** Sólo en el proceso worker: consume las colas con manejadores registrados. */

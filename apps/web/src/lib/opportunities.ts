@@ -16,6 +16,7 @@ import {
   useQueryClient,
   type QueryClient,
 } from '@tanstack/react-query';
+import { useWithRequirements } from '@/components/requirements-gate';
 import { api } from './client-api';
 import { knownNames, useLookups } from './customers';
 import { useErrors } from './use-errors';
@@ -116,10 +117,15 @@ export function useOpportunityAction<B extends object>(
   { quiet = false } = {},
 ) {
   const client = useQueryClient();
+  const withRequirements = useWithRequirements();
   const { showError } = useErrors();
   return useMutation({
     mutationFn: ({ id, ...body }: { id: string } & B) =>
-      api<OpportunityDto>(path(id), { method, body }),
+      method === 'PATCH'
+        ? api<OpportunityDto>(path(id), { method, body })
+        : withRequirements('opportunity', id, (version) =>
+            api<OpportunityDto>(path(id), { method, body: version ? { ...body, version } : body }),
+          ),
     onSuccess: (o) => {
       client.setQueryData(['opportunity', o.id], o);
       void refreshOpportunities(client, o.id);

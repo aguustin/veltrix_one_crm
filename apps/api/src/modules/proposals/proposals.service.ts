@@ -603,6 +603,24 @@ export class ProposalsService {
   send(id: string, input: SendProposal): Promise<ProposalDto> {
     const ctx = this.access.current();
     return this.tenantDb.run(async (tx) => {
+      await this.registerSent(tx, ctx, id, input);
+      return this.reader.detail(tx, ctx, id);
+    });
+  }
+
+  /**
+   * Registra el envío dentro de la transacción de quien llama. E10 lo usa al mandar la propuesta por
+   * correo: `viaEmail` evita la actividad "Propuesta enviada", porque el correo ya es esa actividad.
+   * Devuelve la versión enviada: su PDF se genera de nuevo y el correo lo espera.
+   */
+  async registerSent(
+    tx: Tx,
+    ctx: AccessContext,
+    id: string,
+    input: SendProposal,
+    options: { viaEmail?: boolean } = {},
+  ): Promise<{ versionId: string; number: string; versionNumber: number }> {
+    {
       const p = await this.access.load(tx, ctx, id, 'proposals.edit', { lock: true });
       if (p.version !== input.version) throw new AppError(ErrorCode.versionConflict);
       const v = await this.editableVersion(tx, p);
@@ -674,9 +692,10 @@ export class ProposalsService {
         teamId: p.teamId,
         sentAt: sentAt.toISOString(),
         followUpOn,
+        viaEmail: options.viaEmail === true,
       });
-      return this.reader.detail(tx, ctx, id);
-    });
+      return { versionId: v.id, number: p.number, versionNumber: v.versionNumber };
+    }
   }
 
   // ── Decisión del cliente ─────────────────────────────────────

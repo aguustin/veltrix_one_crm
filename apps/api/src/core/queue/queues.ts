@@ -12,6 +12,8 @@ export const QueueName = {
   email: 'email',
   /** Documentos generados (PDF de propuestas con Chromium). */
   documents: 'documents',
+  /** Importaciones y exportaciones: pueden durar minutos. */
+  exchange: 'exchange',
 } as const;
 
 export type QueueName = (typeof QueueName)[keyof typeof QueueName];

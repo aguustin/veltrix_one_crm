@@ -5,7 +5,9 @@ import {
   OPPORTUNITY_FILTERS,
   type BulkOpportunities,
   type BulkResult,
+  isFilterGroup,
   type FilterCondition,
+  type FilterItem,
   type OpportunityRow,
 } from '@crm/contracts';
 import {
@@ -28,7 +30,8 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
 import { CustomerLink, Member, NextActivity, When } from '@/components/customers/bits';
-import { OwnerFacet, useFilterTools } from '@/components/customers/filters';
+import { useCustomColumns } from '@/components/customers/custom-fields';
+import { OwnerFacet, useCustomFilterFields, useFilterTools } from '@/components/customers/filters';
 import { MemberSelect, TagSelect, TeamSelect, tagOptions } from '@/components/customers/pickers';
 import { useSession } from '@/components/session';
 import { api } from '@/lib/client-api';
@@ -52,6 +55,7 @@ export function useOpportunityColumns(): Column[] {
   const label = useLabel();
   const format = useFormat();
   const { data: lookups } = useLookups();
+  const custom = useCustomColumns<OpportunityRow>('opportunity');
   return useMemo(() => {
     const column = (
       id: string,
@@ -120,12 +124,70 @@ export function useOpportunityColumns(): Column[] {
       }),
       column('lostReasonId', (r) => listValue('lost_reason', r.lostReasonId), { size: 160 }),
       column('createdAt', (r) => <When iso={r.createdAt} />, { enableSorting: true, size: 130 }),
+      ...custom,
     ];
-  }, [t, label, format, lookups]);
+  }, [t, label, format, lookups, custom]);
 }
 
 const FACETS = ['stageId', 'ownerId', 'dealType'];
-const isFacet = (c: FilterCondition) => c.op === 'eq' && FACETS.includes(c.field);
+const isFacet = (c: FilterItem): c is FilterCondition =>
+  !isFilterGroup(c) && c.op === 'eq' && FACETS.includes(c.field);
+
+/** Campos del filtro de oportunidades; también dan los nombres de los grupos de la tabla. */
+export function useOpportunityFilterFields(pipelineId: string | null): FilterFieldDef[] {
+  const t = useTranslations();
+  const label = useLabel();
+  const { data: lookups } = useLookups();
+  const pipelines = usePipelines();
+  const { operators, formatValue, member } = useFilterTools();
+  const custom = useCustomFilterFields(['opportunity']);
+  const stageOptions = pipelines
+    .filter((p) => (pipelineId ? p.id === pipelineId : !p.isArchived))
+    .flatMap((p) =>
+      p.stages
+        .filter((s) => !s.isArchived)
+        .map((s) => ({
+          value: s.id,
+          label: pipelineId ? label(s.name) : `${label(p.name)} · ${label(s.name)}`,
+        })),
+    );
+  const dealTypes = DEAL_TYPES.map((d) => ({ value: d, label: t(`opportunities.dealTypes.${d}`) }));
+  const list = (key: 'lead_source' | 'lost_reason') =>
+    (lookups?.lists[key] ?? []).map((v) => ({ value: v.id, label: label(v.label) }));
+
+  return useMemo((): FilterFieldDef[] => {
+    const options: Partial<Record<keyof typeof OPPORTUNITY_FILTERS, FilterFieldDef['options']>> = {
+      stageId: stageOptions,
+      dealType: dealTypes,
+      sourceId: list('lead_source'),
+      lostReasonId: list('lost_reason'),
+      teamId: lookups?.teams.map((x) => ({ value: x.id, label: x.name })),
+      tagId: tagOptions(lookups?.tags),
+      currency: (lookups?.currencies ?? []).map((c) => ({ value: c, label: c })),
+    };
+    const columnOf: Record<string, string> = {
+      ownerId: 'owner',
+      teamId: 'team',
+      tagId: 'tags',
+      partyId: 'party',
+      stageEnteredAt: 'stageEnteredAt',
+    };
+    const native = Object.entries(OPPORTUNITY_FILTERS)
+      .filter(([field]) => field !== 'partyId')
+      .map(([field, type]) => ({
+        field,
+        label: t(`opportunities.columns.${columnOf[field] ?? field}`),
+        operators: operators(type),
+        input: type,
+        options: options[field as keyof typeof OPPORTUNITY_FILTERS],
+        format: formatValue(type),
+        ...(field === 'ownerId' ? member : {}),
+      }));
+    return [...native, ...custom];
+    // Las opciones se recalculan con lookups y el idioma.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [t, lookups, pipelines, pipelineId, operators, formatValue, member, custom]);
+}
 
 /** Etapa, responsable y tipo a la vista; el resto, en "Filtro". */
 export function OpportunityFilters({
@@ -138,14 +200,13 @@ export function OpportunityFilters({
   pipelineId: string | null;
   q: string;
   onSearch: (q: string) => void;
-  filters: FilterCondition[];
-  onChange: (filters: FilterCondition[]) => void;
+  filters: FilterItem[];
+  onChange: (filters: FilterItem[]) => void;
 }) {
   const t = useTranslations();
   const label = useLabel();
-  const { data: lookups } = useLookups();
   const pipelines = usePipelines();
-  const { operators, formatValue, member } = useFilterTools();
+  const fields = useOpportunityFilterFields(pipelineId);
   const facets = filters.filter(isFacet);
   const rest = filters.filter((c) => !isFacet(c));
   const facet = (field: string) =>
@@ -166,41 +227,6 @@ export function OpportunityFilters({
         })),
     );
   const dealTypes = DEAL_TYPES.map((d) => ({ value: d, label: t(`opportunities.dealTypes.${d}`) }));
-  const list = (key: 'lead_source' | 'lost_reason') =>
-    (lookups?.lists[key] ?? []).map((v) => ({ value: v.id, label: label(v.label) }));
-
-  const fields = useMemo((): FilterFieldDef[] => {
-    const options: Partial<Record<keyof typeof OPPORTUNITY_FILTERS, FilterFieldDef['options']>> = {
-      stageId: stageOptions,
-      dealType: dealTypes,
-      sourceId: list('lead_source'),
-      lostReasonId: list('lost_reason'),
-      teamId: lookups?.teams.map((x) => ({ value: x.id, label: x.name })),
-      tagId: tagOptions(lookups?.tags),
-      currency: (lookups?.currencies ?? []).map((c) => ({ value: c, label: c })),
-    };
-    const columnOf: Record<string, string> = {
-      ownerId: 'owner',
-      teamId: 'team',
-      tagId: 'tags',
-      partyId: 'party',
-      stageEnteredAt: 'stageEnteredAt',
-    };
-    return Object.entries(OPPORTUNITY_FILTERS)
-      .filter(([field]) => field !== 'partyId')
-      .map(([field, type]) => ({
-        field,
-        label: t(`opportunities.columns.${columnOf[field] ?? field}`),
-        operators: operators(type),
-        input: type,
-        options: options[field as keyof typeof OPPORTUNITY_FILTERS],
-        format: formatValue(type),
-        ...(field === 'ownerId' ? member : {}),
-      }));
-    // Las opciones se recalculan con lookups y el idioma.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [t, lookups, pipelineId, operators, formatValue, member]);
-
   return (
     <FilterBar
       search={q}
@@ -208,7 +234,7 @@ export function OpportunityFilters({
       searchLabel={t('opportunities.search')}
       fields={fields}
       conditions={rest}
-      onChange={(next) => onChange([...facets, ...(next as FilterCondition[])])}
+      onChange={(next) => onChange([...facets, ...(next as FilterItem[])])}
       labels={{
         field: t('filters.field'),
         operator: t('filters.operator'),
@@ -268,7 +294,11 @@ export function OpportunityBulkActions({
       clear();
       toast({
         title: t(`done.${action.type}`, { count: done.length }),
-        ...(failed.length > 0 ? { description: t('failed', { count: failed.length }) } : {}),
+        ...(failed.length > 0
+          ? {
+              description: failureText(t, failed),
+            }
+          : {}),
       });
     },
     onError: showError,
@@ -464,4 +494,17 @@ function TagsDialog({ count, saving, onClose, onSave }: DialogProps) {
       </Field>
     </BulkDialog>
   );
+}
+
+/** Los que fallaron por campos obligatorios se cuentan aparte: se resuelven completándolos. */
+function failureText(
+  t: (key: string, values: { count: number }) => string,
+  failed: { code: string }[],
+): string {
+  const required = failed.filter((f) => f.code === 'required_fields').length;
+  const other = failed.length - required;
+  return [
+    ...(other > 0 ? [t('failed', { count: other })] : []),
+    ...(required > 0 ? [t('failedRequired', { count: required })] : []),
+  ].join(' ');
 }

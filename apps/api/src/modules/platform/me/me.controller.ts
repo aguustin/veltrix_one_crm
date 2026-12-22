@@ -54,6 +54,8 @@ export class MeController {
           timezone: settings?.timezone ?? 'UTC',
           baseCurrency: settings?.baseCurrency ?? null,
           weekStart: settings?.weekStart ?? 1,
+          fiscalYearStartMonth: settings?.fiscalYearStartMonth ?? 1,
+          demoData: Boolean(settings?.demoDataAt),
         },
         preferences: prefs,
         effective: await this.preferences.effective(tx, memberId),

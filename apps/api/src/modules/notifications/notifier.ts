@@ -39,6 +39,10 @@ export interface NotificationInput {
   opportunityId?: string;
   activityId?: string;
   proposalId?: string;
+  importId?: string;
+  serviceId?: string;
+  /** E10: hilo de correo. */
+  emailThreadId?: string;
   /** Identifica el hecho: el mismo no se notifica dos veces al mismo usuario. */
   dedupeKey: string;
   /** Las no leídas del mismo grupo se reúnen en una ("5 registros asignados"). */
@@ -60,6 +64,9 @@ const GROUPED_EMAIL_DELAY_MS = 30_000;
 export class Notifier {
   private activities?: SubjectResolver;
   private proposals?: SubjectResolver;
+  private imports?: SubjectResolver;
+  private services?: SubjectResolver;
+  private emails?: SubjectResolver;
 
   constructor(
     private readonly access: AccessService,
@@ -81,6 +88,21 @@ export class Notifier {
     this.proposals = resolver;
   }
 
+  /** Igual para las importaciones. */
+  registerImports(resolver: SubjectResolver): void {
+    this.imports = resolver;
+  }
+
+  /** Igual para los servicios contratados (E9). */
+  registerServices(resolver: SubjectResolver): void {
+    this.services = resolver;
+  }
+
+  /** Igual para los hilos de correo (E10). */
+  registerEmails(resolver: SubjectResolver): void {
+    this.emails = resolver;
+  }
+
   /** Datos de los registros de cada notificación, si el usuario todavía puede verlos. */
   async subjects(
     tx: Tx,
@@ -92,18 +114,48 @@ export class Notifier {
       opportunityId: string | null;
       activityId: string | null;
       proposalId?: string | null;
+      importId?: string | null;
+      serviceId?: string | null;
+      emailThreadId?: string | null;
     }[],
   ): Promise<Map<string, NotificationSubject>> {
     const out = new Map<string, NotificationSubject>();
     if (!ctx.role) return out;
-    const ids = (key: 'partyId' | 'leadId' | 'opportunityId' | 'activityId' | 'proposalId') =>
-      rows.map((r) => r[key]).filter((id): id is string => typeof id === 'string');
+    const ids = (
+      key:
+        | 'partyId'
+        | 'leadId'
+        | 'opportunityId'
+        | 'activityId'
+        | 'proposalId'
+        | 'importId'
+        | 'serviceId'
+        | 'emailThreadId',
+    ) => rows.map((r) => r[key]).filter((id): id is string => typeof id === 'string');
     const customers = await this.parties.refs(tx, ctx, ids('partyId'));
     const leads = await this.leads.refs(tx, ctx, ids('leadId'));
     const opportunities = await this.opportunities.refs(tx, ctx, ids('opportunityId'));
     const activities = await this.activities?.(tx, ctx, ids('activityId'));
     const proposals = await this.proposals?.(tx, ctx, ids('proposalId'));
+    const imports = await this.imports?.(tx, ctx, ids('importId'));
+    const services = await this.services?.(tx, ctx, ids('serviceId'));
+    const emails = await this.emails?.(tx, ctx, ids('emailThreadId'));
     for (const r of rows) {
+      if (r.emailThreadId) {
+        const email = emails?.get(r.emailThreadId);
+        if (email) out.set(r.id, email);
+        continue;
+      }
+      if (r.serviceId) {
+        const service = services?.get(r.serviceId);
+        if (service) out.set(r.id, service);
+        continue;
+      }
+      const imported = imports?.get(r.importId ?? '');
+      if (r.importId) {
+        if (imported) out.set(r.id, imported);
+        continue;
+      }
       const activity = activities?.get(r.activityId ?? '');
       const customer = customers.get(r.partyId ?? '');
       const lead = leads.get(r.leadId ?? '');
@@ -157,6 +209,9 @@ export class Notifier {
       opportunityId: input.opportunityId ?? null,
       activityId: input.activityId ?? null,
       proposalId: input.proposalId ?? null,
+      importId: input.importId ?? null,
+      serviceId: input.serviceId ?? null,
+      emailThreadId: input.emailThreadId ?? null,
     };
     if (!ctx || (await this.subjects(tx, ctx, [{ id: '', ...link }])).size === 0) return false;
 

@@ -55,6 +55,8 @@ interface Moved {
   proposalContactOf?: string[];
   proposalDecisions?: string[];
   priceListAssignments?: string[];
+  /** Ausentes en las fusiones anteriores a E9. */
+  services?: string[];
   timeline: string[];
   relationships: { id: string; isPrimaryCompany: boolean; isPrimaryContact: boolean }[];
   children: string[];
@@ -485,6 +487,11 @@ export class MergeService {
          WHERE decided_by_person_id = ${from}::uuid RETURNING id`,
       );
     }
+    // Servicios contratados (E9): pasan al que sigue con sus períodos y renovaciones.
+    moved.services = ids(
+      await tx.$queryRaw`
+      UPDATE contracted_service SET party_id = ${to}::uuid WHERE party_id = ${from}::uuid RETURNING id`,
+    );
     // Listas de precios: solo en las monedas en que el que sigue no tiene una propia.
     moved.priceListAssignments = ids(
       await tx.$queryRaw`
@@ -601,6 +608,8 @@ export class MergeService {
       WHERE decided_by_person_id = ${from}::uuid AND id = ANY(${moved.proposalDecisions ?? []}::uuid[])`;
     await tx.$executeRaw`UPDATE price_list_assignment SET party_id = ${to}::uuid
       WHERE party_id = ${from}::uuid AND id = ANY(${moved.priceListAssignments ?? []}::uuid[])`;
+    await tx.$executeRaw`UPDATE contracted_service SET party_id = ${to}::uuid
+      WHERE party_id = ${from}::uuid AND id = ANY(${moved.services ?? []}::uuid[])`;
     for (const { id, isPrimaryCompany, isPrimaryContact } of moved.relationships) {
       const r = await tx.partyRelationship.findFirst({ where: { id } });
       if (!r) continue;

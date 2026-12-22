@@ -36,7 +36,17 @@ export interface FilterConditionValue {
   value?: string | string[];
 }
 
-/** Búsqueda local y chips "campo · operador · valor". El estado lo guarda quien la usa (la URL). */
+/** Una condición o un grupo O (`any`): se cumple si se cumple alguna de sus condiciones. */
+export type FilterItemValue = FilterConditionValue | { any: FilterConditionValue[] };
+
+const MAX_ALTERNATIVES = 10;
+const partsOf = (item: FilterItemValue): FilterConditionValue[] =>
+  'any' in item ? item.any : [item];
+
+/**
+ * Búsqueda local y chips "campo · operador · valor". Cada chip admite alternativas ("o"): forman un
+ * grupo O. El estado lo guarda quien la usa (la URL).
+ */
 export function FilterBar({
   search,
   onSearch,
@@ -51,8 +61,8 @@ export function FilterBar({
   onSearch?: (query: string) => void;
   searchLabel?: string;
   fields?: FilterFieldDef[];
-  conditions?: FilterConditionValue[];
-  onChange?: (conditions: FilterConditionValue[]) => void;
+  conditions?: FilterItemValue[];
+  onChange?: (conditions: FilterItemValue[]) => void;
   labels?: { field: string; operator: string; value: string };
   /** Filtros rápidos del módulo. */
   children?: ReactNode;
@@ -80,21 +90,38 @@ export function FilterBar({
         </div>
       ) : null}
       {children}
-      {conditions.map((c, i) => {
-        const def = fields.find((f) => f.field === c.field);
-        if (!def) return null;
-        const op = def.operators.find((o) => o.value === c.op)?.label ?? c.op;
-        const value = [c.value ?? []]
-          .flat()
-          .map((v) => def.options?.find((o) => o.value === v)?.label ?? def.format?.(v, c.op) ?? v)
-          .join(', ');
-        const summary = [def.label, op, value].filter(Boolean).join(' · ');
+      {conditions.map((item, i) => {
+        const parts = partsOf(item);
+        const summaries = parts.map((c) => {
+          const def = fields.find((f) => f.field === c.field);
+          if (!def) return null;
+          const op = def.operators.find((o) => o.value === c.op)?.label ?? c.op;
+          const value = [c.value ?? []]
+            .flat()
+            .map(
+              (v) => def.options?.find((o) => o.value === v)?.label ?? def.format?.(v, c.op) ?? v,
+            )
+            .join(', ');
+          return [def.label, op, value].filter(Boolean).join(' · ');
+        });
+        if (summaries.some((x) => x === null)) return null;
+        const summary = summaries.join(` ${labels.or} `);
         return (
           <span
-            key={`${c.field}-${i}`}
+            key={`${parts.map((c) => c.field).join('|')}-${i}`}
             className="bg-accent-subtle text-accent-ink inline-flex h-7 max-w-full items-center gap-1 rounded-sm pl-2 text-sm"
           >
             <span className="truncate">{summary}</span>
+            {text && parts.length < MAX_ALTERNATIVES ? (
+              <AddFilter
+                fields={fields}
+                text={text}
+                alternative={summary}
+                onAdd={(c) =>
+                  onChange?.(conditions.map((x, j) => (j === i ? { any: [...partsOf(x), c] } : x)))
+                }
+              />
+            ) : null}
             <button
               type="button"
               aria-label={`${labels.remove}: ${summary}`}
@@ -116,10 +143,13 @@ export function FilterBar({
 function AddFilter({
   fields,
   text,
+  alternative,
   onAdd,
 }: {
   fields: FilterFieldDef[];
   text: { field: string; operator: string; value: string };
+  /** Resumen del filtro al que se agrega una alternativa (grupo O). */
+  alternative?: string;
   onAdd: (condition: FilterConditionValue) => void;
 }) {
   const labels = useUiLabels();
@@ -134,9 +164,20 @@ function AddFilter({
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger asChild>
-        <Button variant="tertiary" icon={Plus}>
-          {labels.addFilter}
-        </Button>
+        {alternative ? (
+          <button
+            type="button"
+            aria-label={labels.addAlternative(alternative)}
+            title={labels.addAlternative(alternative)}
+            className="grid h-7 place-items-center rounded-sm px-1 text-xs font-medium"
+          >
+            {`+ ${labels.or}`}
+          </button>
+        ) : (
+          <Button variant="tertiary" icon={Plus}>
+            {labels.addFilter}
+          </Button>
+        )}
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content

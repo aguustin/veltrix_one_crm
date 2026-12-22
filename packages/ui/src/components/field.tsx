@@ -33,8 +33,11 @@ export function Field({
   required = false,
   className,
   children,
+  help,
 }: {
   label: ReactNode;
+  /** Ayuda contextual (?) junto a la etiqueta, fuera de ella. */
+  help?: ReactNode;
   hint?: ReactNode;
   /** Reemplaza a la ayuda. */
   error?: ReactNode;
@@ -56,14 +59,17 @@ export function Field({
       }}
     >
       <div className={cn('flex min-w-0 flex-col gap-1', className)}>
-        <label htmlFor={id} className="text-ink text-sm font-medium">
-          {label}
-          {required ? (
-            <span className="text-danger" title={labels.required} aria-hidden>
-              {' *'}
-            </span>
-          ) : null}
-        </label>
+        <div className="flex items-center gap-1">
+          <label htmlFor={id} className="text-ink text-sm font-medium">
+            {label}
+            {required ? (
+              <span className="text-danger" title={labels.required} aria-hidden>
+                {' *'}
+              </span>
+            ) : null}
+          </label>
+          {help}
+        </div>
         {children}
         {message ? (
           <p

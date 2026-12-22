@@ -61,9 +61,10 @@ export const useActivityCounts = () => {
 
 export type ActivityListQuery = Omit<ActivityQuery, 'cursor' | 'limit'>;
 
-export const useActivities = (query: ActivityListQuery, limit = 50) =>
+export const useActivities = (query: ActivityListQuery, limit = 50, enabled = true) =>
   useInfiniteQuery({
     queryKey: ['activities', 'list', query, limit],
+    enabled,
     queryFn: async ({ pageParam }) => {
       const page = await api<ActivityPage>('activities/query', {
         method: 'POST',

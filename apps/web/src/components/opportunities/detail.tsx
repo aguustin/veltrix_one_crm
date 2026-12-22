@@ -43,6 +43,7 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Composer } from '@/components/activities/composer';
 import { ContactLink, CustomerLink, Member, Tags } from '@/components/customers/bits';
+import { serviceHref } from '@/lib/renewals';
 import { Files } from '@/components/customers/files';
 import { History } from '@/components/customers/history';
 import { CustomerSelect, ListSelect, TagSelect } from '@/components/customers/pickers';
@@ -64,6 +65,14 @@ import {
 import type { RecordTarget } from '@/lib/records';
 import { useErrors } from '@/lib/use-errors';
 import { useFormat } from '@/lib/use-format';
+import { CustomInlineField, useCustomFields } from '@/components/customers/custom-fields';
+import {
+  defaultSections,
+  LayoutSections,
+  PlainSection,
+  useFormLayout,
+} from '@/components/form-layout';
+import { customRef } from '@/lib/requirements';
 import { useLabel } from '@/lib/use-label';
 import { Amount, DEAL_TYPES, Signals, StageBadge, StatusBadge } from './bits';
 import { CurrencySelect } from './create';
@@ -74,6 +83,7 @@ import {
   TransferDialog,
   WinDialog,
 } from './dialogs';
+import { FieldHelp } from '@/components/help/help';
 
 export function OpportunityDetail({ id }: { id: string }) {
   const t = useTranslations();
@@ -493,6 +503,16 @@ function Notices({
         {t('contactWarning')}
       </Banner>,
     );
+  // Oportunidad de renovación (F09): ganarla renueva el servicio; perderla lo deja sin renovar.
+  if (o.renewal)
+    notices.push(
+      <Banner key="renewal" tone="info">
+        {t('renewalOf', { date: format.day(o.renewal.dueDate) })}{' '}
+        <Link href={serviceHref(o.renewal.serviceId)} className="font-medium hover:underline">
+          {o.renewal.serviceName}
+        </Link>
+      </Banner>,
+    );
   if (notices.length === 0) return null;
   return <div className="mb-4 flex flex-col gap-2">{notices}</div>;
 }
@@ -697,10 +717,13 @@ function Attributes({ opportunity: o }: { opportunity: OpportunityDto }) {
       .mutateAsync({ id: o.id, version: o.version, ...patch })
       .then(() => refreshCustomers(client, o.party.id));
   const editable = o.can.edit && o.status === 'open';
+  const customFields = useCustomFields('opportunity');
+  // Disposición del tipo de negocio, si tiene una propia.
+  const layout = useFormLayout('opportunity', o.dealType);
   const source = lookups?.lists.lead_source?.find((v) => v.id === o.sourceId);
   const stage = useStageOf()(o.stageId);
-  return (
-    <div className="flex flex-col">
+  const fields: Record<string, ReactNode> = {
+    name: (
       <InlineEdit
         label={t('fields.name')}
         editable={editable}
@@ -714,6 +737,8 @@ function Attributes({ opportunity: o }: { opportunity: OpportunityDto }) {
       >
         {o.name}
       </InlineEdit>
+    ),
+    amount: (
       <InlineEdit
         label={t('fields.amount')}
         editable={editable}
@@ -723,8 +748,11 @@ function Attributes({ opportunity: o }: { opportunity: OpportunityDto }) {
       >
         {o.amount === null ? null : <Amount row={o} />}
       </InlineEdit>
+    ),
+    probability: (
       <InlineEdit
         label={t('fields.probability')}
+        help={<FieldHelp field="probability" />}
         editable={editable && o.can.editProbability}
         editor={(close) => (
           <ProbabilityEditor
@@ -742,6 +770,8 @@ function Attributes({ opportunity: o }: { opportunity: OpportunityDto }) {
           )}
         </span>
       </InlineEdit>
+    ),
+    expectedCloseDate: (
       <InlineEdit
         label={t('fields.expectedCloseDate')}
         editable={editable}
@@ -761,11 +791,13 @@ function Attributes({ opportunity: o }: { opportunity: OpportunityDto }) {
       >
         {o.expectedCloseDate ? format.day(o.expectedCloseDate) : null}
       </InlineEdit>
-      {o.closedAt ? (
-        <InlineEdit label={t('columns.closedAt')} editable={false} editor={() => null}>
-          {format.date(o.closedAt)}
-        </InlineEdit>
-      ) : null}
+    ),
+    closedAt: o.closedAt ? (
+      <InlineEdit label={t('columns.closedAt')} editable={false} editor={() => null}>
+        {format.date(o.closedAt)}
+      </InlineEdit>
+    ) : null,
+    dealType: (
       <InlineEdit
         label={t('fields.dealType')}
         editable={editable}
@@ -785,9 +817,13 @@ function Attributes({ opportunity: o }: { opportunity: OpportunityDto }) {
       >
         {t(`dealTypes.${o.dealType}`)}
       </InlineEdit>
+    ),
+    primaryContact: (
       <InlineEdit label={t('fields.primaryContact')} editable={false} editor={() => null}>
         {o.primaryContact ? <CustomerLink customer={o.primaryContact} /> : null}
       </InlineEdit>
+    ),
+    sourceId: (
       <InlineEdit
         label={t('columns.sourceId')}
         editable={editable}
@@ -802,6 +838,8 @@ function Attributes({ opportunity: o }: { opportunity: OpportunityDto }) {
       >
         {source ? label(source.label) : null}
       </InlineEdit>
+    ),
+    tags: (
       <InlineEdit
         label={t('columns.tags')}
         editable={editable}
@@ -815,26 +853,51 @@ function Attributes({ opportunity: o }: { opportunity: OpportunityDto }) {
       >
         {o.tagIds.length > 0 ? <Tags ids={o.tagIds} /> : null}
       </InlineEdit>
+    ),
+    team: (
       <InlineEdit label={t('columns.team')} editable={false} editor={() => null}>
         {o.team?.name}
       </InlineEdit>
-      {o.sourceLead ? (
-        <InlineEdit label={t('fields.sourceLead')} editable={false} editor={() => null}>
-          {o.sourceLead.restricted ? (
-            o.sourceLead.name
-          ) : (
-            <Link href={`/leads/${o.sourceLead.id}`} className="text-accent-ink hover:underline">
-              {o.sourceLead.name}
-            </Link>
-          )}
-        </InlineEdit>
-      ) : null}
+    ),
+    sourceLead: o.sourceLead ? (
+      <InlineEdit label={t('fields.sourceLead')} editable={false} editor={() => null}>
+        {o.sourceLead.restricted ? (
+          o.sourceLead.name
+        ) : (
+          <Link href={`/leads/${o.sourceLead.id}`} className="text-accent-ink hover:underline">
+            {o.sourceLead.name}
+          </Link>
+        )}
+      </InlineEdit>
+    ) : null,
+    createdAt: (
       <InlineEdit label={t('columns.createdAt')} editable={false} editor={() => null}>
         <span>
           {format.date(o.createdAt)}
           {o.createdBy ? <span className="text-ink-2">{` · ${o.createdBy.name}`}</span> : null}
         </span>
       </InlineEdit>
+    ),
+  };
+  for (const f of customFields) {
+    fields[customRef(f.key)] = (
+      <CustomInlineField
+        field={f}
+        value={o.customFields[f.key]}
+        refs={o.customRefs}
+        editable={editable}
+        onSave={(v) => save({ customFields: { [f.key]: v } })}
+      />
+    );
+  }
+  return (
+    <div className="flex flex-col">
+      <LayoutSections
+        layout={layout.data}
+        fallback={defaultSections('opportunity', customFields)}
+        fields={fields}
+        section={(s, children) => <PlainSection title={s.title}>{children}</PlainSection>}
+      />
     </div>
   );
 }

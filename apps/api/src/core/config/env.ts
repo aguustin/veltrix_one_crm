@@ -75,6 +75,18 @@ const EnvShape = z.object({
   // ── Correo del sistema ──
   SMTP_URL: z.string().url().default('smtp://localhost:1025'),
   MAIL_FROM: z.string().min(3).default('Veltrix One CRM <crm@localhost>'),
+  // ── Correo comercial (E10) ──
+  /**
+   * Remitente de los correos comerciales (D29): sale con el nombre del usuario y esta dirección. El
+   * dominio verificado de cada organización depende del proveedor (D28).
+   */
+  MAIL_COMMERCIAL_FROM: z.string().email().default('crm@localhost'),
+  /** Dominio de las direcciones de respuesta y BCC (D30). Lo recibe el proveedor y lo reenvía. */
+  MAIL_INBOUND_DOMAIN: z.string().min(3).default('inbound.localhost'),
+  /** Secreto que debe enviar quien entrega el correo recibido (cabecera `x-crm-inbound-secret`). */
+  MAIL_INBOUND_SECRET: z.string().min(16).default('dev-inbound-secret-change-me'),
+  /** Firma de los enlaces de seguimiento y de las direcciones de rebote. */
+  MAIL_SIGNING_SECRET: z.string().min(16).default('dev-mail-signing-secret-change'),
   /** Dirección pública de la interfaz: la usan los enlaces de los correos. */
   WEB_BASE_URL: z.string().url().default('http://localhost:3000'),
 
@@ -95,6 +107,10 @@ export const EnvSchema = EnvShape.superRefine((env, ctx) => {
   if (env.FILE_SCANNER === 'none') fail('FILE_SCANNER', 'el análisis de archivos es obligatorio');
   if (env.SMTP_URL === 'smtp://localhost:1025') fail('SMTP_URL', 'falta el servidor de correo');
   if (env.S3_SECRET_KEY === 'crm-dev-secret') fail('S3_SECRET_KEY', 'credencial de desarrollo');
+  if (env.MAIL_INBOUND_SECRET.startsWith('dev-'))
+    fail('MAIL_INBOUND_SECRET', 'credencial de desarrollo');
+  if (env.MAIL_SIGNING_SECRET.startsWith('dev-'))
+    fail('MAIL_SIGNING_SECRET', 'credencial de desarrollo');
 });
 
 export type Env = z.infer<typeof EnvSchema>;

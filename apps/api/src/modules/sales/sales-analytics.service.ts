@@ -12,6 +12,7 @@ import type { Tx } from '../../core/db/prisma.service';
 import { TenantDb } from '../../core/db/tenant-db';
 import type { AccessContext } from '../access/access.service';
 import { invalid } from '../customers/party-writer';
+import { CustomFieldsService } from '../customization/custom-fields.service';
 import { LookupsService } from '../customization/lookups.service';
 import { PreferencesService } from '../settings/preferences.service';
 import { SearchService } from '../search/search.service';
@@ -19,21 +20,14 @@ import { dayDate, rateTable, totals, type RateTable } from './money';
 import { OpportunityAccess } from './opportunity-access';
 import { opportunityWhere, type FilterContext } from './opportunity-filters';
 import { probabilityOf } from './opportunity-reader';
+import { stageFlow } from './stage-flow';
+
+export { median } from './stage-flow';
 
 const Decimal = Prisma.Decimal;
 type Decimal = Prisma.Decimal;
 type Where = Prisma.OpportunityWhereInput;
 const MAX_PERIOD_DAYS = 731;
-
-/** Mediana (V02): la medida principal de los tiempos. */
-export function median(values: number[]): number | null {
-  if (values.length === 0) return null;
-  const sorted = [...values].sort((a, b) => a - b);
-  const mid = Math.floor(sorted.length / 2);
-  return sorted.length % 2 === 1
-    ? (sorted[mid] as number)
-    : Math.round(((sorted[mid - 1] as number) + (sorted[mid] as number)) / 2);
-}
 
 /**
  * Indicadores de oportunidades que usan las pantallas de E5, tal como los define
@@ -45,6 +39,7 @@ export class SalesAnalyticsService {
     private readonly tenantDb: TenantDb,
     private readonly access: OpportunityAccess,
     private readonly lookups: LookupsService,
+    private readonly fields: CustomFieldsService,
     private readonly preferences: PreferencesService,
     private readonly search: SearchService,
     @Inject(CLOCK) private readonly clock: Clock,
@@ -105,44 +100,12 @@ export class SalesAnalyticsService {
           secondsInPreviousStage: true,
         },
       });
-      const byOpportunity = new Map<string, typeof history>();
-      for (const h of history) {
-        byOpportunity.set(h.opportunityId, [...(byOpportunity.get(h.opportunityId) ?? []), h]);
-      }
-      const sortOf = new Map(stages.map((s) => [s.id, s]));
-      const inPeriod = (d: Date) => d >= start && d < end;
       return {
         baseCurrency: rates.baseCurrency,
         stages: stages
           .filter((s) => s.category === 'open' && !s.archivedAt)
           .map((stage) => {
-            // K15: entradas a la etapa en el período y, de ésas, las que avanzaron después.
-            let entered = 0;
-            let advanced = 0;
-            for (const rows of byOpportunity.values()) {
-              rows.forEach((h, i) => {
-                if (h.toStageId !== stage.id || !inPeriod(h.changedAt)) return;
-                entered += 1;
-                const later = rows.slice(i + 1).some((n) => {
-                  const next = sortOf.get(n.toStageId);
-                  return (
-                    next !== undefined &&
-                    (next.category === 'won' ||
-                      (next.category === 'open' && next.sort > stage.sort))
-                  );
-                });
-                if (later) advanced += 1;
-              });
-            }
-            // K14: cada salida de la etapa en el período es una permanencia.
-            const stays = history
-              .filter(
-                (h) =>
-                  h.fromStageId === stage.id &&
-                  inPeriod(h.changedAt) &&
-                  h.secondsInPreviousStage !== null,
-              )
-              .map((h) => h.secondsInPreviousStage as number);
+            const flow = stageFlow(stage, stages, history, start, end);
             return {
               stageId: stage.id,
               totals: totals(
@@ -151,14 +114,11 @@ export class SalesAnalyticsService {
                   .map((o) => ({ ...o, probability: probabilityOf(o) })),
                 rates,
               ),
-              entered,
-              advanced,
-              medianSeconds: median(stays),
-              averageSeconds:
-                stays.length > 0
-                  ? Math.round(stays.reduce((a, b) => a + b, 0) / stays.length)
-                  : null,
-              stays: stays.length,
+              entered: flow.entered,
+              advanced: flow.advanced,
+              medianSeconds: flow.medianSeconds,
+              averageSeconds: flow.averageSeconds,
+              stays: flow.stays,
             };
           }),
       };
@@ -331,6 +291,11 @@ export class SalesAnalyticsService {
       now,
       timezone: prefs.timezone,
       today,
+      fields: await this.fields.filterable(
+        tx,
+        'opportunity',
+        this.access.has(ctx, 'fields.sensitive.view'),
+      ),
     };
     return { timezone: org.timezone, today, filters };
   }

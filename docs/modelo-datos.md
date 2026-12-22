@@ -62,7 +62,7 @@ Ventaja frente a `(entity_type, entity_id)`: integridad referencial real, `ON DE
 |---|---|---|---|
 | Organización y usuarios | `OrganizationRef`, `Member` | `OrgSettings`, `UserPreference`, `OnboardingProgress` | — |
 | Acceso | `Team`, `Role` | `TeamMembership`, `RolePermission`, `PermissionOverride`, `RecordShare` | `ApiClient` |
-| Configuración | `CustomFieldDefinition`, `ListValue` | `SavedView`, `ViewPin`, `Favorite`, `FieldRequirement`, `FormLayout`, `CurrencySetting`, `ExchangeRate`, `OrgSequence` | — |
+| Configuración | `CustomFieldDefinition`, `ListValue` | `SavedView`, `ViewPin`, `ViewRoleDefault`, `Favorite`, `FieldRequirement`, `FormLayout`, `CurrencySetting`, `ExchangeRate`, `OrgSequence` | — |
 | Clientes | `Party`, `Company`, `Person`, `PartyRelationship` | `ContactPoint`, `Address`, `PartyRelationshipRole`, `PartyHealthHistory` | — |
 | Leads | `Lead` | `LeadStatus`, `LeadStatusHistory` | `LeadCaptureForm` |
 | Ventas | `Pipeline`, `PipelineStage`, `Opportunity` | `PipelineTeam`, `OpportunityContact`, `OpportunityStageHistory`, `ForecastAdjustment` | — |
@@ -92,6 +92,7 @@ Formato: campos relevantes (se omiten columnas estándar de §1.1), relaciones y
 **OrgSettings** (1:1 con OrganizationRef)
 - `base_currency`, `default_locale`, `timezone`, `fiscal_year_start_month`, `week_start`, `sector_template_key`, `permission_version int`.
 - Preferencias de proceso: `lead_convert_creates_opportunity bool`, `mark_customer_on_won bool` (`D03`), `proposal_default_validity_days`, `proposal_accept_marks_won_default bool`, `trash_retention_days`, `allow_cross_currency_pricing bool`, `email_tracking_enabled bool` (P2), `feature_flags jsonb`.
+- Primer uso: `onboarding_completed_at` (el administrador terminó u omitió el asistente) y `demo_data_at` (hay datos de demostración cargados; null si no hay).
 
 **Member** — usuario de la organización en el CRM (un registro por usuario × organización).
 - `platform_user_id text` (id global opaco, `DP03`), `display_name`, `email citext`, `avatar_url`, `locale`, `timezone` (valores del directorio; las preferencias propias del CRM están en UserPreference), `platform_roles text[]` (roles globales en la organización: sólo informativos y para el arranque/recuperación, `D37`/`D38`; **no** se usan para evaluar permisos sobre datos), `status` (active | deactivated | no_crm_access), `role_id → Role` (rol funcional del CRM; null sólo si `no_crm_access` o si todavía no tiene rol asignado), `last_seen_at`, `synced_at`.
@@ -100,7 +101,9 @@ Formato: campos relevantes (se omiten columnas estándar de §1.1), relaciones y
 
 **UserPreference** (1:1 con Member): `theme` (light | dark | system), `density`, `locale`, `timezone`, `date_format_override`, `default_pipeline_id`, `home_route`, `drawer_mode`.
 
-**OnboardingProgress**: `member_id null` (null = de la organización), `checklist jsonb`, `dismissed_at`.
+**OnboardingProgress** (1:1 con Member): `checklist_dismissed_at`, `tours_seen text[]`. Las tareas del checklist no se guardan: se calculan a partir de los datos de la organización y del usuario; el progreso de la organización está en `OrgSettings.onboarding_completed_at`.
+
+**DemoRecord**: `entity_type` (party | lead | opportunity | activity), `entity_id`. Clave `(organization_id, entity_type, entity_id)`. Registra lo que cargó la demostración para poder quitarlo sin tocar datos reales; además, Party, Lead y Opportunity llevan `is_demo`.
 
 ### 3.2. Acceso
 
@@ -123,12 +126,14 @@ Cardinalidades: Member N:1 Role · Member N:M Team · Role 1:N RolePermission ·
 **CustomFieldDefinition**
 - `entity_type` (company | person | lead | opportunity | proposal | product | activity | contracted_service), `key` (inmutable, único por entidad), `label jsonb`, `help jsonb`, `field_type` (text | long_text | number | currency | percent | date | datetime | boolean | select | multiselect | member | url | email | phone | record_ref), `options jsonb`, `default_value jsonb`, `required_mode` (none | always | conditional), `is_sensitive`, `is_searchable`, `is_filterable`, `show_in_quick_create`, `section_key`, `sort`, `archived_at`.
 
-**FieldRequirement** (P2): `entity_type`, `field_ref` (campo nativo o key personalizado), `condition_type` (stage | record_type | lead_status), `condition_value` (p. ej., `stage_id`), `required bool`.
+**FieldRequirement** (P2, E8): `entity_type` (lead | opportunity), `field_ref` (campo nativo de `REQUIRABLE_FIELDS` o `cf:<clave>`; un campo sensible no puede ser obligatorio), `condition_type` (stage | deal_type | lead_status), `condition_value` (id de etapa o de estado, o el tipo de negocio). Único `(organization_id, entity_type, condition_type, condition_value, field_ref)`. Una fila es una exigencia: no hay columna `required`.
 
-**FormLayout** (P2): `entity_type`, `variant` (null o tipo de registro), `sections jsonb` (secciones, orden de campos, campos de creación rápida).
+**FormLayout** (P2, E8): `entity_type` (company | person | lead | opportunity), `variant` ('' = general; para oportunidades, un tipo de negocio), `sections jsonb` (clave, título es/en y campos en orden; nativos de `FORM_FIELDS` y `cf:<clave>`), `version`, `updated_at`, `updated_by`. Único `(organization_id, entity_type, variant)`. Sólo ordena y agrupa el panel de atributos: no oculta campos ni define la creación rápida, que sigue en `show_in_quick_create` de cada campo.
 
-**SavedView**: `entity_type`, `name`, `owner_id`, `visibility` (private | team | org | system), `team_id`, `view_type` (table | kanban | calendar | pipeline), `config jsonb` (filtros DSL, orden, columnas con ancho, agrupación, `pipeline_id`), `is_default_for_scope`.
-**ViewPin**: `member_id`, `saved_view_id`, `sort`. **Favorite**: `member_id` + vínculo tipado al registro.
+**SavedView**: `entity_type` (customers | leads | opportunities | activities), `name` (único por dueño y listado), `owner_id`, `visibility` (private | team | org), `team_id` (obligatorio sólo con `team`, por CHECK), `config jsonb` (pestaña, búsqueda, filtros DSL con grupos O, orden, columnas con ancho, `groupBy`, `layout` table | board | pipeline | calendar), `sort`, `version`. La vista predeterminada no es una columna: está en ViewRoleDefault.
+**ViewPin** (E8): PK `(member_id, saved_view_id)`, `sort`. Hasta 20 por usuario.
+**ViewRoleDefault** (E8): PK `(organization_id, role_id, entity_type)`, `saved_view_id` (sólo una vista `org`; si deja de serlo, se borra).
+**Favorite**: `member_id` + vínculo tipado al registro.
 
 **CurrencySetting**: `currency`, `is_enabled`. **ExchangeRate**: `currency`, `rate_date date`, `rate_to_base NUMERIC(20,10)`, `source` (manual | provider). Único `(organization_id, currency, rate_date)`.
 
@@ -140,7 +145,7 @@ Cardinalidades: Member N:1 Role · Member N:M Team · Role 1:N RolePermission ·
 - `kind` (company | person) — inmutable.
 - `display_name` (desnormalizado del subtipo, para listados y búsqueda).
 - `relationship_status` (contact | prospect | customer | former_customer), `customer_since date`.
-- `health_status` (active | inactive | at_risk | null), `health_is_manual bool`, `health_reason jsonb` (P2).
+- `health_status` (active | inactive | at_risk | null; sólo clientes), `health_is_manual bool`, `health_reason jsonb` (reglas que se cumplieron, o el motivo manual), `health_updated_at` (P2). Se actualizan sin cambiar `updated_at` ni `version`: los escribe el cálculo, no una edición.
 - Comerciales: `segment_id → ListValue`, `industry_id → ListValue`, `price_list_id → PriceList`, `payment_terms_id → ListValue`, `preferred_currency`, `preferred_locale`, `commercial_conditions text`, `preferences jsonb`.
 - `source_lead_id → Lead null`, `merged_into_id → Party null`.
 
@@ -162,7 +167,7 @@ Cardinalidades: Member N:1 Role · Member N:M Team · Role 1:N RolePermission ·
 
 **Address**: `party_id`, `type` (office | billing | shipping | other), `line1`, `line2`, `city`, `region`, `postal_code`, `country_code`, `is_primary`.
 
-**PartyHealthHistory** (P2): `party_id`, `from_status`, `to_status`, `reason jsonb`, `changed_at`, `changed_by`.
+**PartyHealthHistory** (P2): `party_id`, `from_status`, `to_status`, `reason jsonb`, `changed_at`, `changed_by` (null: cálculo automático). Una fila por cambio de estado.
 
 Cardinalidades: Party 1:1 Company|Person · Company 1:N Company (hijas) · Person N:M Company (PartyRelationship) · Party 1:N ContactPoint, Address.
 
@@ -285,18 +290,21 @@ Reglas: sólo una propuesta `accepted` por oportunidad (índice parcial); acepta
 
 ### 3.11. Ciclo de vida y renovaciones (P2)
 
-**ContractedService** (registro comercial)
+**ContractedService** (registro comercial, sin `custom_fields`, `last_interaction_at` ni `next_activity_at`: la interacción se mide en el cliente)
 - `party_id` (cliente), `product_id null`, `name`, `description`.
 - `origin_opportunity_id null`, `origin_proposal_line_id null`.
-- `status` (active | expiring | expired | renewed | not_renewed | cancelled), `renewal_mode` (manual | automatic_informative), `renewal_notice_days`, `recurrence`, `recurring_amount`, `currency`, `amount_base`.
-- `current_term_id → ServiceTerm`, `cancelled_at`, `cancel_reason_id`.
+- `status` (active | expiring | expired | not_renewed | cancelled). No hay `renewed`: un servicio renovado sigue activo con un período nuevo.
+- `renewal_mode` (manual | automatic_informative), `renewal_notice_days` (0–365; por defecto el de la organización, 30), `term_months null` (duración de cada período; null: indefinido, obligatorio en modo automático), `recurrence`, `recurring_amount` (por cada cobro de `recurrence`), `currency`.
+- `current_term_id → ServiceTerm`, `cancelled_at`, `cancel_reason_id`, `cancel_comment`.
+- La moneda base va en cada período (`ServiceTerm.amount_base`), no en el servicio.
 
-**ServiceTerm**: `contracted_service_id`, `term_number`, `start_date`, `end_date null` (indefinido), `amount`, `currency`, `renewal_id null` (renovación que lo originó). Sin superposición de períodos por servicio (exclusión GiST).
+**ServiceTerm**: `contracted_service_id`, `term_number`, `start_date`, `end_date null` (indefinido), `amount` (del período completo), `currency`, `amount_base`, `fx_rate` (tasa del inicio del período; en una renovación ganada, la congelada al cerrar la oportunidad, `D09`), `renewal_id null` (renovación que lo originó). Sin superposición de períodos por servicio (exclusión GiST).
 
-**Renewal**: `contracted_service_id`, `term_id` (período que vence), `due_date`, `status` (upcoming | in_progress | renewed | not_renewed | cancelled), `opportunity_id null` (tipo `renewal`), `new_term_id null`, `outcome_reason_id null`, `decided_at`, `owner_id`.
-- Único: una renovación abierta por período.
+**Renewal**: `contracted_service_id`, `term_id` (período que vence, único), `due_date`, `status` (upcoming | in_progress | renewed | not_renewed | cancelled), `opportunity_id null` (tipo `renewal`, única), `new_term_id null` (obligatorio si `renewed`), `outcome_reason_id null`, `outcome_comment`, `is_automatic` (renovación automática informativa, que se puede deshacer), `notice_sent_at` (aviso de vencimiento enviado), `decided_at`, `decided_by`, `owner_id`, `version`.
 
-**HealthRuleSet**: configuración de reglas de salud (`rules jsonb`: p. ej., "renovación vencida ⇒ en riesgo", "sin interacción en N días ⇒ inactivo") — `D04`.
+**HealthRuleSet**: una fila por organización; `rules jsonb` con los umbrales de `D04` (`atRiskNoInteractionDays` 60, `overdueRenewalGraceDays` 0, `activeWonMonths` 12), `version`.
+
+**OrgSettings** suma `renewal_pipeline_id null` (null: el predeterminado) y `renewal_notice_days` (30).
 
 Cardinalidades: Party 1:N ContractedService · ContractedService 1:N ServiceTerm · ServiceTerm 1:0..1 Renewal · Renewal 0..1:1 Opportunity.
 
@@ -304,9 +312,9 @@ Cardinalidades: Party 1:N ContractedService · ContractedService 1:N ServiceTerm
 
 **Goal** (P2): `name`, `metric` (won_amount | won_count | new_opportunities | leads_converted | activities_completed | renewals_amount | …), `period_type` (month | quarter | year | custom), `period_start`, `period_end`, `target_value`, `currency null`, `assignee_type` (member | team), `member_id | team_id`, `filters jsonb` (pipeline, deal_type, actividad), `series_id null` (para objetivos recurrentes generados).
 **GoalProgressSnapshot**: `goal_id`, `snapshot_date`, `actual_value`, `expected_value`.
-**DashboardLayout**: `scope` (role_default | member), `role_id | member_id`, `widgets jsonb` (tipo, posición, tamaño, filtros).
+**DashboardLayout**: `member_id`, `widgets jsonb` (tipo, orden, visible). Único `(organization_id, member_id)`. En P1 sólo hay disposición por usuario; la de cada perfil sale del código. La disposición por rol (`scope`, `role_id`), la posición, el tamaño y los filtros por widget llegan con los widgets configurables (E12).
 **SavedReport** (P2): `name`, `definition jsonb` (entidad, métrica, dimensiones, filtros, gráfico), `owner_id`, `visibility`, `team_id`.
-**PipelineSnapshot**: `snapshot_date`, `pipeline_id`, `stage_id`, `owner_id`, `team_id`, `open_count`, `amount_base`, `weighted_base`, `stalled_count`, `stalled_amount_base`, `fx_rates_used jsonb`. Único por `(org, fecha, etapa, owner)`. Es la fuente de los indicadores de stock para fechas pasadas ([indicadores.md §1.1](indicadores.md#11-período-y-fecha-de-corte--r-per)).
+**PipelineSnapshot**: `snapshot_date`, `pipeline_id`, `stage_id`, `owner_id`, `team_id`, `deal_type`, `open_count`, `amount_base`, `weighted_base`, `stalled_count`, `stalled_amount_base`, `without_amount`, `without_rate`, `fx_rates_used jsonb`. Una fila por `(org, fecha, etapa, owner, equipo, tipo de negocio)`: el equipo y el tipo se agregaron al grano para que los filtros de reportes funcionen también en fechas pasadas. `without_amount` y `without_rate` cuentan las oportunidades que quedaron fuera de los importes. **PipelineSnapshotRun**: `(organization_id, snapshot_date)`, `taken_at`; marca que el día se tomó aunque no hubiera oportunidades abiertas. Es la fuente de los indicadores de stock para fechas pasadas ([indicadores.md §1.1](indicadores.md#11-período-y-fecha-de-corte--r-per)).
 **ForecastSnapshot** (P2): `snapshot_date`, `period_start`, `owner_id`, `team_id`, `won_base`, `commit_base`, `weighted_base`, `pipeline_base`.
 
 **AutomationRule** (P2): `name`, `entity_type`, `status` (draft | active | paused | errored), `current_version_id`, `owner_id`, `consecutive_failures`, `last_run_at`.
@@ -331,10 +339,10 @@ Cardinalidades: Party 1:N ContractedService · ContractedService 1:N ServiceTerm
 **NotificationPreference**: `member_id`, `notification_type`, `channel`, `frequency` (immediate | daily | weekly | off). Valores por defecto de organización con `member_id` nulo.
 **PushSubscription** (P2): `member_id`, `endpoint`, `keys jsonb`, `user_agent`, `last_used_at`.
 **SearchDocument**: `entity_type`, `entity_id`, `title`, `subtitle`, texto normalizado para trigramas, `owner_id`, `team_id`, `updated_at`. Único `(organization_id, entity_type, entity_id)`.
-**ImportJob**: `entity_type`, `source_file_id`, `status` (uploaded | mapping | validating | ready | running | completed | failed | cancelled | reverted), `mapping jsonb`, `options jsonb` (clave de coincidencia, estrategia, valores por defecto, etiqueta), contadores (`total`, `created`, `updated`, `skipped`, `failed`), `error_report_file_id`, `started_at`, `finished_at`, `reverted_at`.
-**ImportRow**: `import_job_id`, `row_number`, `raw jsonb`, `normalized jsonb`, `status` (valid | invalid | duplicate | created | updated | skipped | failed), `errors jsonb`, `target_entity_id`. Retención 30 días.
-**ImportMappingTemplate**: `entity_type`, `name`, `mapping jsonb`, `owner_id`.
-**ExportJob**: `entity_type`, `query jsonb`, `columns jsonb`, `format`, `status`, `row_count`, `file_id`, `expires_at`, `requested_by`, `approved_by null`.
+**ImportJob**: `entity_type` (companies | people | leads | opportunities | activities), `created_by`, `filename`, `size_bytes`, `storage_key null` (null cuando el archivo ya se borró), `sheets jsonb`, `sheet`, `headers jsonb`, `status` (uploading | analyzing | mapping | validating | ready | running | completed | failed | cancelled | reverting | reverted), `mapping jsonb`, `match_by`, `strategy`, `skip_empty`, `options jsonb` (responsable, equipo y etiqueta de la ejecución), `counts jsonb` (filas por estado; se conservan al borrar las filas), `error`, `started_at`, `finished_at`, `reverted_at`, `rows_purged_at`. No hay `error_report_file_id`: el reporte de errores se genera a pedido a partir de las filas, mientras se conservan.
+**ImportRow**: `import_id`, `row_number`, `raw jsonb`, `normalized jsonb`, `status` (pending | create | update | invalid | skipped | created | updated | failed | reverted), `errors jsonb` (`[{header, code}]`), `target_id`. Retención 30 días.
+**ImportMappingTemplate**: `entity_type`, `name`, `mapping jsonb`, `owner_id`. Único `(organization_id, owner_id, entity_type, name)`.
+**ExportJob**: `entity_type` (customers | leads | opportunities | proposals | activities | products | audit), `query jsonb`, `columns jsonb`, `format` (csv | xlsx), `locale`, `status` (queued | running | ready | failed | expired), `large` (superó el límite inmediato), `row_count`, `storage_key`, `filename`, `size_bytes`, `error`, `expires_at`, `requested_by`. Sin `approved_by`: D14 resolvió permiso + límites + auditoría, sin aprobación.
 **DuplicateCandidate**: `entity_type` (company | person | lead), `record_a_id`, `record_b_id` (`a < b`), `score`, `reasons jsonb`, `status` (open | dismissed | merged), `resolved_by`, `resolved_at`. Único por par.
 **MergeRecord**: `entity_type`, `survivor_id`, `merged_id`, `field_decisions jsonb`, `merged_snapshot jsonb` (estado completo del absorbido), `moved_relations jsonb` (ids trasladados, para deshacer), `merged_by`, `merged_at`, `reverted_at`.
 

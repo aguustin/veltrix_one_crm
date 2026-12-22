@@ -40,6 +40,7 @@ import { UpcomingActivities } from '@/components/activities/upcoming';
 import { Composer } from '@/components/activities/composer';
 import { CustomerOpportunities } from '@/components/opportunities/customer-tab';
 import { RecordProposals } from '@/components/proposals/record-tab';
+import { CustomerServices, HealthCard } from '@/components/renewals/customer-tab';
 import { linksOf } from '@/components/activities/draft';
 import { customerRef, customerTarget } from '@/lib/records';
 import { LoadError } from '@/components/load-error';
@@ -116,7 +117,7 @@ function Detail({ customer }: { customer: CustomerDto }) {
   const t = useTranslations('customers');
   const params = useSearchParams();
   const isCompany = customer.kind === 'company';
-  const { can } = useSession();
+  const { can, hasFeature } = useSession();
   useEffect(() => {
     knownNames.set(customer.id, customer.name);
     knownNames.set(customer.owner.id, customer.owner.name);
@@ -149,6 +150,15 @@ function Detail({ customer }: { customer: CustomerDto }) {
                 customer={{ id: customer.id, name: customer.name, canEdit: customer.can.edit }}
               />
             ),
+          },
+        ]
+      : []),
+    ...(can('services.view') && hasFeature('crm.renewals')
+      ? [
+          {
+            value: 'services',
+            label: t('tabs.services'),
+            content: <CustomerServices customer={{ id: customer.id, name: customer.name }} />,
           },
         ]
       : []),
@@ -426,7 +436,7 @@ function ContactActions({ customer, place }: { customer: CustomerDto; place: str
 function Summary({ customer }: { customer: CustomerDto }) {
   const t = useTranslations('customers');
   const format = useFormat();
-  const { can } = useSession();
+  const { can, hasFeature } = useSession();
   const relationships = useRelationships(customer.id);
   const current = (relationships.data ?? []).filter((r) => r.status === 'current');
   const isCompany = customer.kind === 'company';
@@ -434,6 +444,11 @@ function Summary({ customer }: { customer: CustomerDto }) {
   return (
     <div className="flex flex-col gap-4">
       {can('activities.view') ? <UpcomingActivities record={customerRef(customer.id)} /> : null}
+      {hasFeature('crm.renewals') &&
+      (customer.relationshipStatus === 'customer' ||
+        customer.relationshipStatus === 'former_customer') ? (
+        <HealthCard partyId={customer.id} />
+      ) : null}
       <PinnedNotes record={customerRef(customer.id)} />
       <Card title={t('summary.relationship')}>
         <dl className="grid gap-4 text-sm sm:grid-cols-2 xl:grid-cols-4">

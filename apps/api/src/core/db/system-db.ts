@@ -46,10 +46,33 @@ export class SystemDb {
     return rows.map((r) => r.id);
   }
 
+  /** E10: envíos de correo pendientes (`sends`) o seguimientos por vencer (`follow_ups`). */
+  async organizationsWithEmailWork(kind: 'sends' | 'follow_ups', now: Date): Promise<string[]> {
+    const rows = await this.prisma.client.$queryRaw<{ id: string }[]>`
+      SELECT organization_id AS id FROM app_organizations_with_email_work(${kind}, ${now})`;
+    return rows.map((r) => r.id);
+  }
+
+  /**
+   * E10: organización de lo que llega de afuera (correo recibido, aperturas, clics), por el token de
+   * una dirección de recepción o por el id de un mensaje. null si no existe o no está activa.
+   */
+  async resolveMailOrganization(ref: { token?: string; messageId?: string }): Promise<string | null> {
+    const rows = await this.prisma.client.$queryRaw<{ id: string | null }[]>`
+      SELECT app_resolve_mail_org(${ref.token ?? null}, ${ref.messageId ?? null}::uuid) AS id`;
+    return rows[0]?.id ?? null;
+  }
+
   async claimOutbox(limit: number, leaseSeconds: number): Promise<ClaimedEvent[]> {
     return this.prisma.client.$queryRaw`
       SELECT id, occurred_at AS "occurredAt", organization_id AS "organizationId", event_type AS "eventType"
         FROM app_outbox_claim(${limit}::int, ${leaseSeconds}::int)`;
+  }
+
+  async organizationsWithExpiredExports(now: Date): Promise<string[]> {
+    const rows = await this.prisma.client.$queryRaw<{ id: string }[]>`
+      SELECT id FROM app_organizations_with_expired_exports(${now})`;
+    return rows.map((r) => r.id);
   }
 
   /** D12: borra un lote de auditoría de más de 2 años (todas las organizaciones). */

@@ -1,6 +1,6 @@
 'use client';
 
-import type { DiscountRuleDto, DiscountScope } from '@crm/contracts';
+import type { DiscountRuleDto, DiscountScope, ProductRow } from '@crm/contracts';
 import {
   Badge,
   Button,
@@ -122,12 +122,15 @@ export function DiscountRules() {
   );
 }
 
-function ProductPicker({
+/** Producto o paquete del catálogo, con búsqueda. */
+export function ProductPicker({
   value,
   onChange,
+  onPick,
 }: {
   value: string | null;
   onChange: (v: string | null) => void;
+  onPick?: (product: ProductRow) => void;
 }) {
   const [q, setQ] = useState('');
   const search = useDebounced(q.trim());
@@ -136,15 +139,27 @@ function ProductPicker({
     { tab: 'bundles', status: 'all', ...(search ? { q: search } : {}) },
     20,
   );
-  const options = [
+  const rows = [
     ...(items.data?.pages.flatMap((x) => x.items) ?? []),
     ...(bundles.data?.pages.flatMap((x) => x.items) ?? []),
-  ].map((x) => ({ value: x.id, label: x.name, ...(x.code ? { hint: x.code } : {}) }));
+  ];
+  const options = rows.map((x) => ({
+    value: x.id,
+    label: x.name,
+    ...(x.code ? { hint: x.code } : {}),
+  }));
   return (
     <Combobox
       options={options}
       value={value}
-      onChange={onChange}
+      onChange={(id) => {
+        onChange(id);
+        const row = rows.find((x) => x.id === id);
+        if (row) {
+          knownNames.set(row.id, row.name);
+          onPick?.(row);
+        }
+      }}
       onSearch={setQ}
       loading={items.isFetching}
       {...(value

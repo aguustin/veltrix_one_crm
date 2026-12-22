@@ -348,7 +348,7 @@ Reglas aplicadas que el plan no detallaba:
 - Pronóstico básico (`/opportunities/forecast`): ganado, comprometido, ponderado y pipeline por mes/trimestre y responsable.
 - Vistas guardadas personales para oportunidades; pestaña Oportunidades en fichas de clientes; activación de creación de oportunidad en conversión de lead.
 
-**Estado: terminada, pendiente de aprobación (2026-12-17)**
+**Estado: aprobada el 2026-12-17**
 
 | Parte | Estado |
 |---|---|
@@ -402,7 +402,7 @@ Reglas aplicadas que el plan no detallaba:
 - Generación de PDF en el worker (Chromium), descarga y registro de envío manual (el envío por correo llega en E10).
 - Pestañas Propuestas en oportunidad y cliente.
 
-**Estado: terminada, pendiente de aprobación (2026-12-18)**
+**Estado: aprobada el 2026-12-18**
 
 | Parte | Estado |
 |---|---|
@@ -454,6 +454,68 @@ Reglas aplicadas que el plan no detallaba:
 - **Onboarding**: asistente del administrador, plantillas sectoriales (paquetes de configuración), datos de demostración eliminables, checklist en Inicio, ayuda contextual base y recorridos breves.
 - Endurecimiento: pruebas de rendimiento con dataset grande, revisión de seguridad, accesibilidad global, revisión de textos es/en.
 
+**Estado: aprobada el 2026-12-21**
+
+| Parte | Estado |
+|---|---|
+| Indicadores P1 (K01–K35, K44, K45) según su ficha, con las elecciones V03, V05, V10, V11 (24 h) y V12 (60 días) aprobadas en D11 | Hecho. Prueba de integración de consistencia: las cifras coinciden con los listados filtrados equivalentes |
+| Snapshots diarios de pipeline, caché e invalidación por eventos, leyenda de alcance, enlace a los registros de cada cifra | Hecho. La tarea de snapshot y el consumidor que invalida la caché no se ejercitaron de punta a punta |
+| Inicio por perfil (vendedor, supervisor, gerencia, administrador), período y comparativa, mostrar, ocultar y reordenar widgets | Hecho. Sin recorrido en el navegador |
+| Reportes P1: Resumen comercial, Pipeline y conversión, Rendimiento, Actividad, Pérdidas y descartes; exportación | Hecho. La descarga de la exportación de reportes a través del BFF no se probó |
+| Importación (asistente completo) de empresas, personas, leads, oportunidades y actividades; plantillas de mapeo; historial; deshacer en 7 días (D21) | Hecho. Prueba de integración de permisos, alcance y deshacer (sólo se quitan los registros que nadie tocó). 50.000 filas en 3 min 19 s (validar 24,6 s + importar 173,9 s), con 1.000 filas inválidas en el reporte de errores. XLSX, almacenamiento S3 real y antivirus no se ejercitaron |
+| Exportación con permisos `export` y `exports.large`, campos sensibles, límites y auditoría (D14) | Hecho. Prueba de integración |
+| Auditoría: pantalla con filtros, detalle de cambios, pestaña Historial, retención de 2 años (D12), eventos de seguridad (exportaciones grandes, eliminaciones masivas, denegaciones reiteradas) | Hecho. Prueba de integración de auditoría. No hay una prueba que recorra todo el catálogo de acciones (criterio de finalización pendiente) |
+| Onboarding: asistente del administrador, 5 plantillas sectoriales, datos de demostración, checklist en Inicio, recorridos por módulo, ayuda contextual | Hecho. Prueba de integración: aplicar una plantilla dos veces no duplica nada, y cargar y quitar la demostración deja la organización igual que antes, también con un registro real vinculado. Sin recorrido en el navegador |
+| F10 y F12 en E2E | **Pendiente**: el proyecto no tiene Playwright, sólo `scripts/smoke-e2e.mjs` |
+| D39 (step-up 2FA para exportaciones) | Documentado como dependencia de C01, que no existe todavía |
+
+Reglas aplicadas que el plan no detallaba:
+- Reportes:
+  - Una cifra cuenta lo que quien consulta puede ver de esa entidad y además requiere `reports.view`.
+  - El perfil de Inicio se deduce del rol `crm_admin` y del alcance de `reports.view`.
+  - `PipelineSnapshot` incluye equipo y tipo de negocio en su grano, para que los filtros funcionen en fechas pasadas ([modelo-datos.md](modelo-datos.md)).
+  - El snapshot del día D se toma en las primeras 6 horas de D+1; si no se toma, ese día queda sin dato histórico. K16 de períodos anteriores al primer snapshot muestra «sin dato histórico».
+  - Las cifras llevan a los registros filtrados por el responsable actual y en la zona horaria del usuario.
+  - Las cifras de propuestas llevan sólo a la pestaña correspondiente del listado.
+  - El filtro de equipo en actividades usa el equipo de la actividad.
+  - K20 cuenta lo vencido hace más de 24 h.
+  - K35 se mide desde que se pidió la aprobación.
+  - «Este año» es el año calendario y el trimestre es fiscal.
+  - Si un indicador no admite un filtro aplicado, muestra el valor vacío con la nota «no se puede filtrar por esto», en lugar de una cifra engañosa.
+  - Exportar un reporte queda auditado.
+  - El widget «leads sin asignar» no aplica, porque todo lead tiene responsable.
+- Importación:
+  - Hasta 50.000 filas, 25 MB y 200 columnas por archivo.
+  - Requiere el permiso de importar de la entidad, más el de crear para crear registros y el de editar para actualizarlos.
+  - Al actualizar registros, los contactos y las etiquetas sólo se agregan, y una celda vacía no borra el valor existente.
+  - Los leads convertidos o cerrados y las oportunidades cerradas no se pueden actualizar.
+  - Las oportunidades se importan sólo abiertas y las actividades sólo planificadas o completadas.
+  - Una etiqueta que no existe es un error de la fila. La etiqueta de la importación se crea si no existe.
+  - Deshacer requiere el permiso de eliminar y manda los registros a la papelera.
+  - El historial de importaciones muestra las propias o todas, según el permiso.
+  - Las filas y el archivo se borran a los 30 días; el registro de la importación y la auditoría se conservan.
+  - Si se mapea una columna de ID externo, queda guardada como `ExternalReference` del registro y sirve como clave de coincidencia en importaciones posteriores.
+  - Al exportar y volver a importar, se quita el apóstrofo que agrega la exportación, así que los datos no cambian.
+  - Rendimiento: las escrituras secundarias (auditoría, eventos, línea de tiempo) se acumulan y se guardan juntas por grupo de 20 filas, en 6 carriles. La medición de 3 min 19 s se hizo en Docker Desktop para Windows, que limita a unas 1.800 consultas por segundo dentro de transacciones. En producción debería ser más rápido, pero no se midió.
+- Exportación:
+  - Sin `exports.large`, hasta 5.000 filas (exportación inmediata). Con ese permiso, hasta 100.000 filas, generadas en segundo plano, y además queda un evento de seguridad.
+  - El enlace de descarga dura 24 horas y sólo lo usa quien pidió la exportación.
+  - Las exportaciones de leads y oportunidades no incluían campos personalizados; desde E8 los incluyen.
+  - En CSV, las celdas que empiezan con `=`, `+`, `-`, `@`, tabulación o retorno de carro llevan un apóstrofo delante, para que una planilla no las ejecute como fórmula.
+  - Las denegaciones reiteradas son 10 en 10 minutos.
+- Onboarding:
+  - Las plantillas sólo agregan: un embudo, valor de lista o campo que ya existe con la misma clave o el mismo nombre se omite. El embudo de la plantilla pasa a ser el predeterminado sólo si la organización no tiene oportunidades.
+  - La demostración requiere una moneda base, queda a nombre del administrador que la carga y usa el embudo de la plantilla si se aplicó una. Sus fechas se fechan hacia atrás; el historial de etapas queda con la fecha de carga, porque es inmodificable.
+  - Quitar la demostración se bloquea si un registro real depende de ella (por ejemplo, una oportunidad real sobre una empresa de demostración). Los vínculos de registros reales con la demostración se quitan, la auditoría se conserva y los archivos van a la papelera.
+  - El checklist tiene tareas distintas para el administrador y para quien vende, y se calcula a partir de los datos, no de marcas manuales.
+  - Cada recorrido se muestra una vez por usuario.
+  - En el primer ingreso, el administrador va al asistente hasta que lo termine u omita.
+
+Pendientes y deuda que quedan registrados:
+- La migración `20261221020000_e7_onboarding` se editó después de aplicarla en la base de desarrollo (se agregó un índice único, que también se creó a mano). `prisma migrate` puede avisar que la suma de verificación no coincide; en una base nueva se aplica bien.
+- La especificación OpenAPI no incluye todavía los módulos de E4–E6 (leads, oportunidades, propuestas, catálogo).
+- Algunos componentes anteriores usan el token `text-warn-ink`, que no existe en el sistema de diseño.
+
 **Dependencias.** E2–E6. **Bloqueante:** validación de las fichas de indicadores y de las elecciones V01–V12 (`D11`). Conviene hacerla durante E5–E6 (`R25`). También: `D12` (retención), `D14` (protección de exportaciones), `D21`, `D26`, `D39`, contratos C07 (IP y eventos de seguridad).
 
 **Resultado esperado.** **Lanzamiento P1**: una organización nueva se configura sola, importa su base desde Excel y opera el ciclo comercial completo con visibilidad gerencial.
@@ -482,6 +544,49 @@ Reglas aplicadas que el plan no detallaba:
 **Riesgos:** reglas obligatorias que rompen importaciones/automatizaciones (`R16`; regla: importación y automatizaciones reportan error de validación por fila/ejecución, no omiten la regla).
 **Deja preparado:** validación centralizada por transición, usada por automatizaciones (E11).
 
+**Estado: aprobada el 2026-12-22**
+
+| Parte | Estado |
+|---|---|
+| Campos obligatorios por estado de lead, etapa y tipo de oportunidad; pantalla Configuración → Campos obligatorios | Hecho. Prueba de integración: crear en una etapa, cambiar de etapa (el mismo pedido que usan el tablero y la ficha), acción masiva sin cambios a medias, vaciar un campo exigido, tipo renovación y estado de lead. La importación y la fecha de cierre masiva usan el mismo control, pero no tienen una prueba propia |
+| Formulario breve al quedar bloqueada una transición (tablero, ficha, ganar, perder, descartar, cambio de estado) y aviso en acciones masivas | Hecho. Sin recorrido en el navegador |
+| Formularios configurables del panel de atributos (empresas, personas, leads, oportunidades y cada tipo de oportunidad); Configuración → Formularios | Hecho. Sin recorrido en el navegador |
+| Creación rápida con los campos que exige el estado o la etapa inicial | Hecho |
+| Campos personalizados en leads y oportunidades: ficha, creación rápida, columnas, filtros, búsqueda, importación y exportación | Hecho |
+| Vistas de equipo y de organización, fijadas en la navegación, predeterminadas por rol; Configuración → Vistas compartidas | Hecho. Prueba de integración: una vista de equipo sólo la ven sus miembros y la publica su supervisor o quien tiene `settings.views.manage` |
+| Tablas agrupadas con cantidad por grupo y, en oportunidades, importe y ponderado en moneda base | Hecho en clientes, leads, oportunidades y actividades. Sin recorrido en el navegador |
+| Grupos O en filtros (listados, vistas, exportación, tablero y vista Pipeline) | Hecho |
+| Paquetes de sector después del onboarding: Configuración → Paquetes de sector | Hecho. Reutiliza las plantillas de E7, que sólo agregan |
+| Categorías y plantillas de actividades completas | Ya estaba completo desde E3 (todos los datos del modelo, pantalla de configuración y elección en el diálogo de actividad). No se agregó nada |
+
+Reglas aplicadas que el plan no detallaba:
+- Campos obligatorios:
+  - Se exigen al crear y al entrar en el estado, la etapa o el tipo, por cualquier camino. Mientras el registro siga ahí, esos campos no se pueden vaciar. Los registros que ya estaban no cambian hasta que se editan o se mueven.
+  - La comprobación se hace antes de escribir: una acción masiva no deja registros a medio cambiar. Los que fallan se informan aparte, con el motivo.
+  - Las etapas de ganada y perdida también exigen sus campos, porque ganar y perder pasan por el mismo cambio de etapa.
+  - Mover oportunidades por un cambio de configuración del administrador (archivar una etapa, cambiar de pipeline en bloque) no exige campos: no es una decisión comercial sobre esas oportunidades.
+  - Un campo sensible no puede ser obligatorio, porque quien no lo ve no podría completarlo.
+  - Al eliminar un campo personalizado se quitan sus exigencias.
+  - La importación informa el error en la fila (`R16`); no omite la regla.
+- Formularios:
+  - Sólo ordenan y agrupan el panel de atributos. No ocultan ningún campo: un campo personalizado nuevo, o uno que no se ubicó, va al final de la última sección.
+  - La creación rápida sigue la marca «creación rápida» de cada campo, más los campos que exige el estado o la etapa inicial.
+  - Sin configurar, se usa la disposición que tenía cada ficha. Un tipo de oportunidad sin disposición propia usa la general.
+- Vistas:
+  - Una vista de equipo la publica un supervisor de ese equipo o quien tiene `settings.views.manage`, y la ven sólo los miembros activos del equipo. Una vista de la organización requiere ese permiso.
+  - Sólo quien la publicó, un supervisor del equipo (en las de equipo) o quien tiene el permiso puede cambiarla o eliminarla. Los demás pueden usarla y fijarla.
+  - La vista predeterminada de un rol debe ser de la organización. Si deja de serlo, deja de ser predeterminada. Se aplica sólo al entrar al listado sin filtros ni vista en la dirección.
+  - Hasta 20 vistas fijadas por usuario.
+  - Para elegir las predeterminadas, `settings.views.manage` también permite ver la lista de roles.
+- Agrupación:
+  - Hasta 100 grupos, de más a menos registros, con «sin valor» al final. Las filas de cada grupo se cargan al abrirlo.
+  - Los totales de oportunidades siguen las reglas del tablero: las abiertas con la tasa de hoy y las cerradas con su importe congelado. Las que no tienen importe o tasa cuentan, pero no suman, y se indica cuántas son.
+- Filtros: un grupo O tiene de 2 a 10 condiciones y no se anida.
+
+Pendientes y deuda que quedan registrados:
+- La migración `20261222010000_e8_customization` se editó después de aplicarla en la base de desarrollo (se quitó la columna `quick_create` de `form_layout`); en esa base se quitó a mano y se actualizó la suma de verificación.
+- La OpenAPI incluye las rutas de E8, pero sigue sin los módulos de E4–E6.
+
 ### E9 — Ciclo de vida y renovaciones
 
 **Objetivo.** Gestionar clientes después de la venta: servicios, vencimientos, renovaciones, expansión y salud.
@@ -491,6 +596,52 @@ Reglas aplicadas que el plan no detallaba:
 **Criterios:** F08 y F09 en E2E; recálculo de salud diario e inmediato ante eventos relevantes; historial de renovaciones con variación de importe.
 **Riesgos:** reglas de salud percibidas como arbitrarias (`R17`; mitigación: explicación visible y override manual).
 **Deja preparado:** eventos de servicio para automatizaciones y para integración con Commerce/Desk.
+
+**Estado: terminada y aprobada (2026-12-22)**
+
+| Parte | Estado |
+|---|---|
+| Modelo: servicios, períodos, renovaciones, reglas de salud e historial de salud, con RLS | Hecho. Migración `20261222020000_e9_lifecycle`, probada en contenedor. Prueba de aislamiento entre organizaciones |
+| Módulo Servicios y renovaciones (`/renewals`): Próximas renovaciones (30/60/90 días y vencidas), Servicios contratados (estado, cliente, producto, responsable, búsqueda) e Historial con variación de importe | Hecho. Sin recorrido en el navegador |
+| Ficha del servicio (`/renewals/services/:id`): resumen, períodos, renovaciones, auditoría; editar, dar de baja, papelera | Hecho. Sin recorrido en el navegador |
+| F08: registrar servicios al ganar (diálogo de ganar) y al aceptar una propuesta que marca ganada, precargados con las líneas recurrentes; alta manual desde el listado o la ficha del cliente | Hecho. Prueba de integración del registro desde un cierre ganado, con alcance por responsable |
+| Avisos de vencimiento (`renewal_due`, en la app y por correo) según los días de aviso de cada servicio | Hecho. Prueba de integración |
+| F09: iniciar renovación (oportunidad de tipo renovación en el pipeline configurado) o renovación directa; ganar renueva, perder deja no renovado | Hecho. Prueba de integración: importe del período nuevo, variación y bloqueo de reapertura |
+| Renovación automática informativa: registra el período siguiente, avisa al responsable y se puede deshacer marcando no renovado | Hecho. Prueba de integración |
+| No renovado y baja, con motivo de lista | Hecho |
+| Upselling y cross-selling desde la ficha del servicio y la pestaña Servicios del cliente | Hecho |
+| Salud del cliente (`D04`): cálculo diario y ante actividades, oportunidades y servicios; explicación; ajuste manual con motivo; Configuración → Renovaciones y salud | Hecho. Prueba de integración del cálculo, el ajuste manual y el historial |
+| Regla automática cliente / ex cliente | Hecho. Prueba de integración de ida y vuelta, auditada |
+| Inicio: widget Renovaciones. Reportes: sección Renovaciones y salud (K39–K43) | Hecho. Sin prueba propia |
+| Papelera, fusión y purga de clientes con servicios | Hecho |
+
+Reglas aplicadas que el plan no detallaba:
+- Servicios y períodos:
+  - El importe recurrente es por cada cobro de la repetición. El importe del período es el recurrente por la cantidad de cobros que entran en la duración. Un pago único o un servicio sin duración usa el importe recurrente.
+  - Sin duración ni fin, el servicio es indefinido y no tiene renovaciones. La renovación automática exige duración.
+  - El estado `renewed` del modelo no se usa: un servicio renovado sigue activo con un período nuevo. Estados: activo, por vencer (dentro de los días de aviso), vencido (pasó el fin sin decidir), no renovado y dado de baja.
+  - Un servicio no renovado sigue vigente hasta el fin del período pagado.
+  - Editar el importe o el fin corrige el período en curso mientras su renovación no esté decidida.
+  - Los servicios no tienen campos personalizados ni última/próxima actividad propias: la interacción se mide en el cliente.
+- Renovaciones:
+  - La oportunidad de renovación nace con el importe del período que vence. Al ganarla, el período nuevo toma el importe final, con la tasa congelada al cerrar (`D09`).
+  - Perder la oportunidad deja el servicio no renovado con el motivo de pérdida.
+  - Una oportunidad cuya renovación ya se decidió no se puede reabrir. Si se envía a la papelera, la renovación vuelve a pendiente.
+  - La renovación directa usa, por defecto, la misma duración e importe.
+  - Una renovación automática se deshace sólo mientras el período siguiente no esté en gestión.
+- Salud y estado del cliente:
+  - La salud es sólo de clientes. Si se cumplen varias reglas, gana En riesgo. El ajuste manual queda hasta volver al cálculo, y se muestra qué diría el cálculo.
+  - Ex cliente: tuvo servicios, ninguno vigente y ninguna venta ganada en el plazo de Activo. Vuelve a cliente con un servicio nuevo o una venta ganada. Queda en la auditoría con la regla que lo cambió.
+  - Un cliente con servicios vigentes no se puede enviar a la papelera.
+  - La fusión mueve los servicios al registro que queda (y los devuelve al deshacerla); la purga de clientes borra sus servicios.
+- Reportes:
+  - En Inicio, gerencia ve K39 del trimestre según el inicio del año fiscal y K41. Vendedores y supervisores ven K40 y los próximos vencimientos a 30 días.
+  - La tasa de churn queda fuera: no tiene ficha de indicador aprobada.
+- Integración (`Deja preparado`): los cambios de servicios, renovaciones y salud se publican como eventos de dominio en el outbox (alta, cambio, baja, papelera, cambio de estado, renovado, no renovado, renovación iniciada, renovación por vencer, cambio de salud). Su uso por Commerce y Desk es una dependencia de la plataforma: no hay contrato definido para consumirlos.
+
+Pendientes y deuda que quedan registrados:
+- La migración de E9 no se aplicó en la base de desarrollo, que no estaba levantada. Sólo se probó en contenedor.
+- No se probaron en el navegador los recorridos F08 y F09. El criterio pide E2E y sólo hay pruebas de integración de la API.
 
 ### E10 — Centro de comunicación
 

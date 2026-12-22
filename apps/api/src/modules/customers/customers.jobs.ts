@@ -1,5 +1,11 @@
 import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
-import { DomainEventType, ErrorCode, type SearchResult, type TrashItem } from '@crm/contracts';
+import {
+  DomainEventType,
+  ErrorCode,
+  PARTY_FIELD_ENTITIES,
+  type SearchResult,
+  type TrashItem,
+} from '@crm/contracts';
 import { type DomainEvent, Prisma } from '@crm/db';
 import type { Clock } from '@crm/shared';
 import type { Job } from 'bullmq';
@@ -157,7 +163,7 @@ export class CustomersJobs implements OnModuleInit {
   private async index(tx: Tx, ids: string[]): Promise<void> {
     const unique = [...new Set(ids)];
     if (unique.length === 0) return;
-    const definitions = await this.fields.definitions(tx);
+    const definitions = await this.fields.definitions(tx, PARTY_FIELD_ENTITIES);
     const rows = await tx.party.findMany({
       where: { id: { in: unique }, deletedAt: null },
       include: {
@@ -371,6 +377,8 @@ export class CustomersJobs implements OnModuleInit {
     await tx.mergeRecord.deleteMany({
       where: { OR: [{ survivorId: { in: ids } }, { mergedId: { in: ids } }] },
     });
+    // Sus servicios contratados, con sus períodos y renovaciones (E9).
+    await tx.contractedService.deleteMany({ where: { partyId: { in: ids } } });
     // Sus oportunidades se van con el cliente (E5). Las de otros pierden el contacto purgado.
     const opportunityIds = (
       await tx.opportunity.findMany({ where: { partyId: { in: ids } }, select: { id: true } })

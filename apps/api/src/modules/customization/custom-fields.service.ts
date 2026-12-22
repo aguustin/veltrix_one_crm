@@ -15,6 +15,7 @@ import { isUuid, newId, normalizeText } from '@crm/shared';
 import { z } from 'zod';
 import { requestContext } from '../../core/context/request-context';
 import { currentOrganizationId, type Tx } from '../../core/db/prisma.service';
+import { writeBatch } from '../../core/db/write-batch';
 import { TenantDb } from '../../core/db/tenant-db';
 import { AppError } from '../../core/errors/app-error';
 import { Outbox } from '../../core/outbox/outbox';
@@ -56,12 +57,31 @@ export class CustomFieldsService {
   ) {}
 
   // ── Definiciones ─────────────────────────────────────────────
-  async definitions(tx: Tx, entityType?: FieldEntity): Promise<CustomFieldDto[]> {
-    const rows = await tx.customFieldDefinition.findMany({
-      where: { ...(entityType ? { entityType } : {}) },
-      orderBy: [{ sort: 'asc' }, { id: 'asc' }],
-    });
-    return rows.map(toCustomField);
+  async definitions(
+    tx: Tx,
+    entityType?: FieldEntity | readonly FieldEntity[],
+  ): Promise<CustomFieldDto[]> {
+    const types = entityType === undefined ? undefined : [entityType].flat();
+    const read = async () =>
+      (
+        await tx.customFieldDefinition.findMany({
+          where: { ...(types ? { entityType: { in: types } } : {}) },
+          orderBy: [{ sort: 'asc' }, { id: 'asc' }],
+        })
+      ).map(toCustomField);
+    const batch = writeBatch.current();
+    return batch ? batch.remember(`fields:${types?.join(',') ?? '*'}`, read) : read();
+  }
+
+  /** Campos por los que puede filtrar quien consulta. */
+  async filterable(
+    tx: Tx,
+    entityType: FieldEntity | readonly FieldEntity[],
+    seesSensitive: boolean,
+  ): Promise<CustomFieldDto[]> {
+    return (await this.definitions(tx, entityType)).filter(
+      (d) => d.isFilterable && !d.archived && (seesSensitive || !d.isSensitive),
+    );
   }
 
   list(entityType: FieldEntity): Promise<{ items: CustomFieldDto[] }> {
@@ -180,6 +200,10 @@ export class CustomFieldsService {
         throw new AppError(ErrorCode.conflict, undefined, [{ path: 'id', code: 'in_use' }]);
       }
       await tx.customFieldDefinition.delete({ where: { id } });
+      // Sin el campo, las reglas que lo exigían no tienen sentido.
+      await tx.fieldRequirement.deleteMany({
+        where: { entityType, fieldRef: `cf:${field.key}` },
+      });
       await this.record(tx, 'custom_field.deleted', id, { key: { from: field.key, to: null } });
     });
   }
@@ -377,10 +401,17 @@ export class CustomFieldsService {
         : Prisma.sql`AND (custom_fields->>${field.key} = ${optionId}
             OR jsonb_exists(CASE WHEN jsonb_typeof(custom_fields->${field.key}) = 'array'
                                  THEN custom_fields->${field.key} ELSE '[]' END, ${optionId}))`;
-    const [row] = await tx.$queryRaw<{ n: number }[]>`
-      SELECT count(*)::int AS n FROM party
-       WHERE kind = ${field.entityType}::party_kind
-         AND jsonb_exists(custom_fields, ${field.key}) ${option}`;
+    const query =
+      field.entityType === 'lead'
+        ? Prisma.sql`SELECT count(*)::int AS n FROM lead
+            WHERE jsonb_exists(custom_fields, ${field.key}) ${option}`
+        : field.entityType === 'opportunity'
+          ? Prisma.sql`SELECT count(*)::int AS n FROM opportunity
+              WHERE jsonb_exists(custom_fields, ${field.key}) ${option}`
+          : Prisma.sql`SELECT count(*)::int AS n FROM party
+              WHERE kind = ${field.entityType}::party_kind
+                AND jsonb_exists(custom_fields, ${field.key}) ${option}`;
+    const [row] = await tx.$queryRaw<{ n: number }[]>(query);
     return row?.n ?? 0;
   }
 

@@ -25,6 +25,10 @@ export interface UiLabels {
   discard: string;
   keepEditing: string;
   addFilter: string;
+  /** Une las alternativas de un grupo: "A o B". */
+  or: string;
+  /** Agrega otra alternativa al filtro. */
+  addAlternative: (filter: string) => string;
   apply: string;
   notifications: string;
   editCell: (column: string) => string;

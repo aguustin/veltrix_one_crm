@@ -9,6 +9,7 @@ import { useSession } from '@/components/session';
 import { ActivityList } from './list';
 import { MyDayView } from './my-day';
 import { useActivityUi } from './ui-context';
+import { HelpButton } from '@/components/help/help';
 
 // El calendario es la parte más pesada: se descarga sólo al abrirlo.
 const CalendarView = dynamic(() => import('./calendar').then((m) => m.CalendarView), {
@@ -29,6 +30,7 @@ export function ActivitiesPage() {
   return (
     <>
       <PageHeader
+        help={<HelpButton />}
         title={t('title')}
         actions={
           can('activities.create') ? (

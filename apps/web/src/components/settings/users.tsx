@@ -200,7 +200,13 @@ export function UsersPage() {
   );
 }
 
-function AssignRoleDialog({ member, onClose }: { member: AccessMemberDto; onClose: () => void }) {
+export function AssignRoleDialog({
+  member,
+  onClose,
+}: {
+  member: AccessMemberDto;
+  onClose: () => void;
+}) {
   const t = useTranslations();
   const label = useLabel();
   const queryClient = useQueryClient();

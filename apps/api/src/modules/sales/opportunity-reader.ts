@@ -9,8 +9,11 @@ import type {
 import type { Prisma } from '@crm/db';
 import type { Tx } from '../../core/db/prisma.service';
 import type { AccessContext } from '../access/access.service';
+import { isWithinScope } from '../access/evaluate';
 import { mainEmail, mainPhone } from '../customers/customer-reader';
 import { PartyAccess } from '../customers/party-access';
+import { CustomFieldsService } from '../customization/custom-fields.service';
+import { customRefs, referencedIds } from '../customization/custom-refs';
 import { LookupsService } from '../customization/lookups.service';
 import type { RateTable } from './money';
 import { OpportunityAccess } from './opportunity-access';
@@ -42,6 +45,7 @@ export class OpportunityReader {
     private readonly access: OpportunityAccess,
     private readonly parties: PartyAccess,
     private readonly lookups: LookupsService,
+    private readonly fields: CustomFieldsService,
   ) {}
 
   /** `rates`: tasas de hoy, para valuar las abiertas. Las cerradas usan su importe congelado. */
@@ -51,18 +55,22 @@ export class OpportunityReader {
     items: OpportunityWithRelations[],
     rates: RateTable,
   ): Promise<OpportunityRow[]> {
+    const definitions = await this.fields.definitions(tx, 'opportunity');
+    const seesSensitive = this.access.has(ctx, 'fields.sensitive.view');
+    const values = items.map((o) =>
+      this.fields.visible(definitions, o.customFields, seesSensitive),
+    );
     const [members, parties] = await Promise.all([
-      this.lookups.memberRefs(
-        tx,
-        items.map((o) => o.ownerId),
-      ),
-      this.parties.refs(
-        tx,
-        ctx,
-        items.flatMap((o) => [o.partyId, o.primaryContactId]),
-      ),
+      this.lookups.memberRefs(tx, [
+        ...items.map((o) => o.ownerId),
+        ...referencedIds(definitions, values, 'member'),
+      ]),
+      this.parties.refs(tx, ctx, [
+        ...items.flatMap((o) => [o.partyId, o.primaryContactId]),
+        ...referencedIds(definitions, values, 'record_ref'),
+      ]),
     ]);
-    return items.map((o) => {
+    return items.map((o, i) => {
       const open = o.status === 'open';
       const valuation = open
         ? rates.value(o.amount, o.currency)
@@ -99,6 +107,8 @@ export class OpportunityReader {
         owner: members.get(o.ownerId) as MemberRef,
         team: o.team,
         tagIds: o.tags.map((t) => t.tagId),
+        customFields: values[i] ?? {},
+        customRefs: customRefs(definitions, values[i] ?? {}, members, parties),
         stageEnteredAt: o.stageEnteredAt.toISOString(),
         isStalled: o.isStalled,
         stalledSince: iso(o.stalledSince),
@@ -183,6 +193,7 @@ export class OpportunityReader {
       })),
       createdBy: people.get(o.createdBy ?? '') ?? null,
       contactWarning: related === 0,
+      renewal: await this.renewalOf(tx, ctx, o.renewalId),
       can: {
         // Una oportunidad cerrada sólo se reabre; sus notas y actividades siguen disponibles.
         edit: open && can('opportunities.edit'),
@@ -191,6 +202,30 @@ export class OpportunityReader {
         editProbability: open && can('opportunities.edit_probability'),
         reopen: !open && can('opportunities.reopen'),
       },
+    };
+  }
+
+  /** E9: el servicio cuya renovación gestiona, si quien consulta puede ver servicios. */
+  private async renewalOf(
+    tx: Tx,
+    ctx: AccessContext,
+    renewalId: string | null,
+  ): Promise<OpportunityDto['renewal']> {
+    if (!renewalId || ctx.permissions['services.view'].scope === 'none') return null;
+    const r = await tx.renewal.findFirst({ where: { id: renewalId } });
+    if (!r) return null;
+    const service = await tx.contractedService.findFirst({
+      where: { id: r.contractedServiceId, deletedAt: null },
+      select: { id: true, name: true, ownerId: true, teamId: true },
+    });
+    if (!service || !isWithinScope(ctx.permissions['services.view'].scope, ctx, service)) {
+      return null;
+    }
+    return {
+      id: r.id,
+      serviceId: service.id,
+      serviceName: service.name,
+      dueDate: r.dueDate.toISOString().slice(0, 10),
     };
   }
 }

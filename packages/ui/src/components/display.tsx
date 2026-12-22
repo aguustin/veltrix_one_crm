@@ -236,17 +236,23 @@ export function PageHeader({
   description,
   breadcrumbs,
   actions,
+  help,
 }: {
   title: ReactNode;
   description?: ReactNode;
   breadcrumbs?: ReactNode;
   actions?: ReactNode;
+  /** Botón de ayuda contextual (?) junto al título. */
+  help?: ReactNode;
 }) {
   return (
     <header className="mb-4 flex flex-wrap items-start gap-x-4 gap-y-2">
       <div className="min-w-0 flex-1 basis-64">
         {breadcrumbs}
-        <h1 className="text-lg font-semibold">{title}</h1>
+        <div className="flex items-center gap-1">
+          <h1 className="text-lg font-semibold">{title}</h1>
+          {help}
+        </div>
         {description ? <p className="text-ink-2 text-sm">{description}</p> : null}
       </div>
       {actions ? <div className="flex flex-wrap gap-2">{actions}</div> : null}

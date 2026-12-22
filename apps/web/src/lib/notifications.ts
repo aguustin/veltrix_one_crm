@@ -10,6 +10,7 @@ import { toast } from '@crm/ui';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
+import { useFormat } from './use-format';
 import { useCallback, useEffect, useRef } from 'react';
 import { api } from './client-api';
 import { useErrors } from './use-errors';
@@ -52,7 +53,9 @@ export function notificationHref(n: NotificationDto): string | null {
       ? '/customers'
       : n.type === 'opportunity_stalled'
         ? '/opportunities?tab=stalled'
-        : '/activities?mode=list&tab=mine';
+        : n.type === 'renewal_due'
+          ? '/renewals'
+          : '/activities?mode=list&tab=mine';
   if (!n.subject) return null;
   switch (n.subject.kind) {
     case 'customer':
@@ -63,6 +66,10 @@ export function notificationHref(n: NotificationDto): string | null {
       return `/opportunities/${n.subject.opportunity.id}`;
     case 'proposal':
       return `/proposals/${n.subject.proposal.id}`;
+    case 'import':
+      return `/settings/imports/${n.subject.id}`;
+    case 'service':
+      return `/renewals/services/${n.subject.id}`;
     default:
       return `/activities/${n.subject.id}`;
   }
@@ -70,6 +77,11 @@ export function notificationHref(n: NotificationDto): string | null {
 
 export function useNotificationText() {
   const t = useTranslations('notifications');
+  const format = useFormat();
+  const day = useCallback(
+    (v: unknown) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? format.day(v) : ''),
+    [format],
+  );
   return useCallback(
     (n: NotificationDto): string => {
       const { subject } = n;
@@ -89,11 +101,17 @@ export function useNotificationText() {
                 ? subject.opportunity.name
                 : subject.kind === 'proposal'
                   ? `${subject.proposal.number} · ${subject.proposal.title}`
-                  : subject.title,
+                  : subject.kind === 'import'
+                    ? subject.filename
+                    : subject.kind === 'service'
+                      ? `${subject.name} · ${subject.customer.name}`
+                      : subject.title,
         count: n.count,
+        // Renovaciones (E9): vencimiento o fin del nuevo período.
+        date: day(n.params.dueDate ?? n.params.endDate),
       });
     },
-    [t],
+    [t, day],
   );
 }
 

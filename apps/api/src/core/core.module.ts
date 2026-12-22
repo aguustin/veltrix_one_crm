@@ -16,6 +16,7 @@ import { QueueService } from './queue/queue.service';
 import { Scheduler } from './queue/scheduler';
 import { RealtimeModule } from './realtime/realtime';
 import { RedisModule } from './redis/redis.module';
+import { SecurityEvents } from './security/security-events';
 
 /** Infraestructura transversal compartida por los entrypoints HTTP y worker. */
 @Global()
@@ -26,6 +27,7 @@ import { RedisModule } from './redis/redis.module';
     { provide: ErrorReporter, useClass: LogErrorReporter },
     { provide: APP_FILTER, useClass: ProblemDetailsFilter },
     DenialHub,
+    SecurityEvents,
     Outbox,
     ConsumerRegistry,
     EventConsumerRunner,
@@ -36,6 +38,7 @@ import { RedisModule } from './redis/redis.module';
   exports: [
     clockProvider,
     DenialHub,
+    SecurityEvents,
     ErrorReporter,
     Outbox,
     ConsumerRegistry,

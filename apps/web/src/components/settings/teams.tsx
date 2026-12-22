@@ -142,7 +142,7 @@ export function TeamsPage() {
   );
 }
 
-function CreateTeamDialog({
+export function CreateTeamDialog({
   onClose,
   onCreated,
 }: {

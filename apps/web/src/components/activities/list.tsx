@@ -2,12 +2,15 @@
 
 import {
   ACTIVITY_FILTERS,
+  GROUP_FIELDS,
   type ActivityTab,
   type ActivityPriority,
   type ActivityRow,
   type ActivityStatus,
   type ActivityType,
+  isFilterGroup,
   type FilterCondition,
+  type FilterItem,
   type ListKey,
   type Sort,
 } from '@crm/contracts';
@@ -21,12 +24,16 @@ import {
   Segmented,
   type ColumnDef,
   type FilterFieldDef,
+  type TableColumn,
 } from '@crm/ui';
 import { CalendarDays, SearchX } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Member, When } from '@/components/customers/bits';
+import { GroupBySelect, GroupedTable, groupFilter } from '@/components/grouped-table';
 import { OwnerFacet, useFilterTools } from '@/components/customers/filters';
+import { ExportButton } from '@/components/export-button';
+import { ImportLink } from '@/components/imports/new';
 import { LoadError } from '@/components/load-error';
 import { SavedViews } from '@/components/saved-views';
 import { useActivities } from '@/lib/activities';
@@ -66,7 +73,8 @@ const STATUSES: ActivityStatus[] = ['planned', 'completed', 'cancelled'];
 const PRIORITIES: ActivityPriority[] = ['high', 'normal', 'low'];
 
 const FACETS = ['type', 'status', 'ownerId'];
-const isFacet = (c: FilterCondition) => c.op === 'eq' && FACETS.includes(c.field);
+const isFacet = (c: FilterItem): c is FilterCondition =>
+  !isFilterGroup(c) && c.op === 'eq' && FACETS.includes(c.field);
 
 export function ActivityList() {
   const t = useTranslations('activities');
@@ -86,7 +94,9 @@ export function ActivityList() {
     () => ({ tab, filters, sort, ...(q.trim() ? { q: q.trim() } : {}) }),
     [tab, filters, sort, q],
   );
-  const activities = useActivities(query);
+  const fields = useFilterFields();
+  const groupBy = GROUP_FIELDS.activities.find((f) => f === state.groupBy) ?? null;
+  const activities = useActivities(query, 50, groupBy === null);
   const pages = activities.data?.pages;
   const rows = useMemo(() => pages?.flatMap((p) => p.items) ?? [], [pages]);
   const columns = useColumns();
@@ -107,10 +117,38 @@ export function ActivityList() {
           config={state.config}
           onApply={state.applyView}
         />
+        <GroupBySelect
+          fields={GROUP_FIELDS.activities.map((f) => ({
+            value: f,
+            label: fields.find((x) => x.field === f)?.label ?? f,
+          }))}
+          value={groupBy}
+          onChange={(v) => set({ group: v })}
+        />
+        <ImportLink entity="activities" />
+        <ExportButton entity="activities" query={query} visible={state.columns.map((c) => c.id)} />
       </div>
       <Filters q={text} onSearch={setText} filters={filters} onChange={state.setFilters} />
       {activities.error && !activities.data ? (
         <LoadError error={activities.error} retry={activities.refetch} />
+      ) : groupBy ? (
+        <GroupedTable
+          path="activities"
+          query={{ tab, filters, ...(q.trim() ? { q: q.trim() } : {}) }}
+          groupBy={groupBy}
+          field={fields.find((f) => f.field === groupBy)}
+        >
+          {(key) => (
+            <ActivityGroupRows
+              query={{ ...query, filters: [...filters, groupFilter(groupBy, key)] }}
+              columns={columns}
+              view={state.columns}
+              onViewChange={state.setColumns}
+              onSortChange={(next) => state.setSort(next)}
+              onOpen={(id) => ui.open(id)}
+            />
+          )}
+        </GroupedTable>
       ) : (
         <DataTable<ActivityRow>
           caption={t('title')}
@@ -162,6 +200,45 @@ export function ActivityList() {
         />
       )}
     </div>
+  );
+}
+
+/** Filas de un grupo de la tabla agrupada. */
+function ActivityGroupRows({
+  query,
+  columns,
+  view,
+  onViewChange,
+  onSortChange,
+  onOpen,
+}: {
+  query: Parameters<typeof useActivities>[0];
+  columns: ColumnDef<ActivityRow>[];
+  view: TableColumn[];
+  onViewChange: (view: TableColumn[]) => void;
+  onSortChange: (sort: Sort[]) => void;
+  onOpen: (id: string) => void;
+}) {
+  const t = useTranslations('activities');
+  const list = useActivities(query);
+  const rows = useMemo(() => list.data?.pages.flatMap((p) => p.items) ?? [], [list.data]);
+  return (
+    <DataTable<ActivityRow>
+      caption={t('title')}
+      columns={columns}
+      data={rows}
+      getRowId={(r) => r.id}
+      loading={list.isPending}
+      view={view}
+      onViewChange={onViewChange}
+      sort={query.sort}
+      onSortChange={(next) => onSortChange(next as Sort[])}
+      onRowClick={(r) => onOpen(r.id)}
+      hasMore={list.hasNextPage}
+      loadingMore={list.isFetchingNextPage}
+      onLoadMore={() => void list.fetchNextPage()}
+      empty={null}
+    />
   );
 }
 
@@ -241,8 +318,8 @@ function Filters({
 }: {
   q: string;
   onSearch: (q: string) => void;
-  filters: FilterCondition[];
-  onChange: (filters: FilterCondition[]) => void;
+  filters: FilterItem[];
+  onChange: (filters: FilterItem[]) => void;
 }) {
   const t = useTranslations();
   const fields = useFilterFields();
@@ -261,7 +338,7 @@ function Filters({
       searchLabel={t('activities.search')}
       fields={fields}
       conditions={filters.filter((c) => !isFacet(c))}
-      onChange={(next) => onChange([...facets, ...(next as FilterCondition[])])}
+      onChange={(next) => onChange([...facets, ...(next as FilterItem[])])}
       labels={{
         field: t('filters.field'),
         operator: t('filters.operator'),

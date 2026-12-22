@@ -60,9 +60,10 @@ export class AccessController {
     return this.admin.recoverAdmin(body.memberId);
   }
 
-  // Quien asigna roles necesita verlos, y quien los edita necesita elegir usuarios.
+  // Quien asigna roles necesita verlos, y quien los edita necesita elegir usuarios. Las vistas
+  // predeterminadas son por rol (E8).
   @Get('roles')
-  @RequirePermission('users_teams.manage', 'roles.manage')
+  @RequirePermission('users_teams.manage', 'roles.manage', 'settings.views.manage')
   roles() {
     return this.admin.listRoles();
   }

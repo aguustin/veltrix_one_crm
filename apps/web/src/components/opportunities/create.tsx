@@ -6,7 +6,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
-import { CustomerSelect, MemberSelect } from '@/components/customers/pickers';
+import { CustomFieldInputs, useCustomFields } from '@/components/customers/custom-fields';
+import { CustomerSelect, ListSelect, MemberSelect } from '@/components/customers/pickers';
 import { useSession } from '@/components/session';
 import { api } from '@/lib/client-api';
 import { knownNames, refreshCustomers, useLookups } from '@/lib/customers';
@@ -16,6 +17,7 @@ import {
   refreshOpportunities,
   usePipelines,
 } from '@/lib/opportunities';
+import { customRef, requiredRefs, useRequirements } from '@/lib/requirements';
 import { useFormErrors } from '@/lib/use-form-errors';
 import { useLabel } from '@/lib/use-label';
 import { DEAL_TYPES } from './bits';
@@ -50,10 +52,15 @@ export function CurrencySelect({
 export function CreateOpportunityDialog({
   party,
   defaultPipelineId,
+  defaultDealType = 'new_business',
+  defaultName = '',
   onClose,
 }: {
   party?: { id: string; name: string };
   defaultPipelineId?: string;
+  /** Upselling o cross-selling desde un servicio contratado (E9). */
+  defaultDealType?: CreateOpportunity['dealType'];
+  defaultName?: string;
   onClose: () => void;
 }) {
   const t = useTranslations();
@@ -67,17 +74,28 @@ export function CreateOpportunityDialog({
     pipelines.find((p) => p.id === defaultPipelineId) ??
     pipelines.find((p) => p.isDefault) ??
     pipelines[0];
-  const [name, setName] = useState('');
+  const [name, setName] = useState(defaultName);
   const [partyId, setPartyId] = useState<string | null>(party?.id ?? null);
   const [pipelineId, setPipelineId] = useState(initialPipeline?.id ?? '');
   const [stageId, setStageId] = useState(openStages(initialPipeline)[0]?.id ?? '');
-  const [dealType, setDealType] = useState<CreateOpportunity['dealType']>('new_business');
+  const [dealType, setDealType] = useState<CreateOpportunity['dealType']>(defaultDealType);
   const [amount, setAmount] = useState('');
   const [currency, setCurrency] = useState(me.organization.baseCurrency ?? '');
   const [expectedCloseDate, setExpectedCloseDate] = useState('');
   const [ownerId, setOwnerId] = useState(me.member.id);
+  const [primaryContactId, setPrimaryContactId] = useState<string | null>(null);
+  const [sourceId, setSourceId] = useState<string | null>(null);
+  const [customValues, setCustomValues] = useState<Record<string, unknown>>({});
   const pipeline = pipelines.find((p) => p.id === pipelineId);
   const stages = openStages(pipeline);
+  // Lo que exigen la etapa inicial y el tipo elegidos (E8).
+  const required = requiredRefs(useRequirements().data, 'opportunity', [
+    { condition: 'stage', value: stageId },
+    { condition: 'deal_type', value: dealType },
+  ]);
+  const customFields = useCustomFields('opportunity')
+    .filter((f) => f.showInQuickCreate || f.isRequired || required.has(customRef(f.key)))
+    .map((f) => (required.has(customRef(f.key)) ? { ...f, isRequired: true } : f));
 
   const create = useMutation({
     mutationFn: () => {
@@ -91,6 +109,9 @@ export function CreateOpportunityDialog({
         ...(amount.trim() ? { amount: amount.trim().replace(',', '.'), currency } : {}),
         ...(expectedCloseDate ? { expectedCloseDate } : {}),
         ...(ownerId !== me.member.id ? { ownerId } : {}),
+        ...(primaryContactId ? { primaryContactId } : {}),
+        ...(sourceId ? { sourceId } : {}),
+        ...(Object.keys(customValues).length > 0 ? { customFields: customValues } : {}),
       };
       return api<OpportunityDto>('opportunities', { method: 'POST', body });
     },
@@ -176,7 +197,11 @@ export function CreateOpportunityDialog({
               ))}
             </Select>
           </Field>
-          <Field label={t('opportunities.fields.amount')} error={errors.errorOf('amount')}>
+          <Field
+            label={t('opportunities.fields.amount')}
+            required={required.has('amount')}
+            error={errors.errorOf('amount')}
+          >
             <span className="flex gap-2">
               <Input
                 inputMode="decimal"
@@ -194,6 +219,7 @@ export function CreateOpportunityDialog({
           </Field>
           <Field
             label={t('opportunities.fields.expectedCloseDate')}
+            required={required.has('expectedCloseDate')}
             error={errors.errorOf('expectedCloseDate')}
           >
             <Input
@@ -225,7 +251,35 @@ export function CreateOpportunityDialog({
               />
             </Field>
           ) : null}
+          {required.has('primaryContactId') ? (
+            <Field
+              label={t('opportunities.fields.primaryContact')}
+              required
+              error={errors.errorOf('primaryContactId')}
+            >
+              <CustomerSelect
+                kind="person"
+                value={primaryContactId}
+                onChange={setPrimaryContactId}
+              />
+            </Field>
+          ) : null}
+          {required.has('sourceId') ? (
+            <Field
+              label={t('opportunities.columns.sourceId')}
+              required
+              error={errors.errorOf('sourceId')}
+            >
+              <ListSelect list="lead_source" value={sourceId} onChange={setSourceId} />
+            </Field>
+          ) : null}
         </div>
+        <CustomFieldInputs
+          fields={customFields}
+          values={customValues}
+          onChange={setCustomValues}
+          errorOf={errors.errorOf}
+        />
         <button type="submit" hidden />
       </form>
     </Dialog>

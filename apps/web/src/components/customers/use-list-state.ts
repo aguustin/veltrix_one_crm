@@ -1,4 +1,4 @@
-import { FILTER_ME, type FilterCondition, type Sort } from '@crm/contracts';
+import { FILTER_ME, type FilterItem, type Sort } from '@crm/contracts';
 import type { ListQuery } from '@/lib/customers';
 import type { ListOptions } from '@/lib/use-list-state';
 
@@ -22,7 +22,7 @@ export const CUSTOMER_LIST: ListOptions<ListTab> = {
 };
 
 /** La pestaña se traduce en condiciones; "Mis clientes" son los que tengo a cargo y ya compraron. */
-export function toQuery(tab: ListTab, q: string, filters: FilterCondition[], sort: Sort[]) {
+export function toQuery(tab: ListTab, q: string, filters: FilterItem[], sort: Sort[]) {
   const query: ListQuery = {
     filters: [
       ...filters,

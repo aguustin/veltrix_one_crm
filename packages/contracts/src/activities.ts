@@ -4,7 +4,7 @@ import { CustomerRefSchema } from './customers';
 import { LeadRefSchema } from './leads';
 import { OpportunityRefSchema } from './opportunities';
 import { MemberRefSchema } from './customization';
-import { FilterConditionSchema, SortSchema, type FilterType } from './filters';
+import { FiltersSchema, SortSchema, type FilterType } from './filters';
 import { pageSchema } from './pagination';
 
 const Id = z.string().uuid();
@@ -210,6 +210,8 @@ export const ActivitySchema = ActivityRowSchema.extend({
   createdBy: MemberRefSchema.nullable(),
   completedBy: MemberRefSchema.nullable(),
   updatedAt: z.string(),
+  /** E10: hilo del correo registrado que originó la actividad. */
+  emailThreadId: Id.nullable(),
 });
 
 /** Campos filtrables de la lista. `customerId` admite el registro vinculado. */
@@ -244,7 +246,7 @@ export const ActivityQuerySchema = z
   .object({
     tab: ActivityTab.default('all'),
     q: z.string().trim().max(200).optional(),
-    filters: z.array(FilterConditionSchema).max(30).default([]),
+    filters: FiltersSchema,
     sort: z.array(SortSchema).max(3).default([]),
     cursor: z.string().max(2000).optional(),
     limit: z.number().int().min(1).max(200).default(50),

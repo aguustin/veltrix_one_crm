@@ -3,6 +3,7 @@ import type {
   AuditRow,
   CustomerRow,
   CustomFieldDto,
+  FieldEntity,
   ExportEntity,
   LeadRow,
   Lookups,
@@ -99,17 +100,33 @@ function customValue(def: CustomFieldDto, raw: unknown, c: ValueContext): CellVa
 
 const customers: ExportColumnSpec<CustomerRow>[] = [
   { key: 'name', label: 'customers.columns.name', value: (r) => r.name },
-  { key: 'kind', label: 'customers.columns.kind', value: (r, c) => t(c, `customers.kinds.${r.kind}`) },
+  {
+    key: 'kind',
+    label: 'customers.columns.kind',
+    value: (r, c) => t(c, `customers.kinds.${r.kind}`),
+  },
   {
     key: 'relationshipStatus',
     label: 'customers.columns.relationshipStatus',
     value: (r, c) => t(c, `customers.statuses.${r.relationshipStatus}`),
   },
-  { key: 'company', label: 'customers.columns.company', value: (r) => r.primaryCompany?.name ?? null },
+  {
+    key: 'company',
+    label: 'customers.columns.company',
+    value: (r) => r.primaryCompany?.name ?? null,
+  },
   { key: 'email', label: 'customers.columns.email', value: (r) => r.email },
   { key: 'phone', label: 'customers.columns.phone', value: (r) => r.phone },
-  { key: 'industryId', label: 'customers.columns.industryId', value: (r, c) => listValue(r.industryId, c) },
-  { key: 'segmentId', label: 'customers.columns.segmentId', value: (r, c) => listValue(r.segmentId, c) },
+  {
+    key: 'industryId',
+    label: 'customers.columns.industryId',
+    value: (r, c) => listValue(r.industryId, c),
+  },
+  {
+    key: 'segmentId',
+    label: 'customers.columns.segmentId',
+    value: (r, c) => listValue(r.segmentId, c),
+  },
   { key: 'sizeId', label: 'customers.columns.sizeId', value: (r, c) => listValue(r.sizeId, c) },
   { key: 'city', label: 'customers.columns.city', value: (r) => r.city },
   { key: 'countryCode', label: 'customers.columns.countryCode', value: (r) => r.countryCode },
@@ -126,8 +143,16 @@ const customers: ExportColumnSpec<CustomerRow>[] = [
     label: 'customers.columns.nextActivityAt',
     value: (r, c) => dateTime(r.nextActivityAt, c),
   },
-  { key: 'createdAt', label: 'customers.columns.createdAt', value: (r, c) => dateTime(r.createdAt, c) },
-  { key: 'updatedAt', label: 'customers.columns.updatedAt', value: (r, c) => dateTime(r.updatedAt, c) },
+  {
+    key: 'createdAt',
+    label: 'customers.columns.createdAt',
+    value: (r, c) => dateTime(r.createdAt, c),
+  },
+  {
+    key: 'updatedAt',
+    label: 'customers.columns.updatedAt',
+    value: (r, c) => dateTime(r.updatedAt, c),
+  },
 ];
 
 const leads: ExportColumnSpec<LeadRow>[] = [
@@ -190,7 +215,12 @@ const opportunities: ExportColumnSpec<OpportunityRow>[] = [
     label: 'opportunities.columns.dealType',
     value: (r, c) => t(c, `opportunities.dealTypes.${r.dealType}`),
   },
-  { key: 'amount', label: 'opportunities.columns.amount', numeric: true, value: (r) => num(r.amount) },
+  {
+    key: 'amount',
+    label: 'opportunities.columns.amount',
+    numeric: true,
+    value: (r) => num(r.amount),
+  },
   { key: 'currency', label: 'opportunities.columns.currency', value: (r) => r.currency },
   {
     key: 'amountBase',
@@ -209,13 +239,21 @@ const opportunities: ExportColumnSpec<OpportunityRow>[] = [
     label: 'opportunities.columns.expectedCloseDate',
     value: (r) => r.expectedCloseDate,
   },
-  { key: 'closedAt', label: 'opportunities.columns.closedAt', value: (r, c) => dateTime(r.closedAt, c) },
+  {
+    key: 'closedAt',
+    label: 'opportunities.columns.closedAt',
+    value: (r, c) => dateTime(r.closedAt, c),
+  },
   {
     key: 'lostReasonId',
     label: 'opportunities.columns.lostReasonId',
     value: (r, c) => listValue(r.lostReasonId, c),
   },
-  { key: 'sourceId', label: 'opportunities.columns.sourceId', value: (r, c) => listValue(r.sourceId, c) },
+  {
+    key: 'sourceId',
+    label: 'opportunities.columns.sourceId',
+    value: (r, c) => listValue(r.sourceId, c),
+  },
   { key: 'owner', label: 'opportunities.columns.owner', value: (r) => r.owner.name },
   { key: 'team', label: 'opportunities.columns.team', value: (r) => r.team?.name ?? null },
   { key: 'tags', label: 'opportunities.columns.tags', value: (r, c) => tags(r.tagIds, c) },
@@ -262,11 +300,19 @@ const proposals: ExportColumnSpec<ProposalRow>[] = [
   { key: 'validUntil', label: 'proposals.columns.validUntil', value: (r) => r.validUntil },
   { key: 'owner', label: 'proposals.columns.owner', value: (r) => r.owner.name },
   { key: 'sentAt', label: 'proposals.columns.sentAt', value: (r, c) => dateTime(r.sentAt, c) },
-  { key: 'updatedAt', label: 'proposals.columns.updatedAt', value: (r, c) => dateTime(r.updatedAt, c) },
+  {
+    key: 'updatedAt',
+    label: 'proposals.columns.updatedAt',
+    value: (r, c) => dateTime(r.updatedAt, c),
+  },
 ];
 
 const activities: ExportColumnSpec<ActivityRow>[] = [
-  { key: 'type', label: 'activities.fields.type', value: (r, c) => t(c, `activities.types.${r.type}`) },
+  {
+    key: 'type',
+    label: 'activities.fields.type',
+    value: (r, c) => t(c, `activities.types.${r.type}`),
+  },
   { key: 'subject', label: 'activities.fields.subject', value: (r) => r.subject },
   {
     key: 'status',
@@ -278,8 +324,16 @@ const activities: ExportColumnSpec<ActivityRow>[] = [
     label: 'activities.fields.priority',
     value: (r, c) => t(c, `activities.priorities.${r.priority}`),
   },
-  { key: 'categoryId', label: 'activities.fields.categoryId', value: (r, c) => listValue(r.categoryId, c) },
-  { key: 'outcomeId', label: 'activities.fields.outcomeId', value: (r, c) => listValue(r.outcomeId, c) },
+  {
+    key: 'categoryId',
+    label: 'activities.fields.categoryId',
+    value: (r, c) => listValue(r.categoryId, c),
+  },
+  {
+    key: 'outcomeId',
+    label: 'activities.fields.outcomeId',
+    value: (r, c) => listValue(r.outcomeId, c),
+  },
   { key: 'dueAt', label: 'activities.fields.dueAt', value: (r, c) => dateTime(r.dueAt, c) },
   { key: 'startAt', label: 'activities.fields.startAt', value: (r, c) => dateTime(r.startAt, c) },
   {
@@ -305,14 +359,22 @@ const activities: ExportColumnSpec<ActivityRow>[] = [
     value: (r) => r.opportunities.map((x) => x.name).join(', ') || null,
   },
   { key: 'location', label: 'activities.fields.location', value: (r) => r.location },
-  { key: 'createdAt', label: 'activities.fields.createdAt', value: (r, c) => dateTime(r.createdAt, c) },
+  {
+    key: 'createdAt',
+    label: 'activities.fields.createdAt',
+    value: (r, c) => dateTime(r.createdAt, c),
+  },
 ];
 
 const products: ExportColumnSpec<ProductRow>[] = [
   { key: 'code', label: 'catalog.columns.code', value: (r) => r.code },
   { key: 'name', label: 'catalog.columns.name', value: (r) => r.name },
   { key: 'kind', label: 'catalog.columns.kind', value: (r, c) => t(c, `catalog.kinds.${r.kind}`) },
-  { key: 'category', label: 'catalog.columns.category', value: (r, c) => label(r.category?.name, c.locale) || null },
+  {
+    key: 'category',
+    label: 'catalog.columns.category',
+    value: (r, c) => label(r.category?.name, c.locale) || null,
+  },
   {
     key: 'recurrence',
     label: 'catalog.fields.recurrence',
@@ -324,7 +386,11 @@ const products: ExportColumnSpec<ProductRow>[] = [
     numeric: true,
     value: (r) => num(r.defaultPrice?.unitPrice ?? null),
   },
-  { key: 'currency', label: 'exchange.columns.currency', value: (r) => r.defaultPrice?.currency ?? null },
+  {
+    key: 'currency',
+    label: 'exchange.columns.currency',
+    value: (r) => r.defaultPrice?.currency ?? null,
+  },
   { key: 'currencies', label: 'catalog.columns.currencies', value: (r) => r.currencies.join(', ') },
   {
     key: 'status',
@@ -372,14 +438,19 @@ export const EXPORT_COLUMNS: Record<ExportEntity, ExportColumnSpec<any>[]> = {
   audit,
 };
 
-/** Columnas de campos personalizados de clientes (sólo los que quien exporta puede ver). */
-export function customFieldColumns(
+/**
+ * Columnas de campos personalizados (sólo los que quien exporta puede ver). En clientes, empresas y
+ * personas pueden tener un campo con la misma clave: comparten columna.
+ */
+export function customFieldColumns<R extends { customFields: Record<string, unknown> }>(
   definitions: CustomFieldDto[],
   locale: Locale,
-): ExportColumnSpec<CustomerRow>[] {
+  kindOf: (row: R) => FieldEntity,
+  kinds: readonly FieldEntity[],
+): ExportColumnSpec<R>[] {
   const byKey = new Map<string, CustomFieldDto[]>();
   for (const d of definitions) {
-    if (d.archived || (d.entityType !== 'company' && d.entityType !== 'person')) continue;
+    if (d.archived || !kinds.includes(d.entityType)) continue;
     byKey.set(d.key, [...(byKey.get(d.key) ?? []), d]);
   }
   return [...byKey.entries()].map(([key, defs]) => ({
@@ -387,7 +458,7 @@ export function customFieldColumns(
     label: { text: label(defs[0]?.label, locale) },
     numeric: defs.every((d) => ['number', 'currency', 'percent'].includes(d.fieldType)),
     value: (r, c) => {
-      const def = defs.find((d) => d.entityType === r.kind);
+      const def = defs.find((d) => d.entityType === kindOf(r));
       return def ? customValue(def, r.customFields[key], c) : null;
     },
   }));

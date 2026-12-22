@@ -12,6 +12,7 @@ import {
   LoseOpportunitySchema,
   MoveStageSchema,
   OpportunityBoardQuerySchema,
+  OpportunityGroupQuerySchema,
   OpportunityQuerySchema,
   PageQuerySchema,
   PipelineSummaryQuerySchema,
@@ -35,6 +36,7 @@ import {
   type LoseOpportunity,
   type MoveStage,
   type OpportunityBoardQuery,
+  type OpportunityGroupQuery,
   type OpportunityQuery,
   type PageQuery,
   type PipelineSummaryQuery,
@@ -69,6 +71,14 @@ export class OpportunitiesController {
   @RequirePermission('opportunities.view')
   query(@Body(new ZodPipe(OpportunityQuerySchema)) body: OpportunityQuery) {
     return this.opportunities.query(body);
+  }
+
+  /** Agrupación de la tabla (E8). */
+  @Post('groups')
+  @HttpCode(200)
+  @RequirePermission('opportunities.view')
+  groups(@Body(new ZodPipe(OpportunityGroupQuerySchema)) body: OpportunityGroupQuery) {
+    return this.opportunities.groups(body);
   }
 
   @Post('board')

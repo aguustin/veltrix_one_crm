@@ -56,6 +56,14 @@ import { leadHref, refreshLeads, useLead, useLeadAction, useLeadStatuses } from 
 import type { RecordTarget } from '@/lib/records';
 import { useErrors } from '@/lib/use-errors';
 import { useFormat } from '@/lib/use-format';
+import { CustomInlineField, useCustomFields } from '@/components/customers/custom-fields';
+import {
+  defaultSections,
+  LayoutSections,
+  PlainSection,
+  useFormLayout,
+} from '@/components/form-layout';
+import { customRef } from '@/lib/requirements';
 import { useLabel } from '@/lib/use-label';
 import { isActive, LeadStatusBadge, Uncontacted } from './bits';
 import { Duplicates } from './create';
@@ -492,6 +500,8 @@ function Attributes({ lead }: { lead: LeadDto }) {
   const save = (patch: Record<string, unknown>) =>
     update.mutateAsync({ id: lead.id, version: lead.version, ...patch });
   const editable = lead.can.edit;
+  const customFields = useCustomFields('lead');
+  const layout = useFormLayout('lead');
   const source = lookups?.lists.lead_source?.find((v) => v.id === lead.sourceId);
   const contact = (type: 'email' | 'phone') =>
     lead.contactPoints.find((c) => (type === 'email' ? c.type === 'email' : c.type !== 'email'));
@@ -541,32 +551,33 @@ function Attributes({ lead }: { lead: LeadDto }) {
       {lead[field]}
     </InlineEdit>
   );
-  return (
-    <div className="flex flex-col">
-      {text('firstName', 150)}
-      {text('lastName', 150)}
-      {text('companyName', 300)}
-      {text('jobTitle', 200)}
-      {(['email', 'phone'] as const).map((type) => {
-        const c = contact(type);
-        return (
-          <InlineEdit
-            key={type}
-            label={t(`fields.${type}`)}
-            editable={editable}
-            editor={(close) => (
-              <TextEditor
-                initial={c?.value ?? ''}
-                max={type === 'email' ? 320 : 60}
-                onCancel={close}
-                onSave={(v) => saveContact(type, v).then(close)}
-              />
-            )}
-          >
-            {c ? <ContactLink type={c.type} value={c.value} /> : null}
-          </InlineEdit>
-        );
-      })}
+  const contactField = (type: 'email' | 'phone') => {
+    const c = contact(type);
+    return (
+      <InlineEdit
+        label={t(`fields.${type}`)}
+        editable={editable}
+        editor={(close) => (
+          <TextEditor
+            initial={c?.value ?? ''}
+            max={type === 'email' ? 320 : 60}
+            onCancel={close}
+            onSave={(v) => saveContact(type, v).then(close)}
+          />
+        )}
+      >
+        {c ? <ContactLink type={c.type} value={c.value} /> : null}
+      </InlineEdit>
+    );
+  };
+  const fields: Record<string, ReactNode> = {
+    firstName: text('firstName', 150),
+    lastName: text('lastName', 150),
+    companyName: text('companyName', 300),
+    jobTitle: text('jobTitle', 200),
+    email: contactField('email'),
+    phone: contactField('phone'),
+    sourceId: (
       <InlineEdit
         label={t('fields.sourceId')}
         editable={editable}
@@ -581,8 +592,10 @@ function Attributes({ lead }: { lead: LeadDto }) {
       >
         {source ? label(source.label) : null}
       </InlineEdit>
-      {text('sourceDetail', 300)}
-      {text('city', 200)}
+    ),
+    sourceDetail: text('sourceDetail', 300),
+    city: text('city', 200),
+    countryCode: (
       <InlineEdit
         label={t('fields.countryCode')}
         editable={editable}
@@ -595,10 +608,33 @@ function Attributes({ lead }: { lead: LeadDto }) {
       >
         {lead.countryCode ? countryName(lead.countryCode, format.locale) : null}
       </InlineEdit>
-      {text('website', 500)}
+    ),
+    website: text('website', 500),
+    team: (
       <InlineEdit label={t('columns.team')} editable={false} editor={() => null}>
         {lead.team?.name}
       </InlineEdit>
+    ),
+  };
+  for (const f of customFields) {
+    fields[customRef(f.key)] = (
+      <CustomInlineField
+        field={f}
+        value={lead.customFields[f.key]}
+        refs={lead.customRefs}
+        editable={editable}
+        onSave={(v) => save({ customFields: { [f.key]: v } })}
+      />
+    );
+  }
+  return (
+    <div className="flex flex-col">
+      <LayoutSections
+        layout={layout.data}
+        fallback={defaultSections('lead', customFields)}
+        fields={fields}
+        section={(s, children) => <PlainSection title={s.title}>{children}</PlainSection>}
+      />
     </div>
   );
 }

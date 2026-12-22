@@ -128,6 +128,17 @@ export class ActivityReader {
       ctx,
       rows.flatMap((a) => a.participants.map((p) => p.personId)),
     );
+    const emailIds = rows.flatMap((a) => (a.emailMessageId ? [a.emailMessageId] : []));
+    const threads = new Map(
+      emailIds.length === 0
+        ? []
+        : (
+            await tx.emailMessage.findMany({
+              where: { id: { in: emailIds } },
+              select: { id: true, threadId: true },
+            })
+          ).map((m) => [m.id, m.threadId]),
+    );
     return rows.map((a, i) => ({
       ...(base[i] as ActivityRow),
       description: a.description as RichTextNode | null,
@@ -142,6 +153,7 @@ export class ActivityReader {
       createdBy: members.get(a.createdBy ?? '') ?? null,
       completedBy: members.get(a.completedBy ?? '') ?? null,
       updatedAt: a.updatedAt.toISOString(),
+      emailThreadId: threads.get(a.emailMessageId ?? '') ?? null,
     }));
   }
 

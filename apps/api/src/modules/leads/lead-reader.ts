@@ -5,6 +5,8 @@ import type { Tx } from '../../core/db/prisma.service';
 import type { AccessContext } from '../access/access.service';
 import { mainEmail, mainPhone } from '../customers/customer-reader';
 import { PartyAccess } from '../customers/party-access';
+import { CustomFieldsService } from '../customization/custom-fields.service';
+import { customRefs, referencedIds } from '../customization/custom-refs';
 import { LookupsService } from '../customization/lookups.service';
 import { OpportunityAccess } from '../sales/opportunity-access';
 import { LeadAccess } from './lead-access';
@@ -26,14 +28,23 @@ export class LeadReader {
     private readonly parties: PartyAccess,
     private readonly lookups: LookupsService,
     private readonly opportunities: OpportunityAccess,
+    private readonly fields: CustomFieldsService,
   ) {}
 
-  async rows(tx: Tx, leads: LeadWithRelations[]): Promise<LeadRow[]> {
-    const members = await this.lookups.memberRefs(
-      tx,
-      leads.map((l) => l.ownerId),
+  async rows(tx: Tx, ctx: AccessContext, leads: LeadWithRelations[]): Promise<LeadRow[]> {
+    const definitions = await this.fields.definitions(tx, 'lead');
+    const seesSensitive = this.access.has(ctx, 'fields.sensitive.view');
+    const values = leads.map((l) =>
+      this.fields.visible(definitions, l.customFields, seesSensitive),
     );
-    return leads.map((l) => ({
+    const [members, customers] = await Promise.all([
+      this.lookups.memberRefs(tx, [
+        ...leads.map((l) => l.ownerId),
+        ...referencedIds(definitions, values, 'member'),
+      ]),
+      this.parties.refs(tx, ctx, referencedIds(definitions, values, 'record_ref')),
+    ]);
+    return leads.map((l, i) => ({
       id: l.id,
       name: l.displayName,
       firstName: l.firstName,
@@ -49,6 +60,8 @@ export class LeadReader {
       tagIds: l.tags.map((t) => t.tagId),
       city: l.city,
       countryCode: l.countryCode,
+      customFields: values[i] ?? {},
+      customRefs: customRefs(definitions, values[i] ?? {}, members, customers),
       statusChangedAt: l.statusChangedAt.toISOString(),
       firstContactedAt: iso(l.firstContactedAt),
       lastInteractionAt: iso(l.lastInteractionAt),
@@ -62,7 +75,7 @@ export class LeadReader {
   /** Ficha completa. Quien llama ya comprobó que el lead es visible. */
   async detail(tx: Tx, ctx: AccessContext, id: string): Promise<LeadDto> {
     const l = await tx.lead.findFirstOrThrow({ where: { id }, include: LEAD_INCLUDE });
-    const [row] = await this.rows(tx, [l]);
+    const [row] = await this.rows(tx, ctx, [l]);
     const people = await this.lookups.memberRefs(tx, [l.createdBy, l.convertedBy]);
     const results = await this.parties.refs(tx, ctx, [l.convertedPersonId, l.convertedCompanyId]);
     const opportunity = await this.opportunities.refs(tx, ctx, [l.convertedOpportunityId]);

@@ -169,7 +169,7 @@ export class PipelinesService {
           for (const o of open) {
             const to = await this.openStage(tx, pipelineId, stages[o.stageId], 'moveTo.stages');
             await tx.$queryRaw`SELECT id FROM opportunity WHERE id = ${o.id}::uuid FOR UPDATE`;
-            await this.mover.move(tx, ctx.memberId, o, to, rates);
+            await this.mover.move(tx, ctx.memberId, o, to, rates, {}, false);
           }
         }
         await tx.pipeline.update({
@@ -340,7 +340,7 @@ export class PipelinesService {
           const rates = await this.todayRates(tx);
           for (const o of open) {
             await tx.$queryRaw`SELECT id FROM opportunity WHERE id = ${o.id}::uuid FOR UPDATE`;
-            await this.mover.move(tx, ctx.memberId, o, to, rates);
+            await this.mover.move(tx, ctx.memberId, o, to, rates, {}, false);
           }
         }
         const referenced =

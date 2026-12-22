@@ -1,7 +1,16 @@
 'use client';
 
-import type { OpportunityRow, OpportunityTab, Sort } from '@crm/contracts';
-import { Button, DataTable, EmptyState, PageHeader, Segmented, Select, buttonClass } from '@crm/ui';
+import { GROUP_FIELDS, type OpportunityRow, type OpportunityTab, type Sort } from '@crm/contracts';
+import {
+  Button,
+  DataTable,
+  EmptyState,
+  PageHeader,
+  Segmented,
+  Select,
+  buttonClass,
+  type TableColumn,
+} from '@crm/ui';
 import {
   ChartNoAxesCombined,
   Columns3,
@@ -15,7 +24,11 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useEffect, useMemo, useState } from 'react';
+import { ExportButton } from '@/components/export-button';
+import { ImportLink } from '@/components/imports/new';
+import { GroupBySelect, GroupedTable, groupFilter } from '@/components/grouped-table';
 import { LoadError } from '@/components/load-error';
+import { SavedViews } from '@/components/saved-views';
 import { useSession } from '@/components/session';
 import { opportunityHref, useOpportunities, usePipelines } from '@/lib/opportunities';
 import { useDebounced } from '@/lib/use-debounced';
@@ -24,8 +37,15 @@ import { useLabel } from '@/lib/use-label';
 import { useListState, type ListOptions } from '@/lib/use-list-state';
 import { CreateOpportunityDialog } from './create';
 import { OpportunityKanban } from './kanban';
-import { OpportunityBulkActions, OpportunityFilters, useOpportunityColumns } from './list-parts';
+import { TotalsLine } from './bits';
+import {
+  OpportunityBulkActions,
+  OpportunityFilters,
+  useOpportunityColumns,
+  useOpportunityFilterFields,
+} from './list-parts';
 import { PipelineView } from './summary';
+import { HelpButton } from '@/components/help/help';
 
 const TABS = [
   'open',
@@ -50,6 +70,7 @@ const LIST: ListOptions<OpportunityTab> = {
   path: '/opportunities',
   tabs: TABS,
   columnsKey: 'crm.opportunities.columns',
+  layouts: ['board', 'table', 'pipeline'],
   columns: [
     { id: 'name' },
     { id: 'party' },
@@ -75,8 +96,8 @@ export function OpportunitiesPage() {
   const { can } = useSession();
   const state = useListState(LIST);
   const { filters, sort, set } = state;
-  const raw = params.get('mode');
-  const mode: Mode = raw === 'table' || raw === 'pipeline' ? raw : 'board';
+  const mode: Mode =
+    state.layout === 'table' || state.layout === 'pipeline' ? state.layout : 'board';
   const tab = mode === 'table' || OPEN_TABS.includes(state.tab) ? state.tab : 'open';
 
   const pipelines = usePipelines().filter((p) => !p.isArchived);
@@ -107,7 +128,10 @@ export function OpportunitiesPage() {
     }),
     [tab, filters, sort, pipelineId, q],
   );
-  const list = useOpportunities(query, 50, mode === 'table');
+  const fields = useOpportunityFilterFields(pipelineId);
+  const groupBy = GROUP_FIELDS.opportunities.find((f) => f === state.groupBy) ?? null;
+  const grouped = mode === 'table' && groupBy !== null;
+  const list = useOpportunities(query, 50, mode === 'table' && !grouped);
   const pages = list.data?.pages;
   const rows = useMemo(() => pages?.flatMap((p) => p.items) ?? [], [pages]);
   const columns = useOpportunityColumns();
@@ -123,9 +147,31 @@ export function OpportunitiesPage() {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <PageHeader
+        help={<HelpButton />}
         title={t('title')}
+        breadcrumbs={
+          <div className="-ml-3">
+            <SavedViews
+              entity="opportunities"
+              current={state.view}
+              config={state.config}
+              onApply={state.applyView}
+              layouts
+            />
+          </div>
+        }
         actions={
           <>
+            {mode === 'table' ? (
+              <GroupBySelect
+                fields={GROUP_FIELDS.opportunities.map((f) => ({
+                  value: f,
+                  label: fields.find((x) => x.field === f)?.label ?? f,
+                }))}
+                value={groupBy}
+                onChange={(v) => set({ group: v })}
+              />
+            ) : null}
             <Select
               aria-label={t('fields.pipeline')}
               className="w-auto"
@@ -157,6 +203,12 @@ export function OpportunitiesPage() {
               <ChartNoAxesCombined size={16} strokeWidth={1.5} aria-hidden />
               {t('forecast.title')}
             </Link>
+            <ImportLink entity="opportunities" />
+            <ExportButton
+              entity="opportunities"
+              query={query}
+              visible={state.columns.map((c) => c.id)}
+            />
             {canCreate ? <span className="contents max-md:hidden">{create}</span> : null}
           </>
         }
@@ -188,6 +240,39 @@ export function OpportunitiesPage() {
         />
       ) : mode === 'pipeline' && pipeline ? (
         <PipelineView pipeline={pipeline} q={q} filters={filters} />
+      ) : grouped ? (
+        <GroupedTable
+          path="opportunities"
+          query={{
+            tab,
+            filters,
+            ...(pipelineId ? { pipelineId } : {}),
+            ...(q ? { q } : {}),
+          }}
+          groupBy={groupBy}
+          field={fields.find((f) => f.field === groupBy)}
+          totals={(g) => (
+            <TotalsLine
+              totals={{
+                count: g.count,
+                amountBase: g.amountBase ?? '0',
+                weightedBase: g.weightedBase ?? '0',
+                withoutAmount: g.withoutAmount ?? 0,
+                withoutRate: g.withoutRate ?? 0,
+              }}
+            />
+          )}
+        >
+          {(key) => (
+            <OpportunityGroupRows
+              query={{ ...query, filters: [...filters, groupFilter(groupBy, key)] }}
+              columns={columns}
+              view={state.columns}
+              onViewChange={state.setColumns}
+              onSortChange={(next) => state.setSort(next)}
+            />
+          )}
+        </GroupedTable>
       ) : list.error && !list.data ? (
         <LoadError error={list.error} retry={list.refetch} />
       ) : (
@@ -255,5 +340,44 @@ export function OpportunitiesPage() {
         />
       ) : null}
     </div>
+  );
+}
+
+/** Filas de un grupo de la tabla agrupada. */
+function OpportunityGroupRows({
+  query,
+  columns,
+  view,
+  onViewChange,
+  onSortChange,
+}: {
+  query: Parameters<typeof useOpportunities>[0];
+  columns: ReturnType<typeof useOpportunityColumns>;
+  view: TableColumn[];
+  onViewChange: (view: TableColumn[]) => void;
+  onSortChange: (sort: Sort[]) => void;
+}) {
+  const t = useTranslations('opportunities');
+  const router = useRouter();
+  const list = useOpportunities(query, 50);
+  const rows = useMemo(() => list.data?.pages.flatMap((p) => p.items) ?? [], [list.data]);
+  return (
+    <DataTable<OpportunityRow>
+      caption={t('title')}
+      columns={columns}
+      data={rows}
+      getRowId={(r) => r.id}
+      loading={list.isPending}
+      view={view}
+      onViewChange={onViewChange}
+      sort={query.sort}
+      onSortChange={(next) => onSortChange(next as Sort[])}
+      onRowClick={(r) => router.push(opportunityHref(r.id))}
+      bulkActions={(selected, clear) => <OpportunityBulkActions rows={selected} clear={clear} />}
+      hasMore={list.hasNextPage}
+      loadingMore={list.isFetchingNextPage}
+      onLoadMore={() => void list.fetchNextPage()}
+      empty={null}
+    />
   );
 }

@@ -22,6 +22,8 @@ export interface ProposalSentPayload {
   sentAt: string;
   /** Día de la tarea de seguimiento (F04 paso 5); null: sin seguimiento. */
   followUpOn: string | null;
+  /** E10: se envió por correo desde el CRM; el correo ya registra la actividad. */
+  viaEmail?: boolean;
 }
 
 /**
@@ -44,7 +46,7 @@ export class ProposalSentConsumer implements OnModuleInit {
       eventTypes: [DomainEventType.proposalSent],
       handle: async (event, tx) => {
         const payload = event.payload as unknown as ProposalSentPayload;
-        await this.logSent(tx, event.entityId, payload, event.actorId);
+        if (!payload.viaEmail) await this.logSent(tx, event.entityId, payload, event.actorId);
         if (payload.followUpOn) await this.followUp(tx, payload, event.actorId);
       },
     });

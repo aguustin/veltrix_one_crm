@@ -27,6 +27,8 @@ import { useLookups, useUpdateCustomer } from '@/lib/customers';
 import { countryName, currencyName } from '@/lib/intl';
 import { useFormErrors } from '@/lib/use-form-errors';
 import { useFormat } from '@/lib/use-format';
+import { defaultSections, LayoutSections, useFormLayout } from '@/components/form-layout';
+import { customRef } from '@/lib/requirements';
 import { useLabel } from '@/lib/use-label';
 import { ContactLink, CustomerLink, Member, STATUSES, StatusBadge, Tags } from './bits';
 import { CustomFieldInput, useCustomFields, useCustomFieldValue } from './custom-fields';
@@ -45,6 +47,7 @@ export function AttributesPanel({ customer }: { customer: CustomerDto }) {
   const { data: lookups } = useLookups();
   const customFields = useCustomFields(customer.kind);
   const customValue = useCustomFieldValue();
+  const layout = useFormLayout(customer.kind);
   const { company, person } = customer;
   const editable = customer.can.edit;
 
@@ -96,252 +99,269 @@ export function AttributesPanel({ customer }: { customer: CustomerDto }) {
     );
   };
 
+  const fields: Record<string, ReactNode> = {
+    name: company ? (
+      text('name', customer.name)
+    ) : person ? (
+      <Attribute
+        label={t('fields.name')}
+        customer={customer}
+        path="firstName"
+        initial={{ firstName: person.firstName, lastName: person.lastName ?? '' }}
+        toPatch={(v) => v}
+        display={customer.name}
+      >
+        {(v, set) => (
+          <span className="flex gap-2">
+            <Input
+              autoFocus
+              aria-label={t('fields.firstName')}
+              value={v.firstName}
+              onChange={(e) => set({ ...v, firstName: e.target.value })}
+            />
+            <Input
+              aria-label={t('fields.lastName')}
+              value={v.lastName}
+              onChange={(e) => set({ ...v, lastName: e.target.value })}
+            />
+          </span>
+        )}
+      </Attribute>
+    ) : null,
+    legalName: company ? text('legalName', company.legalName) : null,
+    taxId: company
+      ? text(
+          'taxId',
+          company.taxId,
+          company.taxId && [company.taxIdType, company.taxId].filter(Boolean).join(' '),
+        )
+      : null,
+    domain: company ? text('domain', company.domain) : null,
+    website: company
+      ? text('website', company.website, company.website && <Website url={company.website} />)
+      : null,
+    jobTitle: person ? text('jobTitle', person.jobTitle) : null,
+    contactPoints: <ContactPoints customer={customer} />,
+    addresses: <Addresses customer={customer} />,
+    industryId: listValue('industryId', 'industry'),
+    sizeId: company ? listValue('sizeId', 'company_size') : null,
+    socialProfiles: person ? (
+      <Attribute
+        label={t('fields.socialProfiles')}
+        customer={customer}
+        path="socialProfiles"
+        initial={person.socialProfiles}
+        toPatch={(v) => ({
+          socialProfiles: Object.fromEntries(Object.entries(v).filter(([, url]) => url.trim())),
+        })}
+        display={
+          Object.keys(person.socialProfiles).length > 0 ? (
+            <span className="flex flex-col">
+              {SOCIAL.filter((s) => person.socialProfiles[s]).map((s) => (
+                <a
+                  key={s}
+                  href={person.socialProfiles[s]}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-accent-ink hover:underline"
+                >
+                  {t(`social.${s}`)}
+                </a>
+              ))}
+            </span>
+          ) : null
+        }
+      >
+        {(v, set) => (
+          <span className="flex flex-col gap-2">
+            {SOCIAL.map((s) => (
+              <Input
+                key={s}
+                type="url"
+                aria-label={t(`social.${s}`)}
+                placeholder={t('socialPlaceholder', { network: t(`social.${s}`) })}
+                value={v[s] ?? ''}
+                onChange={(e) => set({ ...v, [s]: e.target.value })}
+              />
+            ))}
+          </span>
+        )}
+      </Attribute>
+    ) : null,
+    tags: (
+      <Attribute
+        label={t('columns.tags')}
+        customer={customer}
+        path="tagIds"
+        initial={customer.tagIds}
+        toPatch={(tagIds) => ({ tagIds })}
+        display={customer.tagIds.length > 0 ? <Tags ids={customer.tagIds} /> : null}
+      >
+        {(v, set) => <TagSelect value={v} onChange={set} />}
+      </Attribute>
+    ),
+    relationshipStatus: (
+      <Attribute
+        label={t('columns.relationshipStatus')}
+        customer={customer}
+        path="relationshipStatus"
+        initial={customer.relationshipStatus}
+        toPatch={(relationshipStatus) => ({ relationshipStatus })}
+        display={<StatusBadge status={customer.relationshipStatus} />}
+      >
+        {(v, set) => (
+          <Select autoFocus value={v} onChange={(e) => set(e.target.value as typeof v)}>
+            {STATUSES.map((s) => (
+              <option key={s} value={s}>
+                {t(`statuses.${s}`)}
+              </option>
+            ))}
+          </Select>
+        )}
+      </Attribute>
+    ),
+    customerSince: (
+      <Attribute
+        label={t('fields.customerSince')}
+        customer={customer}
+        path="customerSince"
+        initial={customer.customerSince ?? ''}
+        toPatch={(v) => ({ customerSince: v || null })}
+        display={customer.customerSince && format.day(customer.customerSince)}
+      >
+        {(v, set) => (
+          <Input type="date" autoFocus value={v} onChange={(e) => set(e.target.value)} />
+        )}
+      </Attribute>
+    ),
+    segmentId: listValue('segmentId', 'segment'),
+    paymentTermsId: listValue('paymentTermsId', 'payment_terms'),
+    preferredCurrency: (
+      <Attribute
+        label={t('fields.preferredCurrency')}
+        customer={customer}
+        path="preferredCurrency"
+        initial={customer.preferredCurrency}
+        toPatch={(preferredCurrency) => ({ preferredCurrency })}
+        display={
+          customer.preferredCurrency && currencyName(customer.preferredCurrency, format.locale)
+        }
+      >
+        {(v, set) => (
+          <Combobox
+            clearable
+            value={v}
+            onChange={set}
+            options={[...new Set([...(lookups?.currencies ?? []), ...(v ? [v] : [])])].map(
+              (code) => ({ value: code, label: currencyName(code, format.locale) }),
+            )}
+          />
+        )}
+      </Attribute>
+    ),
+    preferredLocale: (
+      <Attribute
+        label={t('fields.preferredLocale')}
+        customer={customer}
+        path="preferredLocale"
+        initial={customer.preferredLocale ?? ''}
+        toPatch={(v) => ({ preferredLocale: (v || null) as Patch['preferredLocale'] })}
+        display={customer.preferredLocale && common(`languages.${customer.preferredLocale}`)}
+      >
+        {(v, set) => (
+          <Select autoFocus value={v} onChange={(e) => set(e.target.value)}>
+            <option value="">{common('none')}</option>
+            <option value="es">{common('languages.es')}</option>
+            <option value="en">{common('languages.en')}</option>
+          </Select>
+        )}
+      </Attribute>
+    ),
+    commercialConditions: longText('commercialConditions'),
+    preferences: longText('preferences'),
+    structureType: company ? (
+      <Attribute
+        label={t('fields.structureType')}
+        customer={customer}
+        path="structureType"
+        initial={company.structureType}
+        toPatch={(structureType) => ({ structureType })}
+        display={t(`structures.${company.structureType}`)}
+      >
+        {(v, set) => (
+          <Select autoFocus value={v} onChange={(e) => set(e.target.value as CompanyStructure)}>
+            {STRUCTURES.map((s) => (
+              <option key={s} value={s}>
+                {t(`structures.${s}`)}
+              </option>
+            ))}
+          </Select>
+        )}
+      </Attribute>
+    ) : null,
+    parentCompanyId: company ? (
+      <Attribute
+        label={t('fields.parentCompanyId')}
+        customer={customer}
+        path="parentCompanyId"
+        initial={company.parent?.id ?? null}
+        toPatch={(parentCompanyId) => ({ parentCompanyId })}
+        display={company.parent ? <CustomerLink customer={company.parent} /> : null}
+      >
+        {(v, set) => (
+          <CustomerSelect
+            kind="company"
+            clearable
+            exclude={[customer.id]}
+            value={v}
+            selectedLabel={company.parent?.name}
+            onChange={set}
+          />
+        )}
+      </Attribute>
+    ) : null,
+    createdAt: (
+      <InlineEdit label={t('fields.createdAt')} editable={false} editor={() => null}>
+        <Stamp iso={customer.createdAt} member={customer.createdBy} />
+      </InlineEdit>
+    ),
+    updatedAt: (
+      <InlineEdit label={t('fields.updatedAt')} editable={false} editor={() => null}>
+        <Stamp iso={customer.updatedAt} member={customer.updatedBy} />
+      </InlineEdit>
+    ),
+  };
+  for (const f of customFields) {
+    fields[customRef(f.key)] = (
+      <Attribute<unknown>
+        label={label(f.label)}
+        customer={customer}
+        path={`customFields.${f.key}`}
+        initial={customer.customFields[f.key] ?? null}
+        toPatch={(v) => ({ customFields: { [f.key]: v } })}
+        display={customValue(f, customer.customFields[f.key], customer.refs)}
+        stacked={f.fieldType === 'long_text'}
+      >
+        {(v, set) => <CustomFieldInput autoFocus field={f} value={v} onChange={set} />}
+      </Attribute>
+    );
+  }
+
   return (
     <div className="flex flex-col">
-      <Section title={t('sections.main')}>
-        {company ? (
-          <>
-            {text('name', customer.name)}
-            {text('legalName', company.legalName)}
-            {text(
-              'taxId',
-              company.taxId,
-              company.taxId && [company.taxIdType, company.taxId].filter(Boolean).join(' '),
-            )}
-            {text('domain', company.domain)}
-            {text('website', company.website, company.website && <Website url={company.website} />)}
-          </>
-        ) : null}
-        {person ? (
-          <>
-            <Attribute
-              label={t('fields.name')}
-              customer={customer}
-              path="firstName"
-              initial={{ firstName: person.firstName, lastName: person.lastName ?? '' }}
-              toPatch={(v) => v}
-              display={customer.name}
-            >
-              {(v, set) => (
-                <span className="flex gap-2">
-                  <Input
-                    autoFocus
-                    aria-label={t('fields.firstName')}
-                    value={v.firstName}
-                    onChange={(e) => set({ ...v, firstName: e.target.value })}
-                  />
-                  <Input
-                    aria-label={t('fields.lastName')}
-                    value={v.lastName}
-                    onChange={(e) => set({ ...v, lastName: e.target.value })}
-                  />
-                </span>
-              )}
-            </Attribute>
-            {text('jobTitle', person.jobTitle)}
-          </>
-        ) : null}
-        <ContactPoints customer={customer} />
-        <Addresses customer={customer} />
-        {listValue('industryId', 'industry')}
-        {company ? listValue('sizeId', 'company_size') : null}
-        {person ? (
-          <Attribute
-            label={t('fields.socialProfiles')}
-            customer={customer}
-            path="socialProfiles"
-            initial={person.socialProfiles}
-            toPatch={(v) => ({
-              socialProfiles: Object.fromEntries(Object.entries(v).filter(([, url]) => url.trim())),
-            })}
-            display={
-              Object.keys(person.socialProfiles).length > 0 ? (
-                <span className="flex flex-col">
-                  {SOCIAL.filter((s) => person.socialProfiles[s]).map((s) => (
-                    <a
-                      key={s}
-                      href={person.socialProfiles[s]}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-accent-ink hover:underline"
-                    >
-                      {t(`social.${s}`)}
-                    </a>
-                  ))}
-                </span>
-              ) : null
-            }
+      <LayoutSections
+        layout={layout.data}
+        fallback={defaultSections(customer.kind, customFields)}
+        fields={fields}
+        section={(s, children) => (
+          <Section
+            title={s.title ?? t(s.key === 'main' ? 'sections.main' : 'sections.custom')}
+            closed={s.key === 'system'}
           >
-            {(v, set) => (
-              <span className="flex flex-col gap-2">
-                {SOCIAL.map((s) => (
-                  <Input
-                    key={s}
-                    type="url"
-                    aria-label={t(`social.${s}`)}
-                    placeholder={t('socialPlaceholder', { network: t(`social.${s}`) })}
-                    value={v[s] ?? ''}
-                    onChange={(e) => set({ ...v, [s]: e.target.value })}
-                  />
-                ))}
-              </span>
-            )}
-          </Attribute>
-        ) : null}
-        <Attribute
-          label={t('columns.tags')}
-          customer={customer}
-          path="tagIds"
-          initial={customer.tagIds}
-          toPatch={(tagIds) => ({ tagIds })}
-          display={customer.tagIds.length > 0 ? <Tags ids={customer.tagIds} /> : null}
-        >
-          {(v, set) => <TagSelect value={v} onChange={set} />}
-        </Attribute>
-      </Section>
-
-      <Section title={t('sections.commercial')}>
-        <Attribute
-          label={t('columns.relationshipStatus')}
-          customer={customer}
-          path="relationshipStatus"
-          initial={customer.relationshipStatus}
-          toPatch={(relationshipStatus) => ({ relationshipStatus })}
-          display={<StatusBadge status={customer.relationshipStatus} />}
-        >
-          {(v, set) => (
-            <Select autoFocus value={v} onChange={(e) => set(e.target.value as typeof v)}>
-              {STATUSES.map((s) => (
-                <option key={s} value={s}>
-                  {t(`statuses.${s}`)}
-                </option>
-              ))}
-            </Select>
-          )}
-        </Attribute>
-        <Attribute
-          label={t('fields.customerSince')}
-          customer={customer}
-          path="customerSince"
-          initial={customer.customerSince ?? ''}
-          toPatch={(v) => ({ customerSince: v || null })}
-          display={customer.customerSince && format.day(customer.customerSince)}
-        >
-          {(v, set) => (
-            <Input type="date" autoFocus value={v} onChange={(e) => set(e.target.value)} />
-          )}
-        </Attribute>
-        {listValue('segmentId', 'segment')}
-        {listValue('paymentTermsId', 'payment_terms')}
-        <Attribute
-          label={t('fields.preferredCurrency')}
-          customer={customer}
-          path="preferredCurrency"
-          initial={customer.preferredCurrency}
-          toPatch={(preferredCurrency) => ({ preferredCurrency })}
-          display={
-            customer.preferredCurrency && currencyName(customer.preferredCurrency, format.locale)
-          }
-        >
-          {(v, set) => (
-            <Combobox
-              clearable
-              value={v}
-              onChange={set}
-              options={[...new Set([...(lookups?.currencies ?? []), ...(v ? [v] : [])])].map(
-                (code) => ({ value: code, label: currencyName(code, format.locale) }),
-              )}
-            />
-          )}
-        </Attribute>
-        <Attribute
-          label={t('fields.preferredLocale')}
-          customer={customer}
-          path="preferredLocale"
-          initial={customer.preferredLocale ?? ''}
-          toPatch={(v) => ({ preferredLocale: (v || null) as Patch['preferredLocale'] })}
-          display={customer.preferredLocale && common(`languages.${customer.preferredLocale}`)}
-        >
-          {(v, set) => (
-            <Select autoFocus value={v} onChange={(e) => set(e.target.value)}>
-              <option value="">{common('none')}</option>
-              <option value="es">{common('languages.es')}</option>
-              <option value="en">{common('languages.en')}</option>
-            </Select>
-          )}
-        </Attribute>
-        {longText('commercialConditions')}
-        {longText('preferences')}
-      </Section>
-
-      {customFields.length > 0 ? (
-        <Section title={t('sections.custom')}>
-          {customFields.map((f) => (
-            <Attribute<unknown>
-              key={f.id}
-              label={label(f.label)}
-              customer={customer}
-              path={`customFields.${f.key}`}
-              initial={customer.customFields[f.key] ?? null}
-              toPatch={(v) => ({ customFields: { [f.key]: v } })}
-              display={customValue(f, customer.customFields[f.key], customer.refs)}
-              stacked={f.fieldType === 'long_text'}
-            >
-              {(v, set) => <CustomFieldInput autoFocus field={f} value={v} onChange={set} />}
-            </Attribute>
-          ))}
-        </Section>
-      ) : null}
-
-      <Section title={t('sections.system')} closed>
-        {company ? (
-          <Attribute
-            label={t('fields.structureType')}
-            customer={customer}
-            path="structureType"
-            initial={company.structureType}
-            toPatch={(structureType) => ({ structureType })}
-            display={t(`structures.${company.structureType}`)}
-          >
-            {(v, set) => (
-              <Select autoFocus value={v} onChange={(e) => set(e.target.value as CompanyStructure)}>
-                {STRUCTURES.map((s) => (
-                  <option key={s} value={s}>
-                    {t(`structures.${s}`)}
-                  </option>
-                ))}
-              </Select>
-            )}
-          </Attribute>
-        ) : null}
-        {company ? (
-          <Attribute
-            label={t('fields.parentCompanyId')}
-            customer={customer}
-            path="parentCompanyId"
-            initial={company.parent?.id ?? null}
-            toPatch={(parentCompanyId) => ({ parentCompanyId })}
-            display={company.parent ? <CustomerLink customer={company.parent} /> : null}
-          >
-            {(v, set) => (
-              <CustomerSelect
-                kind="company"
-                clearable
-                exclude={[customer.id]}
-                value={v}
-                selectedLabel={company.parent?.name}
-                onChange={set}
-              />
-            )}
-          </Attribute>
-        ) : null}
-        <InlineEdit label={t('fields.createdAt')} editable={false} editor={() => null}>
-          <Stamp iso={customer.createdAt} member={customer.createdBy} />
-        </InlineEdit>
-        <InlineEdit label={t('fields.updatedAt')} editable={false} editor={() => null}>
-          <Stamp iso={customer.updatedAt} member={customer.updatedBy} />
-        </InlineEdit>
-      </Section>
+            {children}
+          </Section>
+        )}
+      />
       {editable ? null : <p className="text-ink-3 px-1 pt-3 text-xs">{t('readOnly')}</p>}
     </div>
   );

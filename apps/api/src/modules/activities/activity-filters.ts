@@ -5,9 +5,10 @@ import {
   ActivityStatus,
   ActivityType,
   ErrorCode,
+  flatConditions,
   FILTER_ME,
   type ActivityTab,
-  type FilterCondition,
+  type FilterItem,
   type FilterType,
   type Sort,
 } from '@crm/contracts';
@@ -20,6 +21,7 @@ import {
   filterError,
   selectWhere,
 } from '../../core/db/filter-where';
+import { withGroups } from '../../core/db/custom-field-where';
 import type { KeysetColumn } from '../../core/db/keyset';
 import { AppError } from '../../core/errors/app-error';
 
@@ -31,8 +33,8 @@ export interface FilterContext {
   timezone: string;
 }
 
-export function activityWhere(conditions: FilterCondition[], ctx: FilterContext): Where[] {
-  return conditions.map((c, i) => {
+export function activityWhere(conditions: readonly FilterItem[], ctx: FilterContext): Where[] {
+  return withGroups(conditions, (c, i): Where => {
     const type = (ACTIVITY_FILTERS as Record<string, FilterType>)[c.field];
     if (!type) throw filterError(i, 'unknown_field');
     assertOp(type, c.op, i);
@@ -83,7 +85,7 @@ function fieldWhere(
  * Filtros rápidos. Todos menos "Completadas" muestran sólo pendientes, salvo que se filtre por
  * estado.
  */
-export function tabWhere(tab: ActivityTab, conditions: FilterCondition[], ctx: FilterContext) {
+export function tabWhere(tab: ActivityTab, conditions: readonly FilterItem[], ctx: FilterContext) {
   const byTab: Record<ActivityTab, Where> = {
     all: {},
     mine: { ownerId: ctx.memberId },
@@ -94,7 +96,7 @@ export function tabWhere(tab: ActivityTab, conditions: FilterCondition[], ctx: F
     completed: { status: 'completed' },
   };
   const pending =
-    tab !== 'completed' && !conditions.some((c) => c.field === 'status')
+    tab !== 'completed' && !flatConditions(conditions).some((c) => c.field === 'status')
       ? { status: 'planned' as const }
       : {};
   return [byTab[tab], pending];

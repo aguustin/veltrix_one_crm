@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { MemberRefSchema } from './customization';
-import { FilterConditionSchema, SortSchema, type FilterType } from './filters';
+import { FiltersSchema, SortSchema, type FilterType } from './filters';
 import { SupportedLocale } from './me';
 import { pageSchema } from './pagination';
 
@@ -226,7 +226,7 @@ export const CustomerQuerySchema = z
   .object({
     kind: PartyKind.optional(),
     q: text(200).optional(),
-    filters: z.array(FilterConditionSchema).max(30).default([]),
+    filters: FiltersSchema,
     sort: z.array(SortSchema).max(3).default([]),
     cursor: z.string().max(2000).optional(),
     limit: z.number().int().min(1).max(200).default(50),
@@ -274,7 +274,7 @@ export const CustomerRowSchema = z.object({
 });
 
 /** Nombres de los usuarios y registros que aparecen en campos personalizados. */
-const Refs = z.object({
+export const CustomRefsSchema = z.object({
   members: z.record(MemberRefSchema),
   customers: z.record(CustomerRefSchema),
 });
@@ -283,7 +283,7 @@ export const CustomerPageSchema = pageSchema(CustomerRowSchema).extend({
   /** Sólo en la primera página. `total` se corta en 10.000: más allá, `totalCapped`. */
   total: z.number().int().nullable(),
   totalCapped: z.boolean(),
-  refs: Refs,
+  refs: CustomRefsSchema,
 });
 
 // ── Ficha ──────────────────────────────────────────────────────
@@ -317,7 +317,7 @@ export const CustomerSchema = CustomerRowSchema.extend({
     .nullable(),
   createdBy: MemberRefSchema.nullable(),
   updatedBy: MemberRefSchema.nullable(),
-  refs: Refs,
+  refs: CustomRefsSchema,
   /** Acciones disponibles para quien consulta. La API vuelve a comprobarlas. */
   can: z.object({
     edit: z.boolean(),

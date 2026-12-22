@@ -8,15 +8,17 @@ import {
   useQueryClient,
   type QueryClient,
 } from '@tanstack/react-query';
+import { useWithRequirements } from '@/components/requirements-gate';
 import { api } from './client-api';
 import { knownNames, useLookups } from './customers';
 import { useErrors } from './use-errors';
 
 export type LeadListQuery = Omit<LeadQuery, 'cursor' | 'limit'>;
 
-export const useLeads = (query: LeadListQuery, limit = 50) =>
+export const useLeads = (query: LeadListQuery, limit = 50, enabled = true) =>
   useInfiniteQuery({
     queryKey: ['leads', query, limit],
+    enabled,
     queryFn: async ({ pageParam }) => {
       const page = await api<LeadPage>('leads/query', {
         method: 'POST',
@@ -67,9 +69,15 @@ export function useLeadAction<B extends object>(
   method: 'POST' | 'PATCH' = 'POST',
 ) {
   const client = useQueryClient();
+  const withRequirements = useWithRequirements();
   const { showError } = useErrors();
   return useMutation({
-    mutationFn: ({ id, ...body }: { id: string } & B) => api<LeadDto>(path(id), { method, body }),
+    mutationFn: ({ id, ...body }: { id: string } & B) =>
+      method === 'PATCH'
+        ? api<LeadDto>(path(id), { method, body })
+        : withRequirements('lead', id, (version) =>
+            api<LeadDto>(path(id), { method, body: version ? { ...body, version } : body }),
+          ),
     onSuccess: (lead) => {
       client.setQueryData(['lead', lead.id], lead);
       void refreshLeads(client, lead.id);

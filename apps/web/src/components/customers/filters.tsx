@@ -4,9 +4,12 @@ import {
   CUSTOMER_FILTERS,
   FILTER_ME,
   FILTER_OPS,
+  isFilterGroup,
   opNeedsValue,
   type CustomFieldDto,
+  type FieldEntity,
   type FilterCondition,
+  type FilterItem,
   type FilterOp,
   type FilterType,
   type ListKey,
@@ -54,7 +57,8 @@ const filterType = (field: CustomFieldDto): FilterType => {
 
 /** Con filtro rápido propio: no se repiten como chip cuando el operador es "es". */
 const FACETS = ['relationshipStatus', 'ownerId', 'tagId', 'industryId'];
-const isFacet = (c: FilterCondition) => c.op === 'eq' && FACETS.includes(c.field);
+const isFacet = (c: FilterItem): c is FilterCondition =>
+  !isFilterGroup(c) && c.op === 'eq' && FACETS.includes(c.field);
 
 /** Filtros del listado: los rápidos, a la vista; el resto, en "Filtro". */
 export function CustomerFilters({
@@ -65,11 +69,11 @@ export function CustomerFilters({
 }: {
   q: string;
   onSearch: (q: string) => void;
-  filters: FilterCondition[];
-  onChange: (filters: FilterCondition[]) => void;
+  filters: FilterItem[];
+  onChange: (filters: FilterItem[]) => void;
 }) {
   const t = useTranslations();
-  const fields = useFilterFields();
+  const fields = useCustomerFilterFields();
   const facets = filters.filter(isFacet);
   const rest = filters.filter((c) => !isFacet(c));
   const facet = (field: string) =>
@@ -88,7 +92,7 @@ export function CustomerFilters({
       searchLabel={t('customers.search')}
       fields={fields}
       conditions={rest}
-      onChange={(next) => onChange([...facets, ...(next as FilterCondition[])])}
+      onChange={(next) => onChange([...facets, ...(next as FilterItem[])])}
       labels={{
         field: t('filters.field'),
         operator: t('filters.operator'),
@@ -198,13 +202,13 @@ export function useFilterTools() {
   );
 }
 
-function useFilterFields(): FilterFieldDef[] {
+export function useCustomerFilterFields(): FilterFieldDef[] {
   const t = useTranslations();
-  const { operators, formatValue, member, customer } = useFilterTools();
+  const { operators, formatValue, member } = useFilterTools();
   const label = useLabel();
   const { locale } = useFormat();
   const { data: lookups } = useLookups();
-  const customFields = useCustomFields();
+  const custom = useCustomFilterFields(['company', 'person']);
 
   return useMemo(() => {
     const list = (key: ListKey) =>
@@ -232,9 +236,27 @@ function useFilterFields(): FilterFieldDef[] {
       format: formatValue(type),
       ...(field === 'ownerId' ? member : {}),
     }));
+    return [...native, ...custom];
+  }, [t, label, locale, lookups, custom, operators, formatValue, member]);
+}
+
+/** Campos personalizados filtrables de las entidades dadas; una clave compartida va una vez. */
+export function useCustomFilterFields(entities: readonly FieldEntity[]): FilterFieldDef[] {
+  const t = useTranslations();
+  const label = useLabel();
+  const { operators, formatValue, member, customer } = useFilterTools();
+  const customFields = useCustomFields();
+  const key = entities.join(',');
+  return useMemo(() => {
     const seen = new Set<string>();
-    const custom = customFields
-      .filter((f) => f.isFilterable && !seen.has(f.key) && seen.add(f.key))
+    return customFields
+      .filter(
+        (f) =>
+          key.split(',').includes(f.entityType) &&
+          f.isFilterable &&
+          !seen.has(f.key) &&
+          seen.add(f.key),
+      )
       .map((f): FilterFieldDef => {
         const type = filterType(f);
         return {
@@ -254,8 +276,7 @@ function useFilterFields(): FilterFieldDef[] {
           ...(f.fieldType === 'record_ref' ? customer : {}),
         };
       });
-    return [...native, ...custom];
-  }, [t, label, locale, lookups, customFields, operators, formatValue, member, customer]);
+  }, [t, label, key, customFields, operators, formatValue, member, customer]);
 }
 
 export type { FilterConditionValue };

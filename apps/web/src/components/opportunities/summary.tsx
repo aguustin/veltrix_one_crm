@@ -1,6 +1,6 @@
 'use client';
 
-import type { FilterCondition, PipelineDto, PipelineSummary } from '@crm/contracts';
+import type { FilterItem, PipelineDto, PipelineSummary } from '@crm/contracts';
 import { Field, Input, Skeleton } from '@crm/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
@@ -31,7 +31,7 @@ export function PipelineView({
 }: {
   pipeline: PipelineDto;
   q: string;
-  filters: FilterCondition[];
+  filters: FilterItem[];
 }) {
   const t = useTranslations('opportunities.summary');
   const label = useLabel();

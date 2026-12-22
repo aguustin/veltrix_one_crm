@@ -1,10 +1,10 @@
 import {
   ErrorCode,
-  FILTER_ME,
   LEAD_FILTERS,
   LEAD_SORTS,
   LEAD_UNCONTACTED_HOURS,
-  type FilterCondition,
+  type FilterItem,
+  type CustomFieldDto,
   type FilterType,
   type LeadTab,
   type Sort,
@@ -17,6 +17,7 @@ import {
   filterError,
   selectWhere,
 } from '../../core/db/filter-where';
+import { conditionValues, customCondition, withGroups } from '../../core/db/custom-field-where';
 import type { KeysetColumn } from '../../core/db/keyset';
 import { AppError } from '../../core/errors/app-error';
 
@@ -24,18 +25,23 @@ type Where = Prisma.LeadWhereInput;
 const HOUR_MS = 60 * 60 * 1000;
 
 export interface FilterContext {
+  /** Campos personalizados filtrables que puede ver quien consulta. */
+  fields?: CustomFieldDto[];
   memberId: string;
   now: Date;
   timezone: string;
 }
 
 /** Traduce el DSL de filtros. Rechaza campos y operadores desconocidos. */
-export function leadWhere(conditions: FilterCondition[], ctx: FilterContext): Where[] {
-  return conditions.map((c, i) => {
+export function leadWhere(conditions: readonly FilterItem[], ctx: FilterContext): Where[] {
+  return withGroups(conditions, (c, i): Where => {
+    if (c.field.startsWith('cf:')) {
+      return customCondition(c, { ...ctx, fields: ctx.fields ?? [] }, i) as Where;
+    }
     const type = (LEAD_FILTERS as Record<string, FilterType>)[c.field];
     if (!type) throw filterError(i, 'unknown_field');
     assertOp(type, c.op, i);
-    const values = [c.value ?? []].flat().map((v) => (v === FILTER_ME ? ctx.memberId : v));
+    const values = conditionValues(c, ctx.memberId);
     return fieldWhere(c.field as keyof typeof LEAD_FILTERS, c.op, values, ctx, i);
   });
 }
@@ -65,10 +71,17 @@ function fieldWhere(
       return dateWhere(field, op, values[0], ctx, i, false);
     case 'lastInteractionAt':
     case 'nextActivityAt':
+    case 'convertedAt':
+    case 'disqualifiedAt':
       return dateWhere(field, op, values[0], ctx, i, true);
     default:
       assertIds(values, i);
-      return selectWhere(field, op, values, field === 'teamId' || field === 'sourceId');
+      return selectWhere(
+        field,
+        op,
+        values,
+        field === 'teamId' || field === 'sourceId' || field === 'disqualifyReasonId',
+      );
   }
 }
 

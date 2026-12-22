@@ -7,6 +7,7 @@ import { currentOrganizationId, type Tx } from '../../core/db/prisma.service';
 import { Outbox } from '../../core/outbox/outbox';
 import { AuditService } from '../audit/audit.service';
 import { TimelineRecorder } from '../collaboration/timeline-recorder';
+import { RequirementsService, type OpportunityValues } from '../customization/requirements.service';
 import type { RateTable } from './money';
 
 type Fields = Record<string, unknown>;
@@ -21,6 +22,7 @@ export class StageMover {
     private readonly audit: AuditService,
     private readonly timeline: TimelineRecorder,
     private readonly outbox: Outbox,
+    private readonly requirements: RequirementsService,
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
@@ -31,6 +33,11 @@ export class StageMover {
     to: PipelineStage,
     rates: RateTable,
     extra: Prisma.OpportunityUncheckedUpdateInput = {},
+    /**
+     * false sólo al reubicar oportunidades por un cambio de configuración (etapa eliminada,
+     * pipeline archivado): ese movimiento no lo decide quien trabaja la oportunidad.
+     */
+    enforceRequirements = true,
   ): Promise<void> {
     const now = this.clock.now();
     const from = await tx.pipelineStage.findFirstOrThrow({ where: { id: opportunity.stageId } });
@@ -38,6 +45,14 @@ export class StageMover {
       0,
       Math.floor((now.getTime() - opportunity.stageEnteredAt.getTime()) / 1000),
     );
+    // E8: los campos que exige la etapa de destino, antes de escribir nada.
+    if (enforceRequirements) {
+      await this.requirements.assertOpportunity(
+        tx,
+        { ...opportunity, ...(extra as Partial<OpportunityValues>), stageId: to.id },
+        { entered: ['stage'] },
+      );
+    }
     const { value } = rates.value(opportunity.amount, opportunity.currency);
     await tx.opportunity.update({
       where: { id: opportunity.id },

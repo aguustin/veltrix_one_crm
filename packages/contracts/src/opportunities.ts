@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { BULK_LIMIT, CustomerRefSchema } from './customers';
+import { BULK_LIMIT, CustomerRefSchema, CustomRefsSchema } from './customers';
 import { MemberRefSchema } from './customization';
-import { FilterConditionSchema, SortSchema, type FilterType } from './filters';
+import { FiltersSchema, SortSchema, type FilterType } from './filters';
 import { pageSchema } from './pagination';
 import { CategoryColor } from './settings';
 
@@ -108,6 +108,8 @@ const opportunityFields = {
   expectedCloseDate: Day.nullish(),
   sourceId: Id.nullish(),
   tagIds: z.array(Id).max(50),
+  /** Por clave de campo. Al editar se combinan con los actuales; null borra el valor. */
+  customFields: z.record(z.unknown()),
 };
 
 export const CreateOpportunitySchema = z
@@ -237,7 +239,7 @@ export const OpportunityQuerySchema = z
     pipelineId: Id.optional(),
     tab: OpportunityTab.default('open'),
     q: text(200).optional(),
-    filters: z.array(FilterConditionSchema).max(30).default([]),
+    filters: FiltersSchema,
     sort: z.array(SortSchema).max(3).default([]),
     cursor: z.string().max(2000).optional(),
     limit: z.number().int().min(1).max(200).default(50),
@@ -293,6 +295,9 @@ export const OpportunityRowSchema = z.object({
   owner: MemberRefSchema,
   team: TeamRef.nullable(),
   tagIds: z.array(Id),
+  customFields: z.record(z.unknown()),
+  /** Nombres de los usuarios y clientes que aparecen en sus campos personalizados. */
+  customRefs: CustomRefsSchema,
   stageEnteredAt: z.string(),
   isStalled: z.boolean(),
   stalledSince: z.string().nullable(),
@@ -350,6 +355,10 @@ export const OpportunitySchema = OpportunityRowSchema.extend({
   createdBy: MemberRefSchema.nullable(),
   /** El contacto principal no está relacionado con el cliente: aviso, no error. */
   contactWarning: z.boolean(),
+  /** E9: servicio cuya renovación gestiona. Sin permiso sobre servicios, null. */
+  renewal: z
+    .object({ id: Id, serviceId: Id, serviceName: z.string(), dueDate: z.string() })
+    .nullable(),
   can: z.object({
     edit: z.boolean(),
     delete: z.boolean(),
@@ -418,7 +427,7 @@ export const PipelineSummaryQuerySchema = z
     from: Day,
     to: Day,
     q: text(200).optional(),
-    filters: z.array(FilterConditionSchema).max(30).default([]),
+    filters: FiltersSchema,
   })
   .strict();
 

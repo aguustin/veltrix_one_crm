@@ -18,6 +18,8 @@ import { Download } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { CustomerSelect, ListSelect, useListValues } from '@/components/customers/pickers';
+import { RegisterServicesDialog } from '@/components/renewals/dialogs';
+import { useSession } from '@/components/session';
 import { api } from '@/lib/client-api';
 import { knownNames } from '@/lib/customers';
 import { refreshProposals, useProposalAction } from '@/lib/proposals';
@@ -288,6 +290,11 @@ export function AcceptDialog({ proposal: p, onClose }: Props) {
   const [markWon, setMarkWon] = useState(open && p.acceptMarksWon);
   const [markCustomer, setMarkCustomer] = useState(true);
   const [supersedeOthers, setSupersedeOthers] = useState(true);
+  // F08: con la venta ganada, registrar los servicios desde las líneas aceptadas (E9).
+  const { can, hasFeature } = useSession();
+  const offerServices = open && can('services.create') && hasFeature('crm.renewals');
+  const [registerServices, setRegisterServices] = useState(offerServices);
+  const [registering, setRegistering] = useState(false);
   const files = useQuery({
     queryKey: ['opportunity', p.opportunity.id, 'files'],
     queryFn: () => api<{ items: FileDto[] }>(`opportunities/${p.opportunity.id}/files`),
@@ -300,6 +307,8 @@ export function AcceptDialog({ proposal: p, onClose }: Props) {
     'POST',
     { quiet: true },
   );
+  if (registering)
+    return <RegisterServicesDialog opportunityId={p.opportunity.id} onClose={onClose} />;
   return (
     <Dialog
       open
@@ -327,7 +336,8 @@ export function AcceptDialog({ proposal: p, onClose }: Props) {
                 {
                   onSuccess: () => {
                     toast({ title: t('proposals.acceptedToast', { number: p.number }) });
-                    onClose();
+                    if (offerServices && markWon && registerServices) setRegistering(true);
+                    else onClose();
                   },
                   onError: (error) => errors.fromApi(error),
                 },
@@ -386,6 +396,15 @@ export function AcceptDialog({ proposal: p, onClose }: Props) {
           <label className="flex items-center gap-2 pl-6 text-sm">
             <Checkbox checked={markCustomer} onCheckedChange={(v) => setMarkCustomer(v === true)} />
             {t('opportunities.close.markCustomer', { name: p.party.name })}
+          </label>
+        ) : null}
+        {offerServices && markWon ? (
+          <label className="flex items-center gap-2 pl-6 text-sm">
+            <Checkbox
+              checked={registerServices}
+              onCheckedChange={(v) => setRegisterServices(v === true)}
+            />
+            {t('renewals.register.offer')}
           </label>
         ) : null}
         <label className="flex items-center gap-2 text-sm">

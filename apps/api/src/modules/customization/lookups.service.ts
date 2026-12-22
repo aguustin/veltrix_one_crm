@@ -2,18 +2,12 @@ import { Injectable } from '@nestjs/common';
 import {
   ErrorCode,
   LIST_KEYS,
-  type CreateSavedView,
   type ListKey,
   type ListValueDto,
   type Lookups,
   type MemberRef,
-  type SavedViewDto,
-  type UpdateSavedView,
-  type ViewEntity,
 } from '@crm/contracts';
-import type { Prisma, SavedView } from '@crm/db';
-import { newId } from '@crm/shared';
-import { currentOrganizationId, type Tx } from '../../core/db/prisma.service';
+import type { Tx } from '../../core/db/prisma.service';
 import { TenantDb } from '../../core/db/tenant-db';
 import { AppError } from '../../core/errors/app-error';
 import { AccessService } from '../access/access.service';
@@ -36,15 +30,7 @@ const toMemberRef = (m: {
   isActive: m.status === 'active',
 });
 
-const toView = (v: SavedView): SavedViewDto => ({
-  id: v.id,
-  entityType: v.entityType as ViewEntity,
-  name: v.name,
-  config: v.config as unknown as SavedViewDto['config'],
-  version: v.version,
-});
-
-/** Datos de referencia para formularios y listados, directorio de usuarios y vistas personales. */
+/** Datos de referencia para formularios y listados, y directorio de usuarios. */
 @Injectable()
 export class LookupsService {
   constructor(
@@ -134,77 +120,5 @@ export class LookupsService {
       select: MEMBER_SELECT,
     });
     return new Map(rows.map((m) => [m.id, toMemberRef(m)]));
-  }
-
-  // ── Vistas guardadas (personales) ────────────────────────────
-  views(entityType: ViewEntity): Promise<{ items: SavedViewDto[] }> {
-    const ownerId = this.access.current().memberId;
-    return this.tenantDb.run(async (tx) => {
-      const rows = await tx.savedView.findMany({
-        where: { ownerId, entityType },
-        orderBy: [{ sort: 'asc' }, { name: 'asc' }],
-      });
-      return { items: rows.map(toView) };
-    });
-  }
-
-  createView(input: CreateSavedView): Promise<SavedViewDto> {
-    const ownerId = this.access.current().memberId;
-    return this.tenantDb.run(async (tx) => {
-      await this.assertFree(tx, ownerId, input.entityType, input.name);
-      const view = await tx.savedView.create({
-        data: {
-          id: newId(),
-          organizationId: currentOrganizationId(),
-          ownerId,
-          entityType: input.entityType,
-          name: input.name,
-          config: input.config as Prisma.InputJsonObject,
-        },
-      });
-      return toView(view);
-    });
-  }
-
-  updateView(id: string, { version, name, config }: UpdateSavedView): Promise<SavedViewDto> {
-    const ownerId = this.access.current().memberId;
-    return this.tenantDb.run(async (tx) => {
-      const before = await tx.savedView.findFirst({ where: { id, ownerId } });
-      if (!before) throw new AppError(ErrorCode.notFound);
-      if (before.version !== version) throw new AppError(ErrorCode.versionConflict);
-      if (name) await this.assertFree(tx, ownerId, before.entityType, name, id);
-      const saved = await tx.savedView.update({
-        where: { id },
-        data: {
-          name,
-          config: config as Prisma.InputJsonObject | undefined,
-          version: { increment: 1 },
-        },
-      });
-      return toView(saved);
-    });
-  }
-
-  deleteView(id: string): Promise<void> {
-    const ownerId = this.access.current().memberId;
-    return this.tenantDb.run(async (tx) => {
-      const { count } = await tx.savedView.deleteMany({ where: { id, ownerId } });
-      if (count === 0) throw new AppError(ErrorCode.notFound);
-    });
-  }
-
-  private async assertFree(
-    tx: Tx,
-    ownerId: string,
-    entityType: string,
-    name: string,
-    exceptId?: string,
-  ): Promise<void> {
-    const taken = await tx.savedView.findFirst({
-      where: { ownerId, entityType, name, id: { not: exceptId } },
-    });
-    if (taken) {
-      throw new AppError(ErrorCode.conflict, undefined, [{ path: 'name', code: 'duplicated' }]);
-    }
   }
 }

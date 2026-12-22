@@ -33,6 +33,7 @@ import {
   useBoard,
   type BoardQuery,
 } from '@/lib/opportunities';
+import { useWithRequirements } from '@/components/requirements-gate';
 import { useErrors } from '@/lib/use-errors';
 import { useFormat } from '@/lib/use-format';
 import { useLabel } from '@/lib/use-label';
@@ -61,6 +62,7 @@ export function OpportunityKanban({
   const client = useQueryClient();
   const { can } = useSession();
   const { showError } = useErrors();
+  const withRequirements = useWithRequirements();
   const board = useBoard(query);
   const stages = openStages(pipeline);
   const targets: Target[] = useMemo(
@@ -110,10 +112,12 @@ export function OpportunityKanban({
         }),
       });
     try {
-      await api(`opportunities/${row.id}/stage`, {
-        method: 'POST',
-        body: { stageId: target.stage.id, version: row.version },
-      });
+      await withRequirements('opportunity', row.id, (version) =>
+        api(`opportunities/${row.id}/stage`, {
+          method: 'POST',
+          body: { stageId: target.stage.id, version: version ?? row.version },
+        }),
+      );
       setAnnounce(t('kanban.moved', { name: row.name, stage: label(target.stage.name) }));
     } catch (error) {
       if (before) client.setQueryData(key, before);

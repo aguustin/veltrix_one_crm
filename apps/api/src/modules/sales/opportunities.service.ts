@@ -7,12 +7,14 @@ import {
   type BulkResult,
   type ChangePipeline,
   type CreateOpportunity,
+  type GroupsDto,
   type HistoryEntry,
   type LoseOpportunity,
   type MoveStage,
   type OpportunityBoard,
   type OpportunityBoardQuery,
   type OpportunityDto,
+  type OpportunityGroupQuery,
   type OpportunityPage,
   type OpportunityQuery,
   type ReopenOpportunity,
@@ -24,6 +26,7 @@ import {
 import { Prisma, type Opportunity, type Party } from '@crm/db';
 import { localDate, newId, normalizeText, zonedTime, type Clock } from '@crm/shared';
 import { CLOCK } from '../../core/clock/clock';
+import { groupCount } from '../../core/db/group-count';
 import { keyset } from '../../core/db/keyset';
 import { currentOrganizationId, type Tx } from '../../core/db/prisma.service';
 import { TenantDb } from '../../core/db/tenant-db';
@@ -35,10 +38,13 @@ import { TimelineRecorder } from '../collaboration/timeline-recorder';
 import { CustomersService } from '../customers/customers.service';
 import { PartyAccess } from '../customers/party-access';
 import { invalid, PartyWriter } from '../customers/party-writer';
+import { CustomFieldsService } from '../customization/custom-fields.service';
 import { LookupsService } from '../customization/lookups.service';
+import { bulkCode, RequirementsService } from '../customization/requirements.service';
 import { TagsService } from '../customization/tags.service';
 import { SearchService } from '../search/search.service';
 import { PreferencesService } from '../settings/preferences.service';
+import { CloseHooks } from './close-hooks';
 import { dayDate, rateTable, totals, type RateTable } from './money';
 import { OpportunityAccess } from './opportunity-access';
 import {
@@ -55,6 +61,10 @@ const COUNT_LIMIT = 10_000;
 const SEARCH_LIMIT = 1_000;
 type Fields = Record<string, unknown>;
 type Where = Prisma.OpportunityWhereInput;
+type GroupRow = Record<string, unknown> &
+  Pick<Opportunity, 'status' | 'amount' | 'currency' | 'amountBase' | 'probabilityOverride'> & {
+    stage: { probability: number };
+  };
 
 export interface CreateOptions {
   sourceLeadId?: string;
@@ -74,12 +84,15 @@ export class OpportunitiesService {
     private readonly writer: PartyWriter,
     private readonly customers: CustomersService,
     private readonly tags: TagsService,
+    private readonly fields: CustomFieldsService,
+    private readonly requirements: RequirementsService,
     private readonly lookups: LookupsService,
     private readonly search: SearchService,
     private readonly preferences: PreferencesService,
     private readonly timeline: TimelineRecorder,
     private readonly audit: AuditService,
     private readonly outbox: Outbox,
+    private readonly hooks: CloseHooks,
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
@@ -106,6 +119,67 @@ export class OpportunitiesService {
         nextCursor,
         total: total === null ? null : Math.min(total, COUNT_LIMIT),
         totalCapped: total !== null && total > COUNT_LIMIT,
+      };
+    });
+  }
+
+  /**
+   * Agrupación de la tabla: cantidad por valor y, como en el tablero, importe y ponderado en moneda
+   * base (las abiertas con la tasa de hoy; las cerradas con su importe congelado).
+   */
+  groups(query: OpportunityGroupQuery): Promise<GroupsDto> {
+    const ctx = this.access.current();
+    return this.tenantDb.run(async (tx) => {
+      const filters = await this.filterContext(tx, ctx);
+      const conditions = await this.conditions(tx, ctx, filters, query);
+      const field = query.groupBy;
+      const counted = await groupCount(
+        (args) => tx.opportunity.groupBy(args as never) as never,
+        field,
+        { AND: conditions },
+        (ids) => this.lookups.memberRefs(tx, ids),
+      );
+      const rates = await rateTable(tx, filters.today);
+      const rows = await tx.opportunity.findMany({
+        where: { AND: conditions },
+        select: {
+          [field]: true,
+          status: true,
+          amount: true,
+          currency: true,
+          amountBase: true,
+          probabilityOverride: true,
+          stage: { select: { probability: true } },
+        },
+      });
+      const zero = new Prisma.Decimal(0);
+      const sums = new Map<
+        string | null,
+        { amount: Prisma.Decimal; weighted: Prisma.Decimal; noAmount: number; noRate: number }
+      >();
+      for (const o of rows as unknown as GroupRow[]) {
+        const key = o[field] === null ? null : String(o[field]);
+        const sum = sums.get(key) ?? { amount: zero, weighted: zero, noAmount: 0, noRate: 0 };
+        sums.set(key, sum);
+        const value = o.status === 'open' ? rates.value(o.amount, o.currency).value : o.amountBase;
+        if (o.amount === null) sum.noAmount += 1;
+        else if (value === null) sum.noRate += 1;
+        if (value === null) continue;
+        sum.amount = sum.amount.add(value);
+        sum.weighted = sum.weighted.add(value.mul(probabilityOf(o)).div(100));
+      }
+      return {
+        ...counted,
+        items: counted.items.map((g) => {
+          const sum = sums.get(g.key);
+          return {
+            ...g,
+            amountBase: (sum?.amount ?? zero).toFixed(2),
+            weightedBase: (sum?.weighted ?? zero).toFixed(2),
+            withoutAmount: sum?.noAmount ?? 0,
+            withoutRate: sum?.noRate ?? 0,
+          };
+        }),
       };
     });
   }
@@ -268,6 +342,13 @@ export class OpportunitiesService {
     }
     if (!options.trustedSource) await this.assertSource(tx, input.sourceId);
     const money = await this.money(tx, party, input.amount ?? null, input.currency ?? null);
+    const customFields = await this.fields.apply(
+      tx,
+      await this.fields.definitions(tx, 'opportunity'),
+      {},
+      input.customFields,
+      { creating: true, seesSensitive: this.access.has(ctx, 'fields.sensitive.view') },
+    );
     const contacts = [...input.contacts];
     if (input.primaryContactId) {
       await this.person(tx, ctx, input.primaryContactId, 'primaryContactId');
@@ -295,6 +376,7 @@ export class OpportunitiesService {
         expectedCloseDate: input.expectedCloseDate ? dayDate(input.expectedCloseDate) : null,
         sourceId: input.sourceId ?? null,
         sourceLeadId: options.sourceLeadId ?? null,
+        customFields: customFields as Prisma.InputJsonObject,
         stageEnteredAt: now,
         ownerId,
         teamId,
@@ -318,6 +400,8 @@ export class OpportunitiesService {
     });
     for (const c of contacts) await this.insertContact(tx, ctx, id, c.personId, c.roleId ?? null);
     if (input.tagIds?.length) await this.tags.assign(tx, [id], input.tagIds, [], 'opportunityId');
+    // E8: lo que exigen la etapa inicial y el tipo de negocio.
+    await this.requirements.checkOpportunity(tx, id, { entered: ['stage', 'deal_type'] });
     await this.audit.record(tx, {
       category: 'data',
       action: 'opportunity.created',
@@ -351,98 +435,131 @@ export class OpportunitiesService {
   update(id: string, { version, ...input }: UpdateOpportunity): Promise<OpportunityDto> {
     const ctx = this.access.current();
     return this.tenantDb.run(async (tx) => {
-      const o = await this.editable(tx, ctx, id, 'opportunities.edit');
-      if (o.version !== version) throw new AppError(ErrorCode.versionConflict);
-      const changes: Prisma.OpportunityUncheckedUpdateInput = {};
-      const before: Fields = {};
-      const after: Fields = {};
-      const set = (key: string, from: unknown, to: unknown) => {
-        (changes as Fields)[key] = to;
-        before[key] = from;
-        after[key] = to;
-      };
-      if (input.name !== undefined) {
-        set('name', o.name, input.name);
-        changes.nameKey = normalizeText(input.name).slice(0, 300);
-      }
-      let party: Party | null = null;
-      if (input.partyId !== undefined && input.partyId !== o.partyId) {
-        party = await this.customer(tx, ctx, input.partyId);
-        set('partyId', o.partyId, party.id);
-      }
-      if (input.primaryContactId !== undefined && input.primaryContactId !== o.primaryContactId) {
-        if (input.primaryContactId) {
-          await this.person(tx, ctx, input.primaryContactId, 'primaryContactId');
-          const listed = await tx.opportunityContact.count({
-            where: { opportunityId: id, personId: input.primaryContactId },
-          });
-          if (listed === 0) await this.insertContact(tx, ctx, id, input.primaryContactId, null);
-        }
-        set('primaryContactId', o.primaryContactId, input.primaryContactId);
-      }
-      if (input.dealType !== undefined) set('dealType', o.dealType, input.dealType);
-      if (input.amount !== undefined || input.currency !== undefined) {
-        party ??= await tx.party.findFirstOrThrow({ where: { id: o.partyId } });
-        const money = await this.money(
-          tx,
-          party,
-          input.amount === undefined ? (o.amount?.toFixed(2) ?? null) : input.amount,
-          input.currency === undefined ? o.currency : input.currency,
-        );
-        set('amount', o.amount?.toFixed(2) ?? null, money.amount?.toFixed(2) ?? null);
-        set('currency', o.currency, money.currency);
-        changes.amount = money.amount;
-      }
-      if (input.probabilityOverride !== undefined) {
-        this.assertProbability(ctx);
-        set('probabilityOverride', o.probabilityOverride, input.probabilityOverride);
-      }
-      if (input.expectedCloseDate !== undefined) {
-        set(
-          'expectedCloseDate',
-          o.expectedCloseDate?.toISOString().slice(0, 10) ?? null,
-          input.expectedCloseDate,
-        );
-        changes.expectedCloseDate = input.expectedCloseDate
-          ? dayDate(input.expectedCloseDate)
-          : null;
-      }
-      if (input.sourceId !== undefined && input.sourceId !== o.sourceId) {
-        await this.assertSource(tx, input.sourceId);
-        set('sourceId', o.sourceId, input.sourceId);
-      }
-      if (input.tagIds) {
-        const current = await this.tagIds(tx, id);
-        await this.tags.assign(
-          tx,
-          [id],
-          input.tagIds.filter((t) => !current.includes(t)),
-          current.filter((t) => !input.tagIds?.includes(t)),
-          'opportunityId',
-        );
-        before.tagIds = current;
-        after.tagIds = await this.tagIds(tx, id);
-      }
-      const audited = diff<Fields>(before, after);
-      await tx.opportunity.update({
-        where: { id },
-        data: { ...changes, updatedBy: ctx.memberId, version: { increment: 1 } },
-      });
-      if (Object.keys(audited).length > 0) {
-        await this.audit.record(tx, {
-          category: 'data',
-          action: 'opportunity.updated',
-          entityType: 'opportunity',
-          entityId: id,
-          changes: audited,
-        });
-        await this.emit(tx, DomainEventType.opportunityUpdated, id, {
-          fields: Object.keys(audited),
-        });
-      }
-      await this.index(tx, id);
+      await this.updateIn(tx, ctx, id, input, version);
       return this.detail(tx, ctx, id);
     });
+  }
+
+  /** Dentro de una transacción ajena (importación). Sin `version`, se aplica sobre la actual. */
+  async updateIn(
+    tx: Tx,
+    ctx: AccessContext,
+    id: string,
+    input: Omit<UpdateOpportunity, 'version'>,
+    version?: number,
+  ): Promise<void> {
+    const o = await this.editable(tx, ctx, id, 'opportunities.edit');
+    if (version !== undefined && o.version !== version) {
+      throw new AppError(ErrorCode.versionConflict);
+    }
+    const changes: Prisma.OpportunityUncheckedUpdateInput = {};
+    const before: Fields = {};
+    const after: Fields = {};
+    const set = (key: string, from: unknown, to: unknown) => {
+      (changes as Fields)[key] = to;
+      before[key] = from;
+      after[key] = to;
+    };
+    if (input.name !== undefined) {
+      set('name', o.name, input.name);
+      changes.nameKey = normalizeText(input.name).slice(0, 300);
+    }
+    let party: Party | null = null;
+    if (input.partyId !== undefined && input.partyId !== o.partyId) {
+      party = await this.customer(tx, ctx, input.partyId);
+      set('partyId', o.partyId, party.id);
+    }
+    if (input.primaryContactId !== undefined && input.primaryContactId !== o.primaryContactId) {
+      if (input.primaryContactId) {
+        await this.person(tx, ctx, input.primaryContactId, 'primaryContactId');
+        const listed = await tx.opportunityContact.count({
+          where: { opportunityId: id, personId: input.primaryContactId },
+        });
+        if (listed === 0) await this.insertContact(tx, ctx, id, input.primaryContactId, null);
+      }
+      set('primaryContactId', o.primaryContactId, input.primaryContactId);
+    }
+    if (input.dealType !== undefined) set('dealType', o.dealType, input.dealType);
+    if (input.amount !== undefined || input.currency !== undefined) {
+      party ??= await tx.party.findFirstOrThrow({ where: { id: o.partyId } });
+      const money = await this.money(
+        tx,
+        party,
+        input.amount === undefined ? (o.amount?.toFixed(2) ?? null) : input.amount,
+        input.currency === undefined ? o.currency : input.currency,
+      );
+      set('amount', o.amount?.toFixed(2) ?? null, money.amount?.toFixed(2) ?? null);
+      set('currency', o.currency, money.currency);
+      changes.amount = money.amount;
+    }
+    if (input.probabilityOverride !== undefined) {
+      this.assertProbability(ctx);
+      set('probabilityOverride', o.probabilityOverride, input.probabilityOverride);
+    }
+    if (input.expectedCloseDate !== undefined) {
+      set(
+        'expectedCloseDate',
+        o.expectedCloseDate?.toISOString().slice(0, 10) ?? null,
+        input.expectedCloseDate,
+      );
+      changes.expectedCloseDate = input.expectedCloseDate ? dayDate(input.expectedCloseDate) : null;
+    }
+    if (input.sourceId !== undefined && input.sourceId !== o.sourceId) {
+      await this.assertSource(tx, input.sourceId);
+      set('sourceId', o.sourceId, input.sourceId);
+    }
+    if (input.tagIds) {
+      const current = await this.tagIds(tx, id);
+      await this.tags.assign(
+        tx,
+        [id],
+        input.tagIds.filter((t) => !current.includes(t)),
+        current.filter((t) => !input.tagIds?.includes(t)),
+        'opportunityId',
+      );
+      before.tagIds = current;
+      after.tagIds = await this.tagIds(tx, id);
+    }
+    const touched = Object.keys(after).filter((k) => k !== 'currency');
+    if (input.customFields) {
+      const current = o.customFields as Fields;
+      const next = await this.fields.apply(
+        tx,
+        await this.fields.definitions(tx, 'opportunity'),
+        current,
+        input.customFields,
+        { creating: false, seesSensitive: this.access.has(ctx, 'fields.sensitive.view') },
+      );
+      changes.customFields = next as Prisma.InputJsonObject;
+      for (const key of Object.keys(input.customFields)) {
+        before[`customFields.${key}`] = current[key] ?? null;
+        after[`customFields.${key}`] = next[key] ?? null;
+        touched.push(`cf:${key}`);
+      }
+    }
+    const audited = diff<Fields>(before, after);
+    await tx.opportunity.update({
+      where: { id },
+      data: { ...changes, updatedBy: ctx.memberId, version: { increment: 1 } },
+    });
+    // E8: no se vacía lo que exige la etapa o el tipo; un tipo nuevo exige todos sus campos.
+    await this.requirements.checkOpportunity(tx, id, {
+      entered: input.dealType !== undefined && input.dealType !== o.dealType ? ['deal_type'] : [],
+      touched,
+    });
+    if (Object.keys(audited).length > 0) {
+      await this.audit.record(tx, {
+        category: 'data',
+        action: 'opportunity.updated',
+        entityType: 'opportunity',
+        entityId: id,
+        changes: audited,
+      });
+      await this.emit(tx, DomainEventType.opportunityUpdated, id, {
+        fields: Object.keys(audited),
+      });
+    }
+    await this.index(tx, id);
   }
 
   transfer(id: string, input: TransferOpportunity): Promise<void> {
@@ -535,6 +652,20 @@ export class OpportunitiesService {
       ) {
         await this.customers.setStatus(tx, ctx, party.id, 'customer');
       }
+      // E9: una renovación ganada abre el período nuevo del servicio.
+      await this.hooks.run(
+        'won',
+        tx,
+        ctx,
+        await tx.opportunity.findFirstOrThrow({ where: { id } }),
+        {
+          closedOn,
+          amount,
+          currency,
+          amountBase: valuation.value,
+          fxRate: valuation.rate,
+        },
+      );
       await this.emit(tx, DomainEventType.opportunityWon, id, {
         partyId: o.partyId,
         ownerId: o.ownerId,
@@ -591,6 +722,10 @@ export class OpportunitiesService {
         { lostReasonId: { from: null, to: input.reasonId } },
         { reasonId: input.reasonId },
       );
+      await this.hooks.run('lost', tx, ctx, o, {
+        reasonId: input.reasonId,
+        comment: input.comment ?? null,
+      });
       await this.emit(tx, DomainEventType.opportunityLost, id, {
         partyId: o.partyId,
         ownerId: o.ownerId,
@@ -613,6 +748,7 @@ export class OpportunitiesService {
       }
       if (o.version !== input.version) throw new AppError(ErrorCode.versionConflict);
       if (o.status === 'open') throw new AppError(ErrorCode.conflict);
+      await this.hooks.run('reopening', tx, ctx, o);
       const stage = await this.pipelines.openStage(tx, o.pipelineId, input.stageId);
       await this.mover.move(tx, ctx.memberId, o, stage, await this.rates(tx), {
         amountBase: null,
@@ -711,6 +847,11 @@ export class OpportunitiesService {
         sourceId: o.sourceId,
         teamId: o.teamId,
         tagIds: await this.tagIds(tx, id),
+        customFields: this.fields.visible(
+          await this.fields.definitions(tx, 'opportunity'),
+          o.customFields,
+          this.access.has(ctx, 'fields.sensitive.view'),
+        ),
         contacts: contacts.map((c) => ({ personId: c.personId, roleId: c.roleId })),
       });
       return this.detail(tx, ctx, copy);
@@ -759,7 +900,7 @@ export class OpportunitiesService {
             result.done.push(id);
           } catch (error) {
             if (!(error instanceof AppError)) throw error;
-            result.failed.push({ id, code: error.code });
+            result.failed.push({ id, code: bulkCode(error) });
           }
         }
         return result;
@@ -779,7 +920,10 @@ export class OpportunitiesService {
       entityId: id,
       title: o.name,
       subtitle: o.party.displayName,
-      text: [o.party.displayName],
+      text: [
+        o.party.displayName,
+        this.fields.searchText(await this.fields.definitions(tx, 'opportunity'), o.customFields),
+      ],
       ownerId: o.ownerId,
       teamId: o.teamId,
       updatedAt: o.updatedAt,
@@ -805,7 +949,12 @@ export class OpportunitiesService {
       this.preferences.effective(tx, ctx.memberId),
       tx.orgSettings.findFirstOrThrow({ select: { timezone: true } }),
     ]);
-    return { memberId: ctx.memberId, now, timezone, today: localDate(now, org.timezone) };
+    const fields = await this.fields.filterable(
+      tx,
+      'opportunity',
+      this.access.has(ctx, 'fields.sensitive.view'),
+    );
+    return { memberId: ctx.memberId, now, timezone, today: localDate(now, org.timezone), fields };
   }
 
   private async conditions(
@@ -852,7 +1001,7 @@ export class OpportunitiesService {
     return o;
   }
 
-  private async toStage(
+  async toStage(
     tx: Tx,
     ctx: AccessContext,
     id: string,
@@ -1014,7 +1163,7 @@ export class OpportunitiesService {
     });
   }
 
-  private async assign(
+  async assign(
     tx: Tx,
     ctx: AccessContext,
     id: string,
@@ -1066,6 +1215,11 @@ export class OpportunitiesService {
     const o = await this.editable(tx, ctx, id, 'opportunities.edit');
     const before = o.expectedCloseDate?.toISOString().slice(0, 10) ?? null;
     if (before === day) return;
+    await this.requirements.assertOpportunity(
+      tx,
+      { ...o, expectedCloseDate: day ? dayDate(day) : null },
+      { entered: [], touched: ['expectedCloseDate'] },
+    );
     await tx.opportunity.update({
       where: { id },
       data: {
@@ -1104,13 +1258,14 @@ export class OpportunitiesService {
     });
   }
 
-  private async trash(tx: Tx, ctx: AccessContext, id: string): Promise<void> {
+  async trash(tx: Tx, ctx: AccessContext, id: string): Promise<void> {
     const o = await this.access.load(tx, ctx, id, 'opportunities.delete', { lock: true });
     await tx.opportunity.update({
       where: { id },
       data: { deletedAt: this.clock.now(), deletedBy: ctx.memberId, version: { increment: 1 } },
     });
     await this.search.remove(tx, 'opportunity', [id]);
+    await this.hooks.run('trashed', tx, o);
     await this.lifecycle(tx, o, 'deleted', DomainEventType.opportunityDeleted);
   }
 
@@ -1129,6 +1284,7 @@ export class OpportunitiesService {
       data: { deletedAt: null, deletedBy: null, version: { increment: 1 } },
     });
     await this.index(tx, id);
+    await this.hooks.run('restored', tx, o);
     await this.lifecycle(tx, o, 'restored', DomainEventType.opportunityRestored);
   }
 

@@ -39,6 +39,16 @@ export function useFormat() {
             : { maximumFractionDigits: 2 }),
         }),
       percent: (value: number) => format.number(value / 100, { style: 'percent' }),
+      /** Proporción 0–1 como porcentaje con un decimal. */
+      rate: (value: number) => format.number(value, { style: 'percent', maximumFractionDigits: 1 }),
+      /** Días u horas: "12 días". */
+      unit: (value: number, unit: 'day' | 'hour') =>
+        format.number(value, {
+          style: 'unit',
+          unit,
+          unitDisplay: 'long',
+          maximumFractionDigits: 1,
+        }),
       bytes: (size: number) =>
         size < 1024 * 1024
           ? format.number(Math.max(1, Math.round(size / 1024)), {

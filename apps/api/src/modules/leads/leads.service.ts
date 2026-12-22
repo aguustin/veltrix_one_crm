@@ -7,7 +7,9 @@ import {
   type CreateLead,
   type DisqualifyLead,
   type HistoryEntry,
+  type GroupsDto,
   type LeadDto,
+  type LeadGroupQuery,
   type LeadPage,
   type LeadQuery,
   type ReopenLead,
@@ -17,6 +19,7 @@ import {
 import type { Lead, Prisma } from '@crm/db';
 import { matchKey, newId, normalizeText, type Clock } from '@crm/shared';
 import { CLOCK } from '../../core/clock/clock';
+import { groupCount } from '../../core/db/group-count';
 import { keyset } from '../../core/db/keyset';
 import { currentOrganizationId, type Tx } from '../../core/db/prisma.service';
 import { TenantDb } from '../../core/db/tenant-db';
@@ -27,7 +30,9 @@ import { AuditService, diff } from '../audit/audit.service';
 import { leadRef } from '../collaboration/record-key';
 import { TimelineRecorder } from '../collaboration/timeline-recorder';
 import { invalid, PartyWriter } from '../customers/party-writer';
+import { CustomFieldsService } from '../customization/custom-fields.service';
 import { LookupsService } from '../customization/lookups.service';
+import { bulkCode, RequirementsService } from '../customization/requirements.service';
 import { TagsService } from '../customization/tags.service';
 import { SearchService } from '../search/search.service';
 import { PreferencesService } from '../settings/preferences.service';
@@ -88,6 +93,8 @@ export class LeadsService {
     private readonly statuses: LeadStatusesService,
     private readonly writer: PartyWriter,
     private readonly tags: TagsService,
+    private readonly fields: CustomFieldsService,
+    private readonly requirements: RequirementsService,
     private readonly lookups: LookupsService,
     private readonly search: SearchService,
     private readonly preferences: PreferencesService,
@@ -101,18 +108,7 @@ export class LeadsService {
   query(query: LeadQuery): Promise<LeadPage> {
     const ctx = this.access.current();
     return this.tenantDb.run(async (tx) => {
-      const { timezone } = await this.preferences.effective(tx, ctx.memberId);
-      const filters = { memberId: ctx.memberId, now: this.clock.now(), timezone };
-      const conditions: Where[] = [
-        this.access.where(ctx),
-        { deletedAt: null },
-        tabWhere(query.tab, filters),
-        ...leadWhere(query.filters, filters),
-      ];
-      if (query.q) {
-        const ids = await this.search.ids(tx, ctx, 'lead', 'leads.view', query.q, SEARCH_LIMIT);
-        conditions.push({ id: { in: ids } });
-      }
+      const conditions = await this.conditions(tx, ctx, query);
       const page = keyset(leadSort(query.sort), query.cursor, query.limit);
       const rows = await tx.lead.findMany({
         where: { AND: [...conditions, ...(page.where ? [page.where as Where] : [])] },
@@ -125,12 +121,52 @@ export class LeadsService {
         ? null
         : await tx.lead.count({ where: { AND: conditions }, take: COUNT_LIMIT + 1 });
       return {
-        items: await this.reader.rows(tx, items),
+        items: await this.reader.rows(tx, ctx, items),
         nextCursor,
         total: total === null ? null : Math.min(total, COUNT_LIMIT),
         totalCapped: total !== null && total > COUNT_LIMIT,
       };
     });
+  }
+
+  /** Agrupación de la tabla: cantidad por valor, con los mismos filtros que el listado. */
+  groups(query: LeadGroupQuery): Promise<GroupsDto> {
+    const ctx = this.access.current();
+    return this.tenantDb.run(async (tx) =>
+      groupCount(
+        (args) => tx.lead.groupBy(args as never) as never,
+        query.groupBy,
+        {
+          AND: await this.conditions(tx, ctx, query),
+        },
+        (ids) => this.lookups.memberRefs(tx, ids),
+      ),
+    );
+  }
+
+  private async conditions(
+    tx: Tx,
+    ctx: AccessContext,
+    query: Pick<LeadQuery, 'tab' | 'filters' | 'q'>,
+  ): Promise<Where[]> {
+    const { timezone } = await this.preferences.effective(tx, ctx.memberId);
+    const fields = await this.fields.filterable(
+      tx,
+      'lead',
+      this.access.has(ctx, 'fields.sensitive.view'),
+    );
+    const filters = { memberId: ctx.memberId, now: this.clock.now(), timezone, fields };
+    const conditions: Where[] = [
+      this.access.where(ctx),
+      { deletedAt: null },
+      tabWhere(query.tab, filters),
+      ...leadWhere(query.filters, filters),
+    ];
+    if (query.q) {
+      const ids = await this.search.ids(tx, ctx, 'lead', 'leads.view', query.q, SEARCH_LIMIT);
+      conditions.push({ id: { in: ids } });
+    }
+    return conditions;
   }
 
   get(id: string): Promise<LeadDto> {
@@ -180,115 +216,167 @@ export class LeadsService {
   create(input: CreateLead): Promise<LeadDto> {
     const ctx = this.access.current();
     return this.tenantDb.run(async (tx) => {
-      const ownerId = input.ownerId ?? ctx.memberId;
-      if (ownerId !== ctx.memberId && !this.access.has(ctx, 'leads.assign')) {
-        throw new AppError(ErrorCode.forbidden);
-      }
-      await this.writer.assertAssignees(tx, { ownerId, teamId: input.teamId });
-      await this.assertSource(tx, input.sourceId);
-      const status = input.statusId
-        ? await this.statuses.selectable(tx, input.statusId)
-        : await this.statuses.initial(tx);
-      const id = newId();
-      const now = this.clock.now();
-      const data = pick(input, DATA_FIELDS);
-      await tx.lead.create({
-        data: {
-          ...data,
-          website: normalizeWebsite(input.website) ?? null,
-          id,
-          organizationId: currentOrganizationId(),
-          ...leadNameColumns(input),
-          statusId: status.id,
-          statusChangedAt: now,
-          qualifiedAt: status.category === 'qualified' ? now : null,
-          ownerId,
-          teamId: input.teamId ?? null,
-          createdBy: ctx.memberId,
-          updatedBy: ctx.memberId,
-        } as Prisma.LeadUncheckedCreateInput,
-      });
-      await tx.leadStatusHistory.create({
-        data: {
-          id: newId(),
-          organizationId: currentOrganizationId(),
-          leadId: id,
-          fromStatusId: null,
-          toStatusId: status.id,
-          changedAt: now,
-          changedBy: ctx.memberId,
-        },
-      });
-      if (input.contactPoints)
-        await this.writer.setContactPoints(tx, leadRef(id), input.contactPoints);
-      if (input.tagIds?.length) await this.tags.assign(tx, [id], input.tagIds, [], 'leadId');
-      if (input.note) await this.addNote(tx, ctx, id, input.note);
-      await this.audit.record(tx, {
-        category: 'data',
-        action: 'lead.created',
-        entityType: 'lead',
-        entityId: id,
-        changes: diff<Fields>({}, { name: leadName(input), ownerId, statusId: status.id }),
-      });
-      await this.timeline.add(tx, { type: 'created', partyIds: [], leadIds: [id] });
-      await this.index(tx, id);
-      await this.emit(tx, DomainEventType.leadCreated, id, { ownerId });
+      const id = await this.createIn(tx, ctx, input);
       return this.reader.detail(tx, ctx, id);
     });
+  }
+
+  /** Alta dentro de una transacción ajena (importación). */
+  async createIn(tx: Tx, ctx: AccessContext, input: CreateLead): Promise<string> {
+    const ownerId = input.ownerId ?? ctx.memberId;
+    if (ownerId !== ctx.memberId && !this.access.has(ctx, 'leads.assign')) {
+      throw new AppError(ErrorCode.forbidden);
+    }
+    await this.writer.assertAssignees(tx, { ownerId, teamId: input.teamId });
+    await this.assertSource(tx, input.sourceId);
+    const status = input.statusId
+      ? await this.statuses.selectable(tx, input.statusId)
+      : await this.statuses.initial(tx);
+    const customFields = await this.fields.apply(
+      tx,
+      await this.fields.definitions(tx, 'lead'),
+      {},
+      input.customFields,
+      { creating: true, seesSensitive: this.access.has(ctx, 'fields.sensitive.view') },
+    );
+    const id = newId();
+    const now = this.clock.now();
+    const data = pick(input, DATA_FIELDS);
+    await tx.lead.create({
+      data: {
+        ...data,
+        customFields: customFields as Prisma.InputJsonObject,
+        website: normalizeWebsite(input.website) ?? null,
+        id,
+        organizationId: currentOrganizationId(),
+        ...leadNameColumns(input),
+        statusId: status.id,
+        statusChangedAt: now,
+        qualifiedAt: status.category === 'qualified' ? now : null,
+        ownerId,
+        teamId: input.teamId ?? null,
+        createdBy: ctx.memberId,
+        updatedBy: ctx.memberId,
+      } as Prisma.LeadUncheckedCreateInput,
+    });
+    await tx.leadStatusHistory.create({
+      data: {
+        id: newId(),
+        organizationId: currentOrganizationId(),
+        leadId: id,
+        fromStatusId: null,
+        toStatusId: status.id,
+        changedAt: now,
+        changedBy: ctx.memberId,
+      },
+    });
+    if (input.contactPoints) {
+      await this.writer.setContactPoints(tx, leadRef(id), input.contactPoints, { fresh: true });
+    }
+    if (input.tagIds?.length) await this.tags.assign(tx, [id], input.tagIds, [], 'leadId');
+    // E8: lo que exige el estado inicial.
+    await this.requirements.checkLead(tx, id, { entered: ['lead_status'] });
+    if (input.note) await this.addNote(tx, ctx, id, input.note);
+    await this.audit.record(tx, {
+      category: 'data',
+      action: 'lead.created',
+      entityType: 'lead',
+      entityId: id,
+      changes: diff<Fields>({}, { name: leadName(input), ownerId, statusId: status.id }),
+    });
+    await this.timeline.add(tx, { type: 'created', partyIds: [], leadIds: [id] });
+    await this.index(tx, id);
+    await this.emit(tx, DomainEventType.leadCreated, id, { ownerId });
+    return id;
   }
 
   update(id: string, { version, ...input }: UpdateLead): Promise<LeadDto> {
     const ctx = this.access.current();
     return this.tenantDb.run(async (tx) => {
-      const lead = await this.editable(tx, ctx, id, 'leads.edit');
-      if (lead.version !== version) throw new AppError(ErrorCode.versionConflict);
-      if (input.sourceId !== lead.sourceId) await this.assertSource(tx, input.sourceId);
-      const changes: Fields = pick(input, DATA_FIELDS);
-      if (input.website !== undefined) changes.website = normalizeWebsite(input.website);
-      const next = { ...lead, ...changes } as Lead;
-      if (!leadName(next)) throw invalid('firstName', 'name_required');
-      const before: Fields = { ...lead };
-      const after: Fields = { ...changes };
-      if (input.contactPoints) {
-        before.contactPoints = await this.contacts(tx, id);
-        await this.writer.setContactPoints(tx, leadRef(id), input.contactPoints);
-        after.contactPoints = await this.contacts(tx, id);
-      }
-      if (input.tagIds) {
-        const current = await this.tagIds(tx, id);
-        await this.tags.assign(
-          tx,
-          [id],
-          input.tagIds.filter((t) => !current.includes(t)),
-          current.filter((t) => !input.tagIds?.includes(t)),
-          'leadId',
-        );
-        before.tagIds = current;
-        after.tagIds = await this.tagIds(tx, id);
-      }
-      const audited = diff<Fields>(before, after);
-      await tx.lead.update({
-        where: { id },
-        data: {
-          ...(changes as Prisma.LeadUncheckedUpdateInput),
-          ...leadNameColumns(next),
-          updatedBy: ctx.memberId,
-          version: { increment: 1 },
-        },
-      });
-      if (Object.keys(audited).length > 0) {
-        await this.audit.record(tx, {
-          category: 'data',
-          action: 'lead.updated',
-          entityType: 'lead',
-          entityId: id,
-          changes: audited,
-        });
-        await this.emit(tx, DomainEventType.leadUpdated, id, { fields: Object.keys(audited) });
-      }
-      await this.index(tx, id);
+      await this.updateIn(tx, ctx, id, input, version);
       return this.reader.detail(tx, ctx, id);
     });
+  }
+
+  /** Dentro de una transacción ajena (importación). Sin `version`, se aplica sobre la actual. */
+  async updateIn(
+    tx: Tx,
+    ctx: AccessContext,
+    id: string,
+    input: Omit<UpdateLead, 'version'>,
+    version?: number,
+  ): Promise<void> {
+    const lead = await this.editable(tx, ctx, id, 'leads.edit');
+    if (version !== undefined && lead.version !== version) {
+      throw new AppError(ErrorCode.versionConflict);
+    }
+    if (input.sourceId !== lead.sourceId) await this.assertSource(tx, input.sourceId);
+    const changes: Fields = pick(input, DATA_FIELDS);
+    if (input.website !== undefined) changes.website = normalizeWebsite(input.website);
+    const next = { ...lead, ...changes } as Lead;
+    if (!leadName(next)) throw invalid('firstName', 'name_required');
+    const before: Fields = { ...lead };
+    const after: Fields = { ...changes };
+    if (input.contactPoints) {
+      before.contactPoints = await this.contacts(tx, id);
+      await this.writer.setContactPoints(tx, leadRef(id), input.contactPoints);
+      after.contactPoints = await this.contacts(tx, id);
+    }
+    if (input.tagIds) {
+      const current = await this.tagIds(tx, id);
+      await this.tags.assign(
+        tx,
+        [id],
+        input.tagIds.filter((t) => !current.includes(t)),
+        current.filter((t) => !input.tagIds?.includes(t)),
+        'leadId',
+      );
+      before.tagIds = current;
+      after.tagIds = await this.tagIds(tx, id);
+    }
+    const touched = Object.keys(after);
+    if (input.contactPoints) {
+      touched.push('email', 'phone');
+    }
+    if (input.customFields) {
+      const current = lead.customFields as Fields;
+      const values = await this.fields.apply(
+        tx,
+        await this.fields.definitions(tx, 'lead'),
+        current,
+        input.customFields,
+        { creating: false, seesSensitive: this.access.has(ctx, 'fields.sensitive.view') },
+      );
+      changes.customFields = values;
+      for (const key of Object.keys(input.customFields)) {
+        before[`customFields.${key}`] = current[key] ?? null;
+        after[`customFields.${key}`] = values[key] ?? null;
+        touched.push(`cf:${key}`);
+      }
+    }
+    const audited = diff<Fields>(before, after);
+    await tx.lead.update({
+      where: { id },
+      data: {
+        ...(changes as Prisma.LeadUncheckedUpdateInput),
+        ...leadNameColumns(next),
+        updatedBy: ctx.memberId,
+        version: { increment: 1 },
+      },
+    });
+    // E8: no se vacía lo que exige el estado actual.
+    await this.requirements.checkLead(tx, id, { entered: [], touched });
+    if (Object.keys(audited).length > 0) {
+      await this.audit.record(tx, {
+        category: 'data',
+        action: 'lead.updated',
+        entityType: 'lead',
+        entityId: id,
+        changes: audited,
+      });
+      await this.emit(tx, DomainEventType.leadUpdated, id, { fields: Object.keys(audited) });
+    }
+    await this.index(tx, id);
   }
 
   transfer(id: string, input: TransferLead): Promise<void> {
@@ -391,7 +479,7 @@ export class LeadsService {
             result.done.push(id);
           } catch (error) {
             if (!(error instanceof AppError)) throw error;
-            result.failed.push({ id, code: error.code });
+            result.failed.push({ id, code: bulkCode(error) });
           }
         }
         return result;
@@ -425,6 +513,8 @@ export class LeadsService {
     extra: Prisma.LeadUncheckedUpdateInput = {},
   ): Promise<void> {
     const now = this.clock.now();
+    // E8: lo que exige el estado de destino, antes de escribir nada.
+    await this.requirements.assertLead(tx, { ...lead, statusId }, { entered: ['lead_status'] });
     const [from, to] = await Promise.all([
       tx.leadStatus.findFirstOrThrow({ where: { id: lead.statusId } }),
       tx.leadStatus.findFirstOrThrow({ where: { id: statusId } }),
@@ -483,7 +573,11 @@ export class LeadsService {
       entityId: id,
       title: lead.displayName,
       subtitle: lead.companyName && lead.companyName !== lead.displayName ? lead.companyName : null,
-      text: [lead.companyName ?? '', ...lead.contactPoints.map((c) => c.value)],
+      text: [
+        lead.companyName ?? '',
+        ...lead.contactPoints.map((c) => c.value),
+        this.fields.searchText(await this.fields.definitions(tx, 'lead'), lead.customFields),
+      ],
       ownerId: lead.ownerId,
       teamId: lead.teamId,
       updatedAt: lead.updatedAt,
@@ -495,7 +589,7 @@ export class LeadsService {
   }
 
   // ── Internos ─────────────────────────────────────────────────
-  private async changeStatus(
+  async changeStatus(
     tx: Tx,
     ctx: AccessContext,
     id: string,
@@ -514,7 +608,7 @@ export class LeadsService {
     await this.moveTo(tx, ctx, lead, statusId);
   }
 
-  private async disqualifyIn(
+  async disqualifyIn(
     tx: Tx,
     ctx: AccessContext,
     id: string,
@@ -546,7 +640,7 @@ export class LeadsService {
     await this.emit(tx, DomainEventType.leadDisqualified, id, { reasonId });
   }
 
-  private async assign(
+  async assign(
     tx: Tx,
     ctx: AccessContext,
     id: string,
@@ -610,7 +704,7 @@ export class LeadsService {
     });
   }
 
-  private async trash(tx: Tx, ctx: AccessContext, id: string): Promise<void> {
+  async trash(tx: Tx, ctx: AccessContext, id: string): Promise<void> {
     const lead = await this.editable(tx, ctx, id, 'leads.delete');
     await tx.lead.update({
       where: { id },

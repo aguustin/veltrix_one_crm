@@ -11,6 +11,7 @@ import {
   Query,
 } from '@nestjs/common';
 import {
+  ActivityGroupQuerySchema,
   ActivityQuerySchema,
   ActivityStatusSchema,
   CalendarQuerySchema,
@@ -20,6 +21,7 @@ import {
   PageQuerySchema,
   UpdateActivitySchema,
   UpdateActivityTemplateSchema,
+  type ActivityGroupQuery,
   type ActivityQuery,
   type CalendarQuery,
   type CreateActivity,
@@ -67,6 +69,14 @@ export class ActivitiesController {
   @RequirePermission('activities.view')
   query(@Body(new ZodPipe(ActivityQuerySchema)) body: ActivityQuery) {
     return this.agenda.query(body);
+  }
+
+  /** Agrupación de la tabla (E8). */
+  @Post('groups')
+  @HttpCode(200)
+  @RequirePermission('activities.view')
+  groups(@Body(new ZodPipe(ActivityGroupQuerySchema)) body: ActivityGroupQuery) {
+    return this.agenda.groups(body);
   }
 
   @Get('my-day')
@@ -208,6 +218,6 @@ export class ActivityTemplatesController {
     TemplatesService,
     ActivitiesJobs,
   ],
-  exports: [ActivityReader, AgendaService],
+  exports: [ActivitiesService, ActivityAccess, ActivityReader, ActivityWriter, AgendaService],
 })
 export class ActivitiesModule {}

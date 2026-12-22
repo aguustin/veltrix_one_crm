@@ -15,9 +15,11 @@ import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { CustomerLink } from '@/components/customers/bits';
-import { ListSelect } from '@/components/customers/pickers';
+import { CustomFieldInputs, useCustomFields } from '@/components/customers/custom-fields';
+import { CountrySelect, ListSelect } from '@/components/customers/pickers';
 import { api } from '@/lib/client-api';
-import { leadHref, refreshLeads } from '@/lib/leads';
+import { leadHref, refreshLeads, useLeadStatuses } from '@/lib/leads';
+import { customRef, requiredRefs, useRequirements } from '@/lib/requirements';
 import { useDebounced } from '@/lib/use-debounced';
 import { useFormErrors } from '@/lib/use-form-errors';
 
@@ -28,7 +30,15 @@ const EMPTY = {
   phone: '',
   sourceId: null as string | null,
   note: '',
+  jobTitle: '',
+  website: '',
+  city: '',
+  countryCode: null as string | null,
+  customFields: {} as Record<string, unknown>,
 };
+
+/** Campos nativos que la captura rápida muestra sólo si el estado inicial los exige. */
+const EXTRA = ['jobTitle', 'website', 'city', 'countryCode'] as const;
 
 /** Captura rápida (docs/ux-ui.md §7.3): nombre, empresa, correo, teléfono, fuente y nota. */
 export function QuickCaptureDialog({ onClose }: { onClose: () => void }) {
@@ -40,6 +50,15 @@ export function QuickCaptureDialog({ onClose }: { onClose: () => void }) {
   const [another, setAnother] = useState(false);
   const [round, setRound] = useState(0);
   const set = (patch: Partial<typeof EMPTY>) => setForm((f) => ({ ...f, ...patch }));
+  const statuses = useLeadStatuses();
+  const initial = statuses.find((s) => s.isDefault && !s.isArchived);
+  const required = requiredRefs(useRequirements().data, 'lead', [
+    { condition: 'lead_status', value: initial?.id },
+  ]);
+  const customFields = useCustomFields('lead').filter(
+    (f) => f.showInQuickCreate || f.isRequired || required.has(customRef(f.key)),
+  );
+  const extra = EXTRA.filter((f) => required.has(f));
 
   const body = (): CreateLead => {
     const [firstName = '', ...rest] = form.name.trim().split(/\s+/);
@@ -70,6 +89,11 @@ export function QuickCaptureDialog({ onClose }: { onClose: () => void }) {
       lastName: rest.join(' ') || null,
       companyName: form.companyName.trim() || null,
       sourceId: form.sourceId,
+      ...(form.jobTitle.trim() ? { jobTitle: form.jobTitle.trim() } : {}),
+      ...(form.website.trim() ? { website: form.website.trim() } : {}),
+      ...(form.city.trim() ? { city: form.city.trim() } : {}),
+      ...(form.countryCode ? { countryCode: form.countryCode } : {}),
+      ...(Object.keys(form.customFields).length > 0 ? { customFields: form.customFields } : {}),
       ...(contactPoints.length > 0 ? { contactPoints } : {}),
       ...(form.note.trim() ? { note: form.note.trim() } : {}),
     };
@@ -121,7 +145,9 @@ export function QuickCaptureDialog({ onClose }: { onClose: () => void }) {
       open
       onOpenChange={(open) => !open && onClose()}
       title={t('leads.quickCapture')}
-      dirty={Object.values(form).some(Boolean)}
+      dirty={Object.entries(form).some(([k, v]) =>
+        k === 'customFields' ? Object.keys(v as object).length > 0 : Boolean(v),
+      )}
       footer={
         <>
           <label className="mr-auto flex items-center gap-2 text-sm">
@@ -152,14 +178,22 @@ export function QuickCaptureDialog({ onClose }: { onClose: () => void }) {
             onChange={(e) => set({ name: e.target.value })}
           />
         </Field>
-        <Field label={t('leads.fields.companyName')} error={errors.errorOf('companyName')}>
+        <Field
+          label={t('leads.fields.companyName')}
+          required={required.has('companyName')}
+          error={errors.errorOf('companyName')}
+        >
           <Input
             maxLength={300}
             value={form.companyName}
             onChange={(e) => set({ companyName: e.target.value })}
           />
         </Field>
-        <Field label={t('customers.fields.email')} error={errors.errorOf('contactPoints.0.value')}>
+        <Field
+          label={t('customers.fields.email')}
+          required={required.has('email')}
+          error={errors.errorOf('contactPoints.0.value') ?? errors.errorOf('email')}
+        >
           <Input
             type="email"
             maxLength={320}
@@ -167,7 +201,11 @@ export function QuickCaptureDialog({ onClose }: { onClose: () => void }) {
             onChange={(e) => set({ email: e.target.value })}
           />
         </Field>
-        <Field label={t('customers.fields.phone')}>
+        <Field
+          label={t('customers.fields.phone')}
+          required={required.has('phone')}
+          error={errors.errorOf('phone')}
+        >
           <Input
             type="tel"
             maxLength={60}
@@ -175,13 +213,43 @@ export function QuickCaptureDialog({ onClose }: { onClose: () => void }) {
             onChange={(e) => set({ phone: e.target.value })}
           />
         </Field>
-        <Field label={t('leads.fields.sourceId')} className="sm:col-span-2">
+        <Field
+          label={t('leads.fields.sourceId')}
+          className="sm:col-span-2"
+          required={required.has('sourceId')}
+          error={errors.errorOf('sourceId')}
+        >
           <ListSelect
             list="lead_source"
             value={form.sourceId}
             onChange={(sourceId) => set({ sourceId })}
           />
         </Field>
+        {extra.map((f) => (
+          <Field key={f} label={t(`leads.fields.${f}`)} required error={errors.errorOf(f)}>
+            {f === 'countryCode' ? (
+              <CountrySelect
+                value={form.countryCode}
+                onChange={(countryCode) => set({ countryCode })}
+              />
+            ) : (
+              <Input
+                type={f === 'website' ? 'url' : 'text'}
+                maxLength={f === 'website' ? 500 : 200}
+                value={form[f]}
+                onChange={(e) => set({ [f]: e.target.value })}
+              />
+            )}
+          </Field>
+        ))}
+        <CustomFieldInputs
+          fields={customFields.map((f) =>
+            required.has(customRef(f.key)) ? { ...f, isRequired: true } : f,
+          )}
+          values={form.customFields}
+          onChange={(values) => set({ customFields: values })}
+          errorOf={errors.errorOf}
+        />
         <Field label={t('leads.fields.note')} className="sm:col-span-2">
           <Textarea
             maxLength={5000}

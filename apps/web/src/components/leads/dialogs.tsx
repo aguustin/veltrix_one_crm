@@ -41,6 +41,7 @@ import {
   refreshOpportunities,
   usePipelines,
 } from '@/lib/opportunities';
+import { useWithRequirements } from '@/components/requirements-gate';
 import { useErrors } from '@/lib/use-errors';
 import { useFormErrors } from '@/lib/use-form-errors';
 import { useLabel } from '@/lib/use-label';
@@ -62,16 +63,19 @@ export function DisqualifyDialog({
   const [reasonId, setReasonId] = useState<string | null>(null);
   const [comment, setComment] = useState('');
   const noReasons = !useListValues('disqualify_reason').some((v) => v.isActive);
+  const withRequirements = useWithRequirements();
   const count = leads.length;
   const save = useMutation({
     mutationFn: async () => {
       const body = { reasonId, comment: comment.trim() || null };
       const [one] = leads;
       if (count === 1 && one?.version !== undefined) {
-        await api(`leads/${one.id}/disqualify`, {
-          method: 'POST',
-          body: { ...body, version: one.version },
-        });
+        await withRequirements('lead', one.id, (version) =>
+          api(`leads/${one.id}/disqualify`, {
+            method: 'POST',
+            body: { ...body, version: version ?? one.version },
+          }),
+        );
         return { done: [one.id], failed: [] };
       }
       return api<{ done: string[]; failed: unknown[] }>('leads/bulk', {

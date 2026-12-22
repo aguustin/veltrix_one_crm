@@ -49,6 +49,7 @@ import { useFormat } from '@/lib/use-format';
 import { useFormErrors } from '@/lib/use-form-errors';
 import { useLabel } from '@/lib/use-label';
 import { ColorPicker } from './color-picker';
+import { FieldHelp } from '@/components/help/help';
 
 type Usage = { pipelines: Record<string, number>; stages: Record<string, number> };
 type List = { items: PipelineDto[]; open: Usage };
@@ -596,6 +597,7 @@ function StageDialog({
             <div className="grid gap-4 sm:grid-cols-2">
               <Field
                 label={t('pipelines.probability')}
+                help={<FieldHelp field="probability" />}
                 hint={t('pipelines.probabilityHint')}
                 error={errors.errorOf('probability')}
               >
@@ -609,6 +611,7 @@ function StageDialog({
               </Field>
               <Field
                 label={t('pipelines.stallAfterDays')}
+                help={<FieldHelp field="stalled" />}
                 hint={t('pipelines.stallAfterDaysHint')}
                 error={errors.errorOf('stallAfterDays')}
               >
