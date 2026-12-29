@@ -12,6 +12,15 @@ export async function createHttpApp(): Promise<NestFastifyApplication> {
     { bufferLogs: true, rawBody: true },
   );
   app.useLogger(app.get(Logger));
+  // Correo recibido (E10, D30): MIME completo, con adjuntos; por eso su propio límite.
+  app
+    .getHttpAdapter()
+    .getInstance()
+    .addContentTypeParser(
+      'message/rfc822',
+      { parseAs: 'buffer', bodyLimit: 30 * 1024 * 1024 },
+      (_req, body, done) => done(null, body),
+    );
   app.setGlobalPrefix('api/v1', { exclude: ['health/live', 'health/ready'] });
   app.enableShutdownHooks();
   return app;

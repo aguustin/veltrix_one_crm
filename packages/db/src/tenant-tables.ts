@@ -83,6 +83,34 @@ export const TENANT_MODELS_BY_ORGANIZATION_ID = new Set([
   'Renewal',
   'HealthRuleSet',
   'PartyHealthHistory',
+  // E10
+  'EmailThread',
+  'EmailThreadLink',
+  'EmailMessage',
+  'EmailAttachment',
+  'EmailTrackingEvent',
+  'EmailTemplate',
+  'InboundAddress',
+  // E11
+  'AutomationRule',
+  'AutomationRuleVersion',
+  'AutomationRun',
+  'AutomationRunStep',
+  'Sequence',
+  'SequenceStep',
+  'SequenceEnrollment',
+  'AssignmentPool',
+  // E12
+  'Goal',
+  'GoalProgressSnapshot',
+  'ForecastSnapshot',
+  'ForecastAdjustment',
+  'SavedReport',
+  // E13
+  'Comment',
+  'Mention',
+  'PushSubscription',
+  'BaseCurrencyChange',
   'ImportMappingTemplate',
   'ExternalReference',
   'PipelineSnapshot',
@@ -101,6 +129,19 @@ export const TENANT_MODELS_BY_ORGANIZATION_ID = new Set([
   'AuditLog',
   'DomainEvent',
   'ConsumerReceipt',
+  // E14
+  'ApiClient',
+  'WebhookSubscription',
+  'WebhookDelivery',
+  // E15
+  'MailboxConnection',
+  // E16
+  'WhatsAppNumber',
+  'WhatsAppTemplate',
+  'WhatsAppConversation',
+  'WhatsAppConversationLink',
+  'WhatsAppMessage',
+  'WhatsAppConsent',
 ]);
 
 /** Modelo raíz cuya organización se inyecta por `id`. */

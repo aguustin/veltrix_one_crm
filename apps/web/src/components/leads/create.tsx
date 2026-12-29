@@ -41,12 +41,25 @@ const EMPTY = {
 const EXTRA = ['jobTitle', 'website', 'city', 'countryCode'] as const;
 
 /** Captura rápida (docs/ux-ui.md §7.3): nombre, empresa, correo, teléfono, fuente y nota. */
-export function QuickCaptureDialog({ onClose }: { onClose: () => void }) {
+export function QuickCaptureDialog({
+  onClose,
+  initial: preset,
+  onCreated,
+}: {
+  onClose: () => void;
+  /** Datos ya conocidos (p. ej. desde una conversación de WhatsApp sin vincular). */
+  initial?: { name?: string; phone?: string; type?: 'phone' | 'whatsapp' };
+  onCreated?: (lead: LeadDto) => void;
+}) {
   const t = useTranslations();
   const router = useRouter();
   const client = useQueryClient();
   const errors = useFormErrors();
-  const [form, setForm] = useState(EMPTY);
+  const [form, setForm] = useState({
+    ...EMPTY,
+    name: preset?.name ?? '',
+    phone: preset?.phone ?? '',
+  });
   const [another, setAnother] = useState(false);
   const [round, setRound] = useState(0);
   const set = (patch: Partial<typeof EMPTY>) => setForm((f) => ({ ...f, ...patch }));
@@ -76,7 +89,7 @@ export function QuickCaptureDialog({ onClose }: { onClose: () => void }) {
       ...(form.phone.trim()
         ? [
             {
-              type: 'phone' as const,
+              type: preset?.type ?? ('phone' as const),
               label: 'work' as const,
               value: form.phone.trim(),
               isPrimary: true,
@@ -122,6 +135,7 @@ export function QuickCaptureDialog({ onClose }: { onClose: () => void }) {
     mutationFn: (input: CreateLead) => api<LeadDto>('leads', { method: 'POST', body: input }),
     onSuccess: (lead) => {
       void refreshLeads(client);
+      onCreated?.(lead);
       toast({
         title: t('leads.created', { name: lead.name }),
         action: { label: t('leads.open'), onClick: () => router.push(leadHref(lead.id)) },

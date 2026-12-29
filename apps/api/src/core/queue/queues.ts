@@ -14,6 +14,14 @@ export const QueueName = {
   documents: 'documents',
   /** Importaciones y exportaciones: pueden durar minutos. */
   exchange: 'exchange',
+  /** E11: ejecuciones de reglas de automatización. */
+  automations: 'automations',
+  /** E14: entregas de webhooks (HTTP a terceros, con reintentos). */
+  webhooks: 'webhooks',
+  /** E15: sincronización de buzones de Gmail y Outlook (HTTP a los proveedores). */
+  mailbox: 'mailbox',
+  /** E16: envío y recepción de WhatsApp (HTTP a la Cloud API de Meta). */
+  whatsapp: 'whatsapp',
 } as const;
 
 export type QueueName = (typeof QueueName)[keyof typeof QueueName];

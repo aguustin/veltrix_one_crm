@@ -653,7 +653,7 @@ export class CustomersService {
     return true;
   }
 
-  private async setTags(
+  async setTags(
     tx: Tx,
     ctx: AccessContext,
     id: string,

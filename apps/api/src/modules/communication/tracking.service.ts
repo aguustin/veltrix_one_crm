@@ -37,7 +37,10 @@ export class TrackingService {
   async click(token: string, url: string, signature: string): Promise<string | null> {
     const messageId = this.reader.tokens.readTrackingToken(token);
     if (!messageId || typeof url !== 'string' || !/^https?:\/\//i.test(url)) return null;
-    if (typeof signature !== 'string' || !this.reader.tokens.checkClick(messageId, url, signature)) {
+    if (
+      typeof signature !== 'string' ||
+      !this.reader.tokens.checkClick(messageId, url, signature)
+    ) {
       return null;
     }
     await this.record(messageId, 'click', url).catch(() => undefined);
@@ -56,7 +59,8 @@ export class TrackingService {
               select: { emailTrackingEnabled: true },
             });
             const m = await tx.emailMessage.findFirst({ where: { id: messageId } });
-            if (!settings.emailTrackingEnabled || !m?.trackingEnabled || m.status !== 'sent') return;
+            if (!settings.emailTrackingEnabled || !m?.trackingEnabled || m.status !== 'sent')
+              return;
             const now = this.clock.now();
             if (type === 'open') {
               const recent = await tx.emailTrackingEvent.count({

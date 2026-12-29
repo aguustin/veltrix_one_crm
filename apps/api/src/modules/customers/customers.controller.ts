@@ -26,7 +26,7 @@ import {
   type UpdateRelationship,
 } from '@crm/contracts';
 import { z } from 'zod';
-import { RequirePermission } from '../../core/auth/access.decorators';
+import { RequirePermission, ReadOnlyAction } from '../../core/auth/access.decorators';
 import { ZodPipe } from '../../core/validation/zod.pipe';
 import { CustomersJobs } from './customers.jobs';
 import { CustomersService } from './customers.service';
@@ -48,6 +48,7 @@ export class CustomersController {
   ) {}
 
   @Post('query')
+  @ReadOnlyAction()
   @HttpCode(200)
   @RequirePermission('customers.view')
   query(@Body(new ZodPipe(CustomerQuerySchema)) body: CustomerQuery) {

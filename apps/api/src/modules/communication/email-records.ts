@@ -81,6 +81,38 @@ export class EmailRecords {
     };
   }
 
+  /**
+   * Completa los vínculos: una oportunidad suma a su cliente y una persona, a su empresa principal
+   * (o la única actual). Así el correo aparece en persona, empresa y oportunidad.
+   */
+  async expand(tx: Tx, links: LinkSet): Promise<LinkSet> {
+    const extra: string[] = [];
+    if (links.opportunityIds.length) {
+      const opps = await tx.opportunity.findMany({
+        where: { id: { in: links.opportunityIds } },
+        select: { partyId: true },
+      });
+      extra.push(...opps.map((o) => o.partyId));
+    }
+    const parties = [...links.partyIds, ...extra];
+    if (parties.length) {
+      const rels = await tx.partyRelationship.findMany({
+        where: {
+          personId: { in: parties },
+          status: 'current',
+          company: { party: { deletedAt: null } },
+        },
+        select: { personId: true, companyId: true, isPrimaryCompany: true },
+      });
+      for (const personId of new Set(rels.map((r) => r.personId))) {
+        const own = rels.filter((r) => r.personId === personId);
+        const main = own.find((r) => r.isPrimaryCompany) ?? (own.length === 1 ? own[0] : undefined);
+        if (main) extra.push(main.companyId);
+      }
+    }
+    return { ...links, partyIds: uniq([...links.partyIds, ...extra]) };
+  }
+
   /** Los registros elegidos a mano tienen que estar a la vista de quien los vincula. */
   async assertVisible(tx: Tx, ctx: AccessContext, links: LinkSet): Promise<void> {
     const bad = (path: string) =>
@@ -275,9 +307,7 @@ export class EmailRecords {
     const list = (v: unknown) =>
       (Array.isArray(v) ? v : []).map((a) => String((a as { address?: unknown }).address ?? ''));
     const all =
-      m.direction === 'inbound'
-        ? [m.fromAddress, ...list(m.cc)]
-        : [...list(m.to), ...list(m.cc)];
+      m.direction === 'inbound' ? [m.fromAddress, ...list(m.cc)] : [...list(m.to), ...list(m.cc)];
     return uniq(all.map((a) => a.toLowerCase()).filter((a) => a.includes('@'))).slice(
       0,
       MAX_PARTICIPANTS,

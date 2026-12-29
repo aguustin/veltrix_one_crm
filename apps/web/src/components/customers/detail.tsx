@@ -62,13 +62,17 @@ import {
   StatusBadge,
   When,
 } from './bits';
-import { Files } from './files';
 import { History } from './history';
 import { MergePicker } from './merge';
 import { PinnedNotes } from './notes';
 import { Relationships, useRelationships } from './relationships';
 import { Structure } from './structure';
 import { Timeline } from './timeline';
+import { ComposeButton } from '@/components/communication/composer';
+import { RecordSequences } from '@/components/automations/enrollments';
+import { RecordWhatsApp, useCanWhatsApp } from '@/components/communication/whatsapp';
+import { Comments } from './comments';
+import { DocumentsTab } from './documents';
 
 export function CustomerDetail({ id }: { id: string }) {
   const t = useTranslations();
@@ -123,6 +127,7 @@ function Detail({ customer }: { customer: CustomerDto }) {
     knownNames.set(customer.owner.id, customer.owner.name);
   }, [customer]);
 
+  const whatsapp = useCanWhatsApp();
   const tabs: TabItem[] = [
     {
       value: 'activity',
@@ -138,6 +143,11 @@ function Detail({ customer }: { customer: CustomerDto }) {
           }
         />
       ),
+    },
+    {
+      value: 'comments',
+      label: t('tabs.comments'),
+      content: <Comments target="customer" id={customer.id} />,
     },
     { value: 'summary', label: t('tabs.summary'), content: <Summary customer={customer} /> },
     ...(can('opportunities.view')
@@ -185,10 +195,24 @@ function Detail({ customer }: { customer: CustomerDto }) {
           },
         ]
       : []),
+    ...(whatsapp.view
+      ? [
+          {
+            value: 'whatsapp',
+            label: t('tabs.whatsapp'),
+            content: (
+              <RecordWhatsApp
+                record={{ customerId: customer.id }}
+                contactPoints={customer.contactPoints}
+              />
+            ),
+          },
+        ]
+      : []),
     {
       value: 'files',
       label: t('tabs.files'),
-      content: <Files record={customerTarget(customer)} />,
+      content: <DocumentsTab record={customerTarget(customer)} />,
     },
     ...(customer.can.history
       ? [
@@ -239,6 +263,11 @@ function Detail({ customer }: { customer: CustomerDto }) {
           className="border-line-strong rounded-md border px-4 py-1 max-lg:hidden"
         >
           <AttributesPanel customer={customer} />
+          {customer.kind === 'person' ? (
+            <div className="border-line border-t py-3">
+              <RecordSequences entity="person" recordId={customer.id} canEdit={customer.can.edit} />
+            </div>
+          ) : null}
         </aside>
       </div>
     </>
@@ -352,6 +381,7 @@ function Header({ customer }: { customer: CustomerDto }) {
         </div>
         <div className="flex flex-wrap gap-2">
           <ContactActions customer={customer} place={place} />
+          <ComposeButton origin={{ customerId: customer.id }} />
           {can.assign ? (
             <Button icon={UserRoundPen} onClick={() => setDialog('transfer')}>
               {t('customers.transfer')}

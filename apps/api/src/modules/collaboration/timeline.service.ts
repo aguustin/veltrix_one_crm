@@ -66,7 +66,7 @@ export class TimelineService {
       });
       const fileRows = await tx.file.findMany({
         where: {
-          AND: [this.files.visible(can), { id: { in: ids('file') }, deletedAt: null }],
+          AND: [this.files.visible(ctx), { id: { in: ids('file') }, deletedAt: null }],
         },
       });
       const notes = new Map((await this.notes.toDto(tx, ctx, noteRows, can)).map((n) => [n.id, n]));
@@ -75,6 +75,26 @@ export class TimelineService {
       const members = await this.lookups.memberRefs(
         tx,
         page.items.filter((r) => r.actorType === 'member').map((r) => r.actorId),
+      );
+      // E11: lo hizo una regla o una secuencia.
+      const automationIds = [
+        ...new Set(
+          page.items.flatMap((r) => (r.actorType === 'automation' && r.actorId ? [r.actorId] : [])),
+        ),
+      ];
+      const automations = new Map(
+        automationIds.length === 0
+          ? []
+          : [
+              ...(await tx.automationRule.findMany({
+                where: { id: { in: automationIds } },
+                select: { id: true, name: true },
+              })),
+              ...(await tx.sequence.findMany({
+                where: { id: { in: automationIds } },
+                select: { id: true, name: true },
+              })),
+            ].map((a) => [a.id, a]),
       );
       const readOnly = { edit: false, pin: false, delete: false };
       return {
@@ -98,6 +118,8 @@ export class TimelineService {
               type: r.entryType,
               actorType: r.actorType,
               actor: members.get(r.actorId ?? '') ?? null,
+              automation:
+                r.actorType === 'automation' ? (automations.get(r.actorId ?? '') ?? null) : null,
               payload: (r.payload ?? {}) as Record<string, unknown>,
               customer: other ? { id: r.partyId, name: related.get(r.partyId) ?? '' } : null,
               note: note ? (other && !own ? { ...note, can: readOnly } : note) : null,

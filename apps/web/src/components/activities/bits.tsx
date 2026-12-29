@@ -142,7 +142,11 @@ export function CompleteCheckbox({ activity }: { activity: ActivityRow }) {
 }
 
 /** Registros vinculados: el principal y cuántos más hay. */
-export function ActivityRecords({ activity }: { activity: ActivityRow }) {
+export function ActivityRecords({
+  activity,
+}: {
+  activity: Pick<ActivityRow, 'customers' | 'leads' | 'opportunities'>;
+}) {
   const t = useTranslations('activities');
   const [first, ...others] = activity.customers;
   const [opportunity, ...moreOpportunities] = activity.opportunities;

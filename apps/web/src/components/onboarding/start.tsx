@@ -110,7 +110,21 @@ export function DemoBanner() {
   );
 }
 
-const TOURS = ['home', 'customers', 'leads', 'opportunities', 'activities', 'proposals', 'reports'];
+const TOURS = [
+  'home',
+  'customers',
+  'leads',
+  'opportunities',
+  'activities',
+  'proposals',
+  'reports',
+  // E13: módulos P2.
+  'renewals',
+  'communication',
+  'automations',
+  'catalog',
+  'notifications',
+];
 
 /** Recorrido breve del módulo en el primer uso: dos o tres consejos, una vez por usuario. */
 export function ModuleTour() {

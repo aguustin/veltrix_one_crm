@@ -127,6 +127,7 @@ export class AccessAdminService {
     return this.tenantDb.run(async (tx) => {
       const rows = await tx.member.findMany({
         where: {
+          AND: [{ status: { not: 'integration' } }],
           ...(query.cursor ? { id: { gt: query.cursor } } : {}),
           ...(query.q
             ? {
@@ -150,7 +151,8 @@ export class AccessAdminService {
           id: m.id,
           displayName: m.displayName,
           email: m.email,
-          status: m.status,
+          // El listado excluye las cuentas técnicas (E14).
+          status: m.status as Exclude<typeof m.status, 'integration'>,
           platformRoles: m.platformRoles,
           role: m.role && roleRef(m.role),
           teams: m.teams.map((t) => ({ id: t.teamId, name: t.team.name, teamRole: t.teamRole })),
@@ -409,7 +411,10 @@ export class AccessAdminService {
       const team = await this.findTeam(tx, id);
       if (team.version !== input.version) throw new AppError(ErrorCode.versionConflict);
       const ids = input.members.map((m) => m.memberId);
-      if ((await tx.member.count({ where: { id: { in: ids } } })) !== ids.length) {
+      const known = await tx.member.count({
+        where: { id: { in: ids }, status: { not: 'integration' } },
+      });
+      if (known !== ids.length) {
         throw new AppError(ErrorCode.validationFailed, undefined, [
           { path: 'members', code: 'unknown_member' },
         ]);
@@ -539,6 +544,14 @@ export class AccessAdminService {
     });
   }
 
+  /**
+   * E14: rol para la cuenta técnica de un cliente de API. Las mismas reglas que al asignar un rol a
+   * una persona: nadie concede más de lo que tiene.
+   */
+  async assignableRole(tx: Tx, actor: AccessContext, roleId: string): Promise<void> {
+    this.assertRoleAuthority(actor, await this.findRole(tx, roleId));
+  }
+
   private assertAuthority(actor: AccessContext, wanted: PermissionGrants): void {
     if (!covers(actor.authority, toPairs(wanted))) {
       throw new AppError(ErrorCode.permissionEscalation);
@@ -636,7 +649,8 @@ export class AccessAdminService {
   }
 
   private async findMember(tx: Tx, id: string): Promise<Member> {
-    const member = await tx.member.findFirst({ where: { id } });
+    // Las cuentas técnicas de los clientes de API (E14) se administran desde Integraciones.
+    const member = await tx.member.findFirst({ where: { id, status: { not: 'integration' } } });
     if (!member) throw new AppError(ErrorCode.notFound);
     return member;
   }

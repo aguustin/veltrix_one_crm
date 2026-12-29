@@ -26,6 +26,7 @@ import {
   SearchX,
   Trash2,
 } from 'lucide-react';
+import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useState, type ReactNode } from 'react';
 import {
@@ -37,6 +38,7 @@ import {
 } from '@/components/customers/bits';
 import { History } from '@/components/customers/history';
 import { PinnedNotes } from '@/components/customers/notes';
+import { threadHref } from '@/lib/communication';
 import { customerRef } from '@/lib/records';
 import { useListValues } from '@/components/customers/pickers';
 import { LoadError } from '@/components/load-error';
@@ -59,6 +61,7 @@ import { useReminderText } from './form';
 import { useRecurrenceText } from './recurrence';
 import { useActivityUi, type PanelTab } from './ui-context';
 import { UpcomingActivities } from './upcoming';
+import { Comments } from '@/components/customers/comments';
 
 /** Panel de una actividad: en un lateral o como página propia. */
 export function ActivityPanel({
@@ -99,6 +102,11 @@ export function ActivityPanel({
         onChange={(v) => setTab(v as PanelTab)}
         items={[
           { value: 'details', label: t('tabs.details'), content: <Details activity={data} /> },
+          {
+            value: 'comments',
+            label: t('tabs.comments'),
+            content: <Comments target="activity" id={id} />,
+          },
           ...(record
             ? [
                 {
@@ -230,6 +238,12 @@ function Details({ activity: a }: { activity: ActivityDto }) {
   return (
     <div className="flex flex-col gap-4">
       {a.description ? <RichText doc={a.description} /> : null}
+      {a.emailThreadId ? (
+        <Link href={threadHref(a.emailThreadId)} className={buttonClass('secondary', 'sm')}>
+          <Mail size={14} aria-hidden />
+          {t('viewEmail')}
+        </Link>
+      ) : null}
       <dl className="divide-line divide-y text-sm">
         <Row label={t('fields.customerIds')}>
           {a.customers.length > 0 ? (

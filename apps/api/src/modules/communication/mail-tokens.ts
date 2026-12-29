@@ -28,8 +28,7 @@ function same(a: string, b: string): boolean {
 }
 
 export type InboundTarget =
-  | { kind: 'reply' | 'bcc'; token: string }
-  | { kind: 'bounce'; messageId: string };
+  { kind: 'reply' | 'bcc'; token: string } | { kind: 'bounce'; messageId: string };
 
 export class MailTokens {
   constructor(

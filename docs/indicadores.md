@@ -357,7 +357,7 @@ El resumen en una línea de Inicio se compone únicamente con estos indicadores.
 
 ## 5. Elecciones a validar antes de E7
 
-Validadas el 2026-12-17, al empezar E5: V01, V02, V04, V06 y V07, tal como están propuestas. Validadas el 2026-12-18, al empezar E7: V03, V05, V10, V11 y V12, tal como están propuestas (V11 y V12 son valores fijos), junto con las fichas P1. V08 y V09 quedan para los objetivos (P2).
+Validadas el 2026-12-17, al empezar E5: V01, V02, V04, V06 y V07, tal como están propuestas. Validadas el 2026-12-18, al empezar E7: V03, V05, V10, V11 y V12, tal como están propuestas (V11 y V12 son valores fijos), junto con las fichas P1. V08 y V09 se validaron el 2026-12-23, al empezar E12, tal como están propuestas.
 
 | ID | Elección propuesta | Alternativa |
 |---|---|---|

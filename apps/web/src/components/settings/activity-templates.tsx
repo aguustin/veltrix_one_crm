@@ -26,7 +26,7 @@ import {
 } from '@crm/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ClipboardList, Ellipsis, Pencil, Plus, Trash2 } from 'lucide-react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
 import { TypeIcon } from '@/components/activities/bits';
 import { ACTIVITY_TYPES } from '@/components/activities/dialog';
@@ -186,9 +186,15 @@ function TemplateDialog({
     priority: template?.priority ?? ('normal' as const),
     duration: String(template?.durationMinutes ?? ''),
     due: String(template?.defaultDueOffsetDays ?? ''),
+    translations: (template?.translations ?? {}) as Partial<
+      Record<'es' | 'en', { name: string; subject: string }>
+    >,
   }));
+  // E13: la traducción que se edita es la del otro idioma de la interfaz.
+  const other = useLocale() === 'en' ? 'es' : 'en';
   const [draft, setDraft] = useState<
-    Omit<typeof initial, 'type' | 'priority' | 'description'> & {
+    Omit<typeof initial, 'type' | 'priority' | 'description' | 'translations'> & {
+      translations: Partial<Record<'es' | 'en', { name: string; subject: string }>>;
       type: ActivityTemplateDto['type'];
       priority: ActivityPriority;
       description: RichTextNode | null;
@@ -233,9 +239,15 @@ function TemplateDialog({
         className="grid gap-4 sm:grid-cols-2"
         onSubmit={(e) => {
           e.preventDefault();
-          const { duration, due, ...rest } = draft;
+          const { duration, due, translations, ...rest } = draft;
+          const tr = translations[other];
+          const kept = Object.fromEntries(
+            Object.entries(translations).filter(([k, v]) => k !== other && v),
+          );
           const body = check(CreateActivityTemplateSchema, {
             ...rest,
+            translations:
+              tr && (tr.name.trim() || tr.subject.trim()) ? { ...kept, [other]: tr } : kept,
             durationMinutes: isTimed && duration ? Number(duration) : null,
             defaultDueOffsetDays: due ? Number(due) : null,
           });
@@ -272,6 +284,44 @@ function TemplateDialog({
             maxLength={300}
             value={draft.subject}
             onChange={(e) => set({ subject: e.target.value })}
+          />
+        </Field>
+        <Field
+          label={t('templates.translatedName', { language: t(`templates.languages.${other}`) })}
+          hint={t('templates.translationHint')}
+          error={errorOf(`translations.${other}.name`)}
+        >
+          <Input
+            maxLength={120}
+            value={draft.translations[other]?.name ?? ''}
+            onChange={(e) =>
+              set({
+                translations: {
+                  ...draft.translations,
+                  [other]: {
+                    subject: draft.translations[other]?.subject ?? '',
+                    name: e.target.value,
+                  },
+                },
+              })
+            }
+          />
+        </Field>
+        <Field
+          label={t('templates.translatedSubject', { language: t(`templates.languages.${other}`) })}
+          error={errorOf(`translations.${other}.subject`)}
+        >
+          <Input
+            maxLength={300}
+            value={draft.translations[other]?.subject ?? ''}
+            onChange={(e) =>
+              set({
+                translations: {
+                  ...draft.translations,
+                  [other]: { name: draft.translations[other]?.name ?? '', subject: e.target.value },
+                },
+              })
+            }
           />
         </Field>
         <Field

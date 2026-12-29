@@ -31,7 +31,7 @@ import {
   type UpdateLeadStatus,
 } from '@crm/contracts';
 import { z } from 'zod';
-import { RequirePermission } from '../../core/auth/access.decorators';
+import { RequirePermission, ReadOnlyAction } from '../../core/auth/access.decorators';
 import { ZodPipe } from '../../core/validation/zod.pipe';
 import { LeadConvertService } from './lead-convert.service';
 import { LeadDuplicatesService } from './lead-duplicates.service';
@@ -52,6 +52,7 @@ export class LeadsController {
   ) {}
 
   @Post('query')
+  @ReadOnlyAction()
   @HttpCode(200)
   @RequirePermission('leads.view')
   query(@Body(new ZodPipe(LeadQuerySchema)) body: LeadQuery) {

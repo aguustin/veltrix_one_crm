@@ -149,7 +149,11 @@ export class MemberSyncService {
     const stale = await this.tenantDb.run(
       (tx) =>
         tx.member.findMany({
-          where: { status: { not: 'deactivated' }, platformUserId: { notIn: [...seen] } },
+          // Las cuentas técnicas de los clientes de API (E14) no vienen del directorio.
+          where: {
+            status: { notIn: ['deactivated', 'integration'] },
+            platformUserId: { notIn: [...seen] },
+          },
           select: { platformUserId: true },
         }),
       { organizationId },

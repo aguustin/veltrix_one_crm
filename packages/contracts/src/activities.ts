@@ -312,6 +312,18 @@ const templateFields = {
   priority: ActivityPriority,
   /** Vencimiento sugerido, en días desde hoy. */
   defaultDueOffsetDays: z.number().int().min(0).max(365).nullish(),
+  /** E13: nombre y asunto en el otro idioma. Se muestran según el idioma de quien usa el CRM. */
+  translations: z
+    .record(
+      z.enum(['es', 'en']),
+      z
+        .object({
+          name: z.string().trim().min(1).max(120),
+          subject: fields.subject,
+        })
+        .strict(),
+    )
+    .optional(),
 };
 export const ActivityTemplateSchema = z.object({
   id: Id,
@@ -323,6 +335,7 @@ export const ActivityTemplateSchema = z.object({
   durationMinutes: z.number().int().nullable(),
   priority: ActivityPriority,
   defaultDueOffsetDays: z.number().int().nullable(),
+  translations: z.record(z.object({ name: z.string(), subject: z.string() })),
   version: Version,
 });
 export const CreateActivityTemplateSchema = z

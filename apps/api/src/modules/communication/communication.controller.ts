@@ -82,7 +82,10 @@ export class EmailsController {
 
   @Patch(':id/links')
   @RequirePermission('communication.send')
-  links(@Param('id', Id) id: string, @Body(new ZodPipe(UpdateEmailLinksSchema)) body: UpdateEmailLinks) {
+  links(
+    @Param('id', Id) id: string,
+    @Body(new ZodPipe(UpdateEmailLinksSchema)) body: UpdateEmailLinks,
+  ) {
     return this.emails.updateLinks(id, body);
   }
 
@@ -160,7 +163,10 @@ export class CommunicationSettingsController {
   @RequirePermission('settings.communication.manage')
   update(
     @Body(new ZodPipe(UpdateCommunicationSettingsSchema))
-    body: { trackingEnabled: boolean; version: number },
+    body: {
+      trackingEnabled: boolean;
+      version: number;
+    },
   ) {
     return this.emails.updateSettings(body);
   }

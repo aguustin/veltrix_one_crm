@@ -94,7 +94,7 @@ export class ActivityMetrics {
       where: {
         AND: [
           this.rc.where.activity,
-          { ownerId: this.rc.ctx.memberId, status: 'planned' },
+          { ownerId: this.rc.ctx?.memberId ?? '', status: 'planned' },
           { OR: [{ dueAt: { gte: start, lt: end } }, { startAt: { gte: start, lt: end } }] },
         ],
       },

@@ -683,7 +683,7 @@ export class LeadsService {
     await this.emit(tx, DomainEventType.leadOwnerChanged, id, changes);
   }
 
-  private async setTags(
+  async setTags(
     tx: Tx,
     ctx: AccessContext,
     id: string,
@@ -702,6 +702,8 @@ export class LeadsService {
       entityId: id,
       changes,
     });
+    // Las automatizaciones (E11) pueden dispararse con el cambio de etiquetas.
+    await this.emit(tx, DomainEventType.leadUpdated, id, { fields: ['tagIds'] });
   }
 
   async trash(tx: Tx, ctx: AccessContext, id: string): Promise<void> {

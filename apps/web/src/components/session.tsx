@@ -22,6 +22,10 @@ export function useSession(): SessionValue {
   return value;
 }
 
+/** E13: configuración regional de formatos; null fuera de la sesión (usa la del idioma). */
+export const useFormatLocale = (): string | null =>
+  useContext(SessionContext)?.me.effective.formatLocale ?? null;
+
 /** Usuario y permisos. Se actualizan al volver a la ventana y tras un rechazo de la API. */
 export function SessionProvider({
   me,

@@ -1,11 +1,13 @@
 'use client';
 
-import type { Preferences } from '@crm/contracts';
+import { FORMAT_LOCALES, type Preferences } from '@crm/contracts';
 import { Card, Combobox, Field, PageHeader, Segmented, Select } from '@crm/ui';
 import { useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
 import { usePreferences, useSession } from '@/components/session';
 import { timeZoneOptions } from '@/lib/intl';
+import { MyMailCard } from './communication';
+import { MailboxCard } from './mailbox';
 
 /** Preferencias personales. Cada cambio se guarda y se aplica en el momento. */
 export function PreferencesPage() {
@@ -67,6 +69,21 @@ export function PreferencesPage() {
               <option value="en">{languages.en}</option>
             </Select>
           </Field>
+          <Field label={t('formatLocale')} hint={t('formatLocaleHint')} className="max-w-90">
+            <Select
+              value={values.formatLocale ?? ''}
+              onChange={(e) =>
+                change({ formatLocale: (e.target.value || null) as Preferences['formatLocale'] })
+              }
+            >
+              <option value="">{t('formatLocaleDefault')}</option>
+              {FORMAT_LOCALES.map((code) => (
+                <option key={code} value={code}>
+                  {formatLocaleLabel(code, me.effective.locale)}
+                </option>
+              ))}
+            </Select>
+          </Field>
           <Field label={t('timezone')} className="max-w-90">
             <Combobox
               options={zones}
@@ -79,6 +96,19 @@ export function PreferencesPage() {
           </Field>
         </div>
       </Card>
+      <MyMailCard />
+      <MailboxCard />
     </>
   );
+}
+
+/** "español (Argentina) · 31/12/2026 · 1.234,5" */
+function formatLocaleLabel(code: string, uiLocale: string): string {
+  const name = new Intl.DisplayNames([uiLocale], { type: 'language' }).of(code) ?? code;
+  const sample = new Date(Date.UTC(2026, 11, 31, 12));
+  const date = new Intl.DateTimeFormat(code, { dateStyle: 'short', timeZone: 'UTC' }).format(
+    sample,
+  );
+  const number = new Intl.NumberFormat(code).format(1234.5);
+  return `${name} · ${date} · ${number}`;
 }

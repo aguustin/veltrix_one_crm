@@ -26,6 +26,7 @@ import { api } from '@/lib/client-api';
 import { useDebounced } from '@/lib/use-debounced';
 import { useFormat } from '@/lib/use-format';
 import { HelpButton } from '@/components/help/help';
+import { SecurityAlertsCard } from './security-alerts';
 
 const CATEGORIES: AuditCategory[] = [
   'data',
@@ -188,9 +189,12 @@ export function AuditPageView() {
         />
       </div>
       {filters.view === 'security' ? (
-        <div className="mb-3">
-          <Banner tone="info">{t('securityNote')}</Banner>
-        </div>
+        <>
+          <div className="mb-3">
+            <Banner tone="info">{t('securityNote')}</Banner>
+          </div>
+          <SecurityAlertsCard />
+        </>
       ) : null}
       <div className="mb-3 grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7">
         <Field label={t('filters.from')}>

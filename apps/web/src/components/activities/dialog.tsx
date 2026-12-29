@@ -83,7 +83,7 @@ export function ActivityDialog({
 /** Rellena asunto, descripción, duración, categoría, prioridad y vencimiento. */
 function TemplateSelect({ form }: { form: ActivityForm }) {
   const t = useTranslations('activities');
-  const { data: templates = [] } = useActivityTemplates();
+  const { data: templates = [] } = useActivityTemplates(true);
   const [chosen, setChosen] = useState('');
   if (templates.length === 0) return null;
   const { draft, defaults } = form;

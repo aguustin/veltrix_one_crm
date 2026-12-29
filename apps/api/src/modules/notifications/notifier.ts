@@ -5,6 +5,7 @@ import {
   NotificationType,
   type NotificationDto,
   type NotificationFrequency,
+  type PermissionKey,
 } from '@crm/contracts';
 import type { Prisma } from '@crm/db';
 import { newId, type Clock } from '@crm/shared';
@@ -18,6 +19,8 @@ import { AccessService, type AccessContext } from '../access/access.service';
 import { PartyAccess } from '../customers/party-access';
 import { LeadAccess } from '../leads/lead-access';
 import { OpportunityAccess } from '../sales/opportunity-access';
+import { PreferencesService } from '../settings/preferences.service';
+import { quietUntil } from './schedule';
 
 export type NotificationSubject = NonNullable<NotificationDto['subject']>;
 /** Lo que el usuario puede ver hoy de los registros indicados; lo demás se omite. */
@@ -43,17 +46,39 @@ export interface NotificationInput {
   serviceId?: string;
   /** E10: hilo de correo. */
   emailThreadId?: string;
+  /** E11: regla de automatización. */
+  automationRuleId?: string;
   /** Identifica el hecho: el mismo no se notifica dos veces al mismo usuario. */
   dedupeKey: string;
   /** Las no leídas del mismo grupo se reúnen en una ("5 registros asignados"). */
   groupKey?: string;
 }
 
+/** Registro al que apunta un aviso (uno solo). */
+export type NotificationLink = Partial<
+  Pick<
+    NotificationInput,
+    'partyId' | 'leadId' | 'opportunityId' | 'activityId' | 'proposalId' | 'serviceId'
+  >
+>;
+
 export const EMAIL_JOB = 'notifications.email';
+/** E13: Web Push. */
+export const PUSH_JOB = 'notifications.push';
 export interface EmailJob {
   organizationId: string;
   deliveryId: string;
 }
+/** Tipos sin registro: se muestran a quien todavía tiene el permiso indicado. */
+const RECORDLESS: Partial<Record<NotificationType, PermissionKey>> = {
+  security_alert: 'audit.view',
+  /** E14: `params.memberId` es la cuenta técnica del cliente de API. */
+  webhook_disabled: 'settings.integrations.manage',
+  /** E15: aviso a quien conectó el buzón. */
+  mailbox_disconnected: 'communication.view',
+  /** E16: mensaje de WhatsApp a quien tiene la conversación (`params.conversationId`). */
+  whatsapp_received: 'communication.view',
+};
 
 const GROUP_WINDOW_MS = 60 * 60 * 1000;
 /** Los avisos que se agrupan esperan un momento para salir en un solo correo. */
@@ -67,6 +92,7 @@ export class Notifier {
   private imports?: SubjectResolver;
   private services?: SubjectResolver;
   private emails?: SubjectResolver;
+  private automations?: SubjectResolver;
 
   constructor(
     private readonly access: AccessService,
@@ -75,6 +101,7 @@ export class Notifier {
     private readonly opportunities: OpportunityAccess,
     private readonly queues: QueueService,
     private readonly realtime: Realtime,
+    private readonly preferencesService: PreferencesService,
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
@@ -103,6 +130,11 @@ export class Notifier {
     this.emails = resolver;
   }
 
+  /** Igual para las reglas de automatización (E11). */
+  registerAutomations(resolver: SubjectResolver): void {
+    this.automations = resolver;
+  }
+
   /** Datos de los registros de cada notificación, si el usuario todavía puede verlos. */
   async subjects(
     tx: Tx,
@@ -117,6 +149,10 @@ export class Notifier {
       importId?: string | null;
       serviceId?: string | null;
       emailThreadId?: string | null;
+      automationRuleId?: string | null;
+      /** E13: los tipos sin registro (alertas) se resuelven con sus parámetros. */
+      type?: string;
+      params?: unknown;
     }[],
   ): Promise<Map<string, NotificationSubject>> {
     const out = new Map<string, NotificationSubject>();
@@ -130,7 +166,8 @@ export class Notifier {
         | 'proposalId'
         | 'importId'
         | 'serviceId'
-        | 'emailThreadId',
+        | 'emailThreadId'
+        | 'automationRuleId',
     ) => rows.map((r) => r[key]).filter((id): id is string => typeof id === 'string');
     const customers = await this.parties.refs(tx, ctx, ids('partyId'));
     const leads = await this.leads.refs(tx, ctx, ids('leadId'));
@@ -140,7 +177,38 @@ export class Notifier {
     const imports = await this.imports?.(tx, ctx, ids('importId'));
     const services = await this.services?.(tx, ctx, ids('serviceId'));
     const emails = await this.emails?.(tx, ctx, ids('emailThreadId'));
+    const automations = await this.automations?.(tx, ctx, ids('automationRuleId'));
+    const recordless = rows.filter((r) => r.type && RECORDLESS[r.type as NotificationType]);
+    const memberIds = recordless.flatMap((r) => {
+      const id = (r.params as { memberId?: unknown } | undefined)?.memberId;
+      return typeof id === 'string' ? [id] : [];
+    });
+    const members = new Map(
+      memberIds.length === 0
+        ? []
+        : (
+            await tx.member.findMany({
+              where: { id: { in: memberIds } },
+              select: { id: true, displayName: true },
+            })
+          ).map((m) => [m.id, { id: m.id, name: m.displayName }]),
+    );
     for (const r of rows) {
+      const needs = r.type ? RECORDLESS[r.type as NotificationType] : undefined;
+      if (needs) {
+        if (!this.access.has(ctx, needs)) continue;
+        const id = (r.params as { memberId?: unknown } | undefined)?.memberId;
+        out.set(r.id, {
+          kind: 'security',
+          member: typeof id === 'string' ? (members.get(id) ?? null) : null,
+        });
+        continue;
+      }
+      if (r.automationRuleId) {
+        const rule = automations?.get(r.automationRuleId);
+        if (rule) out.set(r.id, rule);
+        continue;
+      }
       if (r.emailThreadId) {
         const email = emails?.get(r.emailThreadId);
         if (email) out.set(r.id, email);
@@ -194,13 +262,21 @@ export class Notifier {
     );
   }
 
-  /** Devuelve false si no correspondía avisar o ya se había avisado. */
+  /**
+   * Devuelve false si no correspondía avisar o ya se había avisado. E13: el correo puede ir a un
+   * resumen diario o semanal; el correo inmediato y el push esperan al fin del horario silencioso.
+   */
   async notify(tx: Tx, input: NotificationInput): Promise<boolean> {
     const { recipientId, type } = input;
     const prefs = (await this.preferences(tx, recipientId)).filter((p) => p.type === type);
-    const wants = (channel: NotificationChannel) =>
-      prefs.some((p) => p.channel === channel && p.frequency === 'immediate');
-    if (!wants('in_app') && !wants('email')) return false;
+    const frequency = (channel: NotificationChannel) =>
+      prefs.find((p) => p.channel === channel)?.frequency ?? 'off';
+    const wants = (channel: NotificationChannel) => frequency(channel) === 'immediate';
+    const email = frequency('email');
+    const digest = email === 'daily' || email === 'weekly' ? email : null;
+    const push =
+      wants('push') && (await tx.pushSubscription.count({ where: { memberId: recipientId } })) > 0;
+    if (!wants('in_app') && email === 'off' && !push) return false;
 
     const ctx = await this.contextOf(tx, recipientId);
     const link = {
@@ -212,8 +288,15 @@ export class Notifier {
       importId: input.importId ?? null,
       serviceId: input.serviceId ?? null,
       emailThreadId: input.emailThreadId ?? null,
+      automationRuleId: input.automationRuleId ?? null,
     };
-    if (!ctx || (await this.subjects(tx, ctx, [{ id: '', ...link }])).size === 0) return false;
+    if (
+      !ctx ||
+      (await this.subjects(tx, ctx, [{ id: '', ...link, type, params: input.params ?? {} }]))
+        .size === 0
+    ) {
+      return false;
+    }
 
     const organizationId = currentOrganizationId();
     // Serializa los avisos al mismo usuario: sin esto, dos del mismo grupo no se verían entre sí.
@@ -248,6 +331,8 @@ export class Notifier {
           groupKey: input.groupKey ?? null,
           parentId: parent?.id ?? null,
           inApp: wants('in_app'),
+          // Agrupada: el resumen ya incluye a la que la reúne.
+          digest: parent ? null : digest,
           createdAt: now,
         },
       ],
@@ -260,22 +345,32 @@ export class Notifier {
         where: { id: parent.id },
         data: { groupCount: { increment: 1 }, createdAt: now },
       });
-    } else if (wants('email')) {
-      const deliveryId = newId();
-      await tx.notificationDelivery.create({
-        data: {
-          id: deliveryId,
-          organizationId,
-          notificationId: id,
-          channel: 'email',
-          createdAt: now,
-        },
-      });
-      const delay = input.groupKey ? GROUPED_EMAIL_DELAY_MS : 0;
-      // Si la cola no responde, la tarea periódica retoma los envíos pendientes.
-      onCommit(() => {
-        this.enqueueEmail({ organizationId, deliveryId }, delay).catch(() => undefined);
-      });
+    } else if (wants('email') || push) {
+      const quiet = await this.quietUntil(tx, recipientId, now);
+      const grouped = input.groupKey ? GROUPED_EMAIL_DELAY_MS : 0;
+      const delay = Math.max(grouped, quiet ? quiet.getTime() - now.getTime() : 0);
+      for (const channel of [
+        ...(wants('email') ? (['email'] as const) : []),
+        ...(push ? (['push'] as const) : []),
+      ]) {
+        const deliveryId = newId();
+        await tx.notificationDelivery.create({
+          data: {
+            id: deliveryId,
+            organizationId,
+            notificationId: id,
+            channel,
+            createdAt: now,
+            notBefore: quiet,
+          },
+        });
+        // Si la cola no responde, la tarea periódica retoma los envíos pendientes.
+        onCommit(() => {
+          this.enqueueDelivery(channel, { organizationId, deliveryId }, delay).catch(
+            () => undefined,
+          );
+        });
+      }
     }
     onCommit(() =>
       this.realtime.publish({ organizationId, memberId: recipientId, signal: 'notifications' }),
@@ -284,9 +379,25 @@ export class Notifier {
   }
 
   async enqueueEmail(data: EmailJob, delay = 0): Promise<void> {
-    await this.queues
-      .get(QueueName.email)
-      .add(EMAIL_JOB, data, { jobId: jobId('email', data.deliveryId), delay });
+    await this.enqueueDelivery('email', data, delay);
+  }
+
+  async enqueueDelivery(channel: string, data: EmailJob, delay = 0): Promise<void> {
+    await this.queues.get(QueueName.email).add(channel === 'push' ? PUSH_JOB : EMAIL_JOB, data, {
+      jobId: jobId(channel, data.deliveryId),
+      delay,
+    });
+  }
+
+  /** Fin del horario silencioso del miembro si ahora está dentro; si no, null. */
+  async quietUntil(tx: Tx, memberId: string, now: Date): Promise<Date | null> {
+    const pref = await tx.userPreference.findFirst({
+      where: { memberId },
+      select: { quietStart: true, quietEnd: true },
+    });
+    if (!pref || pref.quietStart === null || pref.quietEnd === null) return null;
+    const { timezone } = await this.preferencesService.effective(tx, memberId);
+    return quietUntil(now, timezone, pref.quietStart, pref.quietEnd);
   }
 
   /** Supervisores de los equipos activos de cada miembro, sin el propio miembro. */
@@ -303,6 +414,26 @@ export class Notifier {
   }
 
   /** Acceso actual del destinatario; null si ya no usa el CRM. */
+  /** E13: si el miembro ve hoy el registro vinculado (p. ej. para decidir si una mención avisa). */
+  async canSee(tx: Tx, memberId: string, link: NotificationLink): Promise<boolean> {
+    const ctx = await this.contextOf(tx, memberId);
+    if (!ctx) return false;
+    const row = {
+      id: '',
+      partyId: null,
+      leadId: null,
+      opportunityId: null,
+      activityId: null,
+      proposalId: null,
+      importId: null,
+      serviceId: null,
+      emailThreadId: null,
+      automationRuleId: null,
+      ...link,
+    };
+    return (await this.subjects(tx, ctx, [row])).size > 0;
+  }
+
   async contextOf(tx: Tx, memberId: string): Promise<AccessContext | null> {
     try {
       const ctx = await this.access.load(tx, memberId);

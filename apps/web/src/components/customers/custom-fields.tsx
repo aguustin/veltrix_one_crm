@@ -41,7 +41,7 @@ const INPUT_TYPE: Partial<Record<CustomFieldDto['fieldType'], string>> = {
 };
 
 /** AAAA-MM-DDTHH:mm en la hora local, como lo pide `datetime-local`. */
-const toLocalInput = (iso: string) => {
+export const toLocalInput = (iso: string) => {
   const d = new Date(iso);
   return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 };

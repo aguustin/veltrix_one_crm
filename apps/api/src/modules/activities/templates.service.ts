@@ -24,6 +24,7 @@ const toDto = (t: ActivityTemplate): ActivityTemplateDto => ({
   durationMinutes: t.durationMinutes,
   priority: t.priority,
   defaultDueOffsetDays: t.defaultDueOffsetDays,
+  translations: (t.translations ?? {}) as ActivityTemplateDto['translations'],
   version: t.version,
 });
 
@@ -45,10 +46,11 @@ export class TemplatesService {
   create(input: CreateActivityTemplate): Promise<ActivityTemplateDto> {
     return this.tenantDb.run(async (tx) => {
       await this.assert(tx, input);
-      const { description, ...fields } = input;
+      const { description, translations, ...fields } = input;
       const saved = await tx.activityTemplate.create({
         data: {
           ...fields,
+          ...(translations ? { translations: translations as Prisma.InputJsonObject } : {}),
           ...this.description(description),
           id: newId(),
           organizationId: currentOrganizationId(),
@@ -65,10 +67,15 @@ export class TemplatesService {
       if (!before) throw new AppError(ErrorCode.notFound);
       if (before.version !== version) throw new AppError(ErrorCode.versionConflict);
       await this.assert(tx, input, before);
-      const { description, ...fields } = input;
+      const { description, translations, ...fields } = input;
       const saved = await tx.activityTemplate.update({
         where: { id },
-        data: { ...fields, ...this.description(description), version: { increment: 1 } },
+        data: {
+          ...fields,
+          ...(translations ? { translations: translations as Prisma.InputJsonObject } : {}),
+          ...this.description(description),
+          version: { increment: 1 },
+        },
       });
       await this.record(tx, 'updated', id, diff<Record<string, unknown>>(before, fields));
       return toDto(saved);

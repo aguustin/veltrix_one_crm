@@ -59,7 +59,7 @@ import {
 } from '@crm/contracts';
 import type { FastifyReply } from 'fastify';
 import { z } from 'zod';
-import { RequirePermission } from '../../core/auth/access.decorators';
+import { RequirePermission, ReadOnlyAction } from '../../core/auth/access.decorators';
 import { ZodPipe } from '../../core/validation/zod.pipe';
 import { ProposalSettingsService } from './proposal-settings.service';
 import { ProposalsJobs } from './proposals.jobs';
@@ -102,6 +102,7 @@ export class ProposalsController {
   ) {}
 
   @Post('query')
+  @ReadOnlyAction()
   @HttpCode(200)
   @RequirePermission('proposals.view')
   query(@Body(new ZodPipe(ProposalQuerySchema)) body: ProposalQuery) {

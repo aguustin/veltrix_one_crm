@@ -1,18 +1,32 @@
 'use client';
 
-import { useFormatter, useLocale, useNow } from 'next-intl';
+import { createFormatter, useFormatter, useLocale, useNow, useTimeZone } from 'next-intl';
 import { useMemo } from 'react';
+import { useFormatLocale } from '@/components/session';
 
-/** Fechas, números e importes según las preferencias de quien usa el CRM (docs/ux-ui.md §5.1). */
+/**
+ * Fechas, números e importes según las preferencias de quien usa el CRM (docs/ux-ui.md §5.1). E13:
+ * la configuración regional de formatos (p. ej. es-AR) puede ser distinta del idioma de la interfaz.
+ */
 export function useFormat() {
-  const format = useFormatter();
+  const base = useFormatter();
   const locale = useLocale();
+  const timeZone = useTimeZone();
+  const formatLocale = useFormatLocale();
   const now = useNow({ updateInterval: 60_000 });
+  const format = useMemo(
+    () =>
+      formatLocale && formatLocale !== locale
+        ? createFormatter({ locale: formatLocale, ...(timeZone ? { timeZone } : {}) })
+        : base,
+    [base, formatLocale, locale, timeZone],
+  );
   return useMemo(() => {
     const dateTime = (iso: string) =>
       format.dateTime(new Date(iso), { dateStyle: 'medium', timeStyle: 'short' });
     return {
       locale,
+      formatLocale: formatLocale ?? locale,
       now,
       /** Fecha sin hora (AAAA-MM-DD): no depende de la zona horaria. */
       day: (date: string) =>
@@ -61,5 +75,5 @@ export function useFormat() {
               maximumFractionDigits: 1,
             }),
     };
-  }, [format, locale, now]);
+  }, [format, formatLocale, locale, now]);
 }

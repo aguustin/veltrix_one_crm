@@ -26,7 +26,8 @@ export interface Accessors {
  */
 export interface ReportContext {
   tx: Tx;
-  ctx: AccessContext;
+  /** null: cálculo del sistema sobre toda la organización (snapshots de objetivos). */
+  ctx: AccessContext | null;
   filters: ReportFilters;
   periods: Periods;
   rates: RateTable;
@@ -50,9 +51,9 @@ export interface ReportContext {
 
 export async function buildContext(
   tx: Tx,
-  ctx: AccessContext,
+  ctx: AccessContext | null,
   filters: ReportFilters,
-  accessors: Accessors,
+  accessors: Accessors | null,
   now: Date,
   userTimezone: string,
 ): Promise<ReportContext> {
@@ -61,8 +62,30 @@ export async function buildContext(
   });
   const periods = buildPeriods(filters, org.timezone, now);
   const demo = org.demoDataAt !== null;
-  const reports = accessors.access.predicate(ctx, 'reports.view');
   const notDemo = demo ? {} : { isDemo: false };
+  if (!ctx || !accessors) {
+    // Sistema: sin predicado de acceso; las exclusiones globales (R-EXC) se mantienen.
+    return {
+      tx,
+      ctx: null,
+      filters,
+      periods,
+      rates: await rateTable(tx, periods.today),
+      userTimezone,
+      demo,
+      weekStart: org.weekStart,
+      where: {
+        opportunity: { deletedAt: null, ...notDemo },
+        lead: { deletedAt: null, ...notDemo },
+        activity: { deletedAt: null },
+        party: { deletedAt: null, mergedIntoId: null, ...notDemo },
+        proposal: { deletedAt: null, opportunity: { deletedAt: null, ...notDemo } },
+        service: { deletedAt: null, ...notDemo },
+        snapshot: {},
+      },
+    };
+  }
+  const reports = accessors.access.predicate(ctx, 'reports.view');
   return {
     tx,
     ctx,
@@ -129,7 +152,8 @@ export async function buildContext(
 }
 
 /** Alcance mostrado en la leyenda: el menor entre el de la entidad y el de `reports.view`. */
-export function scopeLabel(ctx: AccessContext): 'own' | 'team' | 'org' {
+export function scopeLabel(ctx: AccessContext | null): 'own' | 'team' | 'org' {
+  if (!ctx) return 'org';
   const s = ctx.permissions['reports.view'].scope;
   return s === 'org' ? 'org' : s === 'team' ? 'team' : 'own';
 }

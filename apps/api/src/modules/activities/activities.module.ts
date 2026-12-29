@@ -33,7 +33,7 @@ import {
   type UpdateActivityTemplate,
 } from '@crm/contracts';
 import { z } from 'zod';
-import { RequirePermission } from '../../core/auth/access.decorators';
+import { RequirePermission, ReadOnlyAction } from '../../core/auth/access.decorators';
 import { ZodPipe } from '../../core/validation/zod.pipe';
 import { AccessModule } from '../access/access.module';
 import { AuditModule } from '../audit/audit.module';
@@ -65,6 +65,7 @@ export class ActivitiesController {
   ) {}
 
   @Post('query')
+  @ReadOnlyAction()
   @HttpCode(200)
   @RequirePermission('activities.view')
   query(@Body(new ZodPipe(ActivityQuerySchema)) body: ActivityQuery) {

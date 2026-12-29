@@ -17,7 +17,7 @@ export interface ActivityUi {
   /** Se inició una llamada: al volver, se ofrece registrarla. */
   called: (record: NamedRecord) => void;
 }
-export type PanelTab = 'details' | 'context' | 'history';
+export type PanelTab = 'details' | 'context' | 'history' | 'comments';
 
 export const ActivityUiContext = createContext<ActivityUi | null>(null);
 

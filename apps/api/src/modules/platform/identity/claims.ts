@@ -10,6 +10,9 @@ export const CLAIMS = {
   platformRoles: 'platform_roles',
   productAccess: 'product_access',
   product: 'crm',
+  /** RFC 9068: id del cliente OAuth. En Client Credentials coincide con `sub`. */
+  clientId: 'client_id',
+  scope: 'scope',
 } as const;
 
 const str = (v: unknown): string | undefined =>
@@ -22,6 +25,18 @@ export function mapClaims(payload: JWTPayload): VerifiedIdentity {
   if (!subject) throw new Error('Token sin sub');
 
   const access = payload[CLAIMS.productAccess];
+  const clientId = str(payload[CLAIMS.clientId]);
+  // Token de cliente (D24): sin sesión de usuario y con `sub` igual al cliente (RFC 9068 §2.2).
+  const client =
+    clientId && clientId === subject && !str(payload.sid)
+      ? {
+          clientId,
+          scopes:
+            typeof payload[CLAIMS.scope] === 'string'
+              ? (payload[CLAIMS.scope] as string).split(' ').filter(Boolean)
+              : null,
+        }
+      : undefined;
   return {
     subject,
     sessionId: str(payload.sid),
@@ -36,5 +51,6 @@ export function mapClaims(payload: JWTPayload): VerifiedIdentity {
       zoneinfo: str(payload.zoneinfo),
       picture: str(payload.picture),
     },
+    ...(client ? { client } : {}),
   };
 }

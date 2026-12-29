@@ -36,6 +36,6 @@ import { ServicesService } from './services.service';
     RenewalsService,
     LifecycleJobs,
   ],
-  exports: [ServiceAccess, HealthService],
+  exports: [ServiceAccess, HealthService, ServicesService, RenewalsService],
 })
 export class LifecycleModule {}

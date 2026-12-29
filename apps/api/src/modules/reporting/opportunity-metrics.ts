@@ -1,6 +1,7 @@
 import type { Drill, Metric } from '@crm/contracts';
 import { Prisma, type DealType } from '@crm/db';
 import { daysBetween, localDate } from '@crm/shared';
+import { closedBase } from '../sales/money';
 import { probabilityOf } from '../sales/opportunity-reader';
 import { median } from '../sales/stage-flow';
 import { metric, notFilterable, ratio, unsupported } from './metric';
@@ -40,7 +41,7 @@ export type OppRow = Prisma.OpportunityGetPayload<{ select: typeof SELECT }>;
 export async function loadOpportunities(rc: ReportContext): Promise<OppRow[]> {
   const { current, compare } = rc.periods;
   const since = compare && compare.start < current.start ? compare.start : current.start;
-  return rc.tx.opportunity.findMany({
+  const rows = await rc.tx.opportunity.findMany({
     where: {
       AND: [
         rc.where.opportunity,
@@ -51,6 +52,11 @@ export async function loadOpportunities(rc: ReportContext): Promise<OppRow[]> {
     },
     select: SELECT,
   });
+  // E13 (D09 P2): con la política "tasa vigente", las cerradas se valúan a la tasa de hoy.
+  if (rc.rates.closedPolicy === 'close') return rows;
+  return rows.map((r) =>
+    r.status === 'open' ? r : { ...r, amountBase: closedBase(r, rc.rates) },
+  );
 }
 
 export interface Stock {

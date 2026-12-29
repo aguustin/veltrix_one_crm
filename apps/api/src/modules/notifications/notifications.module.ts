@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   Module,
@@ -14,9 +15,17 @@ import {
 import {
   MarkNotificationSchema,
   NotificationQuerySchema,
+  PushSubscribeSchema,
+  PushUnsubscribeSchema,
+  SnoozeNotificationSchema,
   UpdateNotificationPreferencesSchema,
+  UpdateNotificationScheduleSchema,
   type NotificationQuery,
+  type PushSubscribe,
+  type PushUnsubscribe,
+  type SnoozeNotification,
   type UpdateNotificationPreferences,
+  type UpdateNotificationSchedule,
 } from '@crm/contracts';
 import { map, merge, takeUntil, timer, type Observable } from 'rxjs';
 import { z } from 'zod';
@@ -34,6 +43,8 @@ import { SettingsModule } from '../settings/settings.module';
 import { NotificationsJobs } from './notifications.jobs';
 import { NotificationsService } from './notifications.service';
 import { Notifier } from './notifier';
+import { MentionService } from './mentions';
+import { PushSender } from './push';
 
 const Id = new ZodPipe(z.string().uuid());
 const Preferences = new ZodPipe(UpdateNotificationPreferencesSchema);
@@ -90,6 +101,44 @@ export class NotificationsController {
     return this.notifications.mark(id, body.read);
   }
 
+  @Put('notifications/:id/snooze')
+  @HttpCode(204)
+  @AnyMember()
+  snooze(
+    @Param('id', Id) id: string,
+    @Body(new ZodPipe(SnoozeNotificationSchema)) body: SnoozeNotification,
+  ) {
+    return this.notifications.snooze(id, body);
+  }
+
+  @Put('me/notification-schedule')
+  @AnyMember()
+  updateSchedule(
+    @Body(new ZodPipe(UpdateNotificationScheduleSchema)) body: UpdateNotificationSchedule,
+  ) {
+    return this.notifications.updateSchedule(body);
+  }
+
+  @Get('me/push')
+  @AnyMember()
+  pushConfig() {
+    return this.notifications.pushConfig();
+  }
+
+  @Post('me/push-subscriptions')
+  @HttpCode(204)
+  @AnyMember()
+  subscribe(@Body(new ZodPipe(PushSubscribeSchema)) body: PushSubscribe) {
+    return this.notifications.subscribe(body, requestContext.get()?.userAgent ?? null);
+  }
+
+  @Delete('me/push-subscriptions')
+  @HttpCode(204)
+  @AnyMember()
+  unsubscribe(@Body(new ZodPipe(PushUnsubscribeSchema)) body: PushUnsubscribe) {
+    return this.notifications.unsubscribe(body.endpoint);
+  }
+
   @Get('me/notification-preferences')
   @AnyMember()
   mine() {
@@ -127,7 +176,7 @@ export class NotificationsController {
     SettingsModule,
   ],
   controllers: [NotificationsController],
-  providers: [Notifier, NotificationsService, NotificationsJobs],
-  exports: [Notifier],
+  providers: [Notifier, NotificationsService, NotificationsJobs, PushSender, MentionService],
+  exports: [Notifier, MentionService],
 })
 export class NotificationsModule {}

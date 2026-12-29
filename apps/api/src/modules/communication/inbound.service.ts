@@ -23,12 +23,7 @@ const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
 const MAX_HTML = 1_000_000;
 const MAX_TEXT = 200_000;
 
-export type InboundResult =
-  | 'recorded'
-  | 'duplicate'
-  | 'bounce'
-  | 'ignored'
-  | 'unknown_address';
+export type InboundResult = 'recorded' | 'duplicate' | 'bounce' | 'ignored' | 'unknown_address';
 
 type Address = { address: string; name: string | null };
 
@@ -38,7 +33,8 @@ const list = (v: AddressObject | AddressObject[] | undefined): Address[] =>
     .filter((a) => a.address)
     .map((a) => ({ address: (a.address as string).toLowerCase(), name: a.name || null }));
 
-const bare = (id: string | undefined | null) => id?.trim().replace(/^<|>$/g, '').slice(0, 500) || null;
+const bare = (id: string | undefined | null) =>
+  id?.trim().replace(/^<|>$/g, '').slice(0, 500) || null;
 
 const refsOf = (p: ParsedMail): string[] =>
   [...(Array.isArray(p.references) ? p.references : p.references ? [p.references] : [])]
@@ -134,8 +130,6 @@ export class InboundService {
     if (exists) return 'duplicate';
 
     const from = list(p.from)[0] ?? { address: 'unknown@invalid', name: null };
-    const to = list(p.to);
-    const cc = list(p.cc);
     const inReplyTo = bare(p.inReplyTo);
     const references = refsOf(p);
 
@@ -161,18 +155,96 @@ export class InboundService {
     if (address.purpose === 'reply_tracking' && !thread) return 'unknown_address';
 
     const ownerId = thread?.ownerId ?? (member as Member).id;
-    const owner =
-      member ?? (await tx.member.findFirstOrThrow({ where: { id: ownerId } }));
+    const owner = member ?? (await tx.member.findFirstOrThrow({ where: { id: ownerId } }));
     // Con BCC, lo que manda el propio usuario es un envío; lo demás, recibido.
-    const outbound = address.purpose === 'bcc_dropbox' && from.address === owner.email.toLowerCase();
+    const outbound =
+      address.purpose === 'bcc_dropbox' && from.address === owner.email.toLowerCase();
+    return this.persist(tx, p, {
+      headerId,
+      thread,
+      owner,
+      outbound,
+      own: [owner.email.toLowerCase()],
+      source: address.purpose === 'reply_tracking' ? 'reply_tracking' : 'bcc_dropbox',
+      notify: !outbound,
+    });
+  }
+
+  /**
+   * E15: un mensaje del buzón conectado de `memberId`, ya filtrado por la sincronización (contactos
+   * conocidos, exclusiones). Sigue el hilo del CRM al que responde, si lo hay.
+   */
+  async recordMailbox(
+    tx: Tx,
+    input: {
+      memberId: string;
+      mailboxAddress: string;
+      outbound: boolean;
+      source: 'gmail' | 'outlook';
+    },
+    p: ParsedMail,
+    raw: Buffer,
+  ): Promise<InboundResult> {
+    const headerId =
+      bare(p.messageId) ?? `generated-${createHash('sha256').update(raw).digest('hex')}`;
+    if (await tx.emailMessage.findFirst({ where: { messageIdHeader: headerId } })) {
+      return 'duplicate';
+    }
+    const owner = await tx.member.findFirst({ where: { id: input.memberId } });
+    if (!owner || owner.status !== 'active') return 'ignored';
+    const known = [bare(p.inReplyTo), ...refsOf(p)].filter((r): r is string => r !== null);
+    let thread: EmailThread | null = null;
+    if (known.length) {
+      const parent = await tx.emailMessage.findFirst({
+        where: { messageIdHeader: { in: known } },
+        orderBy: { createdAt: 'desc' },
+        select: { threadId: true },
+      });
+      if (parent) thread = await tx.emailThread.findFirst({ where: { id: parent.threadId } });
+    }
+    return this.persist(tx, p, {
+      headerId,
+      thread,
+      owner,
+      outbound: input.outbound,
+      own: [owner.email.toLowerCase(), input.mailboxAddress.toLowerCase()],
+      source: input.source,
+      // Llegó a su propio buzón: no hace falta avisarle.
+      notify: false,
+    });
+  }
+
+  private async persist(
+    tx: Tx,
+    p: ParsedMail,
+    input: {
+      headerId: string;
+      thread: EmailThread | null;
+      owner: Member;
+      outbound: boolean;
+      own: string[];
+      source: 'reply_tracking' | 'bcc_dropbox' | 'gmail' | 'outlook';
+      notify: boolean;
+    },
+  ): Promise<InboundResult> {
+    const { headerId, owner, outbound } = input;
+    let thread = input.thread;
+    const ownerId = thread?.ownerId ?? owner.id;
+    const from = list(p.from)[0] ?? { address: 'unknown@invalid', name: null };
+    const to = list(p.to);
+    const cc = list(p.cc);
+    const inReplyTo = bare(p.inReplyTo);
     const at = p.date && !Number.isNaN(p.date.getTime()) ? p.date : this.clock.now();
     const subject = (p.subject ?? '').trim().slice(0, 300) || '—';
 
     const organizationId = currentOrganizationId();
     const participants = (outbound ? [...to, ...cc] : [from, ...cc])
       .map((a) => a.address)
-      .filter((a) => !this.reader.isOwn(a) && a !== owner.email.toLowerCase());
-    const matched = await this.records.matchAddresses(tx, participants);
+      .filter((a) => !this.reader.isOwn(a) && !input.own.includes(a));
+    const matched = await this.records.expand(
+      tx,
+      await this.records.matchAddresses(tx, participants),
+    );
 
     if (!thread) {
       thread = await tx.emailThread.create({
@@ -207,7 +279,7 @@ export class InboundService {
         sentAt: outbound ? at : null,
         receivedAt: outbound ? null : at,
         sentBy: outbound ? owner.id : null,
-        source: address.purpose === 'reply_tracking' ? 'reply_tracking' : 'bcc_dropbox',
+        source: input.source,
       },
     });
     await this.attachments(tx, message.id, owner.id, p);
@@ -228,7 +300,7 @@ export class InboundService {
       entityId: message.id,
       payload: { threadId: thread.id, source: message.source },
     });
-    if (!outbound) {
+    if (input.notify) {
       // La respuesta llega a la dirección del CRM, no al buzón del usuario: se le avisa.
       await this.notifier.notify(tx, {
         type: 'email_received',

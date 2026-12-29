@@ -25,7 +25,7 @@ import {
   useQueryClient,
   type QueryClient,
 } from '@tanstack/react-query';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useSession } from '@/components/session';
 import { api } from './client-api';
 import { knownNames } from './customers';
@@ -109,12 +109,24 @@ export const useCalendarMembers = () =>
     staleTime: 5 * 60_000,
   });
 
-export const useActivityTemplates = () =>
-  useQuery({
+/**
+ * Plantillas de actividad. E13: `localized` muestra el nombre y el asunto en el idioma de quien usa
+ * el CRM cuando la plantilla tiene traducción; la configuración edita los originales.
+ */
+export const useActivityTemplates = (localized = false) => {
+  const locale = useLocale();
+  return useQuery({
     queryKey: ['activity-templates'],
     queryFn: () => api<Items<ActivityTemplateDto>>('activity-templates'),
-    select: (d) => d.items,
+    select: (d) =>
+      localized
+        ? d.items.map((x) => {
+            const tr = x.translations[locale];
+            return tr ? { ...x, name: tr.name, subject: tr.subject } : x;
+          })
+        : d.items,
   });
+};
 
 // ── Cambios ────────────────────────────────────────────────────
 /** Una actividad cambia la agenda, la ficha de sus registros y los listados de clientes. */

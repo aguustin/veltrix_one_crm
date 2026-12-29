@@ -94,6 +94,8 @@ export const PLANS = {
       'crm.communication',
       'crm.goals',
       'crm.renewals',
+      'crm.integrations.mailbox',
+      'crm.integrations.whatsapp',
     ],
     limits: {
       'crm.seats': 25,
@@ -114,6 +116,8 @@ export const PLANS = {
       'crm.custom_reports',
       'crm.api',
       'crm.webhooks',
+      'crm.integrations.mailbox',
+      'crm.integrations.whatsapp',
       'crm.audit_extended',
     ],
     limits: {
@@ -121,6 +125,7 @@ export const PLANS = {
       'crm.pipelines': 25,
       'crm.custom_fields_per_entity': 200,
       'crm.audit_retention_days': 1825,
+      'crm.api_requests_day': 10000,
     },
   },
 };

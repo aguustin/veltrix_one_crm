@@ -4,10 +4,12 @@ import { fileURLToPath } from 'node:url';
 import { config as loadEnv } from 'dotenv';
 import express from 'express';
 import Provider from 'oidc-provider';
+import { ClientRegistry, clientCredentials } from './clients.js';
 import { EventEmitter } from './events.js';
 import { esc, page } from './html.js';
 import { PLANS } from './seed.js';
 import { Store } from './store.js';
+import { mountWhatsApp } from './whatsapp.js';
 
 const rootEnv = fileURLToPath(new URL('../../../.env', import.meta.url));
 if (existsSync(rootEnv)) loadEnv({ path: rootEnv, quiet: true });
@@ -41,6 +43,11 @@ const signingKey = {
   use: 'sig',
   alg: 'RS256',
 };
+
+/** E14: clientes de API simulados (Client Credentials), firmados con la misma clave. */
+const apiClients = new ClientRegistry({ issuer: ISSUER, audience: AUDIENCE, jwk: signingKey });
+/** Último secreto creado desde la consola: se muestra una vez. */
+let lastCreatedClient = null;
 
 const provider = new Provider(ISSUER, {
   clients: [
@@ -292,6 +299,21 @@ directory.get('/organizations/:orgId/members/:userId', (req, res) => {
 });
 app.use('/directory', directory);
 
+// ── E14: tokens de clientes de API (C11, forma conceptual) ───────────────────
+app.post(
+  '/integrations/token',
+  express.urlencoded({ extended: false }),
+  express.json(),
+  (req, res) => {
+    const out = apiClients.token(
+      clientCredentials(req),
+      req.body ?? {},
+      (orgId) => store.org(orgId)?.status === 'active' && store.org(orgId)?.products.crm?.enabled,
+    );
+    res.status(out.status).set('cache-control', 'no-store').json(out.body);
+  },
+);
+
 // ── Administración simulada: cambios + eventos firmados ──────────────────────
 const actions = {
   'crm-enable': ({ orgId, plan }) => {
@@ -356,6 +378,11 @@ const actions = {
   },
   'revoke-sessions': async ({ userId }) => ({ revoked: await revokeSessions(userId) }),
   'org-updated': ({ orgId }) => events.emit('organization.updated', { organizationId: orgId }),
+  'api-client-create': ({ orgId, name }) => {
+    lastCreatedClient = { orgId, name, ...apiClients.create(orgId, name) };
+    return { clientId: lastCreatedClient.clientId, clientSecret: lastCreatedClient.clientSecret };
+  },
+  'api-client-revoke': ({ clientId }) => apiClients.revoke(clientId),
 };
 
 async function runAction(name, params) {
@@ -390,6 +417,16 @@ app.post('/admin/actions/:action', express.urlencoded({ extended: false }), asyn
   }
 });
 
+/** E16: Cloud API de WhatsApp simulada (Graph y webhooks firmados). */
+const whatsapp = mountWhatsApp(app, {
+  port: PORT,
+  webhookUrl: env(
+    'CRM_WHATSAPP_WEBHOOK_URL',
+    'http://localhost:3001/api/v1/integrations/whatsapp/webhook',
+  ),
+  appSecret: env('WHATSAPP_APP_SECRET', 'dev-whatsapp-app-secret'),
+});
+
 const button = (action, params, label) =>
   `<form method="post" action="/admin/actions/${action}">${Object.entries(params)
     .map(([k, v]) => `<input type="hidden" name="${esc(k)}" value="${esc(v)}">`)
@@ -418,7 +455,16 @@ ${crm.enabled ? button('crm-disable', { orgId: o.id }, 'Deshabilitar CRM') : but
 ${o.status === 'active' ? button('org-suspend', { orgId: o.id }, 'Suspender') : button('org-reactivate', { orgId: o.id }, 'Reactivar')}
 ${button('org-updated', { orgId: o.id }, 'Emitir organization.updated')}</p>
 <p>Plan: ${plans}</p>
-<table><tr><th>Usuario</th><th>Roles globales</th><th>CRM</th><th></th></tr>${members}</table></div>`;
+<table><tr><th>Usuario</th><th>Roles globales</th><th>CRM</th><th></th></tr>${members}</table>
+<h3>Clientes de API</h3>
+<table>${apiClients
+        .ofOrg(o.id)
+        .map(
+          (c) =>
+            `<tr><td>${esc(c.name)}</td><td><code>${esc(c.clientId)}</code></td><td>${c.revoked ? 'revocado' : 'activo'}</td><td>${c.revoked ? '' : button('api-client-revoke', { clientId: c.clientId }, 'Revocar')}</td></tr>`,
+        )
+        .join('')}</table>
+<form method="post" action="/admin/actions/api-client-create"><input type="hidden" name="orgId" value="${esc(o.id)}"><input name="name" placeholder="Nombre" required> <button type="submit">Crear cliente de API</button></form></div>`;
     })
     .join('');
   const users = Object.values(store.users)
@@ -436,12 +482,15 @@ ${button('revoke-sessions', { userId: u.id }, 'Revocar sesiones')}</td></tr>`,
         `<tr><td><code>${esc(h.event.type)}</code></td><td>${esc(h.event.organizationId)} ${esc(h.event.userId ?? '')}</td><td>${esc(h.status)} (${h.attempts})</td><td class="muted">${esc(h.event.occurredAt)}</td></tr>`,
     )
     .join('');
+  const shown = lastCreatedClient;
+  lastCreatedClient = null;
   res.type('html').send(
     page(
       'Consola',
       `<h1>Consola de la plataforma simulada</h1>
-<p class="muted">Issuer OIDC: <code>${esc(ISSUER)}</code> · Eventos hacia <code>${esc(events.url)}</code></p>
-${orgs}<h2>Usuarios</h2><table>${users}</table><h2>Eventos emitidos</h2><table>${log || '<tr><td class="muted">Sin eventos</td></tr>'}</table>`,
+<p class="muted">Issuer OIDC: <code>${esc(ISSUER)}</code> · Eventos hacia <code>${esc(events.url)}</code> · Tokens de clientes: <code>POST ${esc(ISSUER)}/integrations/token</code></p>
+${shown ? `<div class="card"><strong>Cliente creado en ${esc(shown.orgId)}.</strong> Copiá el secreto: no se vuelve a mostrar.<br>client_id <code>${esc(shown.clientId)}</code><br>client_secret <code>${esc(shown.clientSecret)}</code></div>` : ''}
+${orgs}<h2>Usuarios</h2><table>${users}</table>${whatsapp.html()}<h2>Eventos emitidos</h2><table>${log || '<tr><td class="muted">Sin eventos</td></tr>'}</table>`,
     ),
   );
 });

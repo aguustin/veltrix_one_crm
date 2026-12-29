@@ -3,6 +3,23 @@ import { z } from 'zod';
 export const ThemePreference = z.enum(['light', 'dark', 'system']);
 export const DensityPreference = z.enum(['comfortable', 'compact']);
 export const SupportedLocale = z.enum(['es', 'en']);
+/** E13: configuraciones regionales de fechas y números (docs/arquitectura.md §19). */
+export const FORMAT_LOCALES = [
+  'es-AR',
+  'es-CL',
+  'es-CO',
+  'es-ES',
+  'es-MX',
+  'es-PE',
+  'es-UY',
+  'es-US',
+  'en-US',
+  'en-GB',
+  'en-CA',
+  'en-AU',
+  'en-IE',
+] as const;
+export const FormatLocale = z.enum(FORMAT_LOCALES);
 
 export const PreferencesSchema = z.object({
   theme: ThemePreference,
@@ -11,6 +28,8 @@ export const PreferencesSchema = z.object({
   locale: SupportedLocale.nullable(),
   /** IANA, p. ej. "America/Argentina/Buenos_Aires". null = usar el del directorio u organización. */
   timezone: z.string().min(1).max(64).nullable(),
+  /** E13: formato de fechas y números. null = el del idioma de la organización o el del idioma. */
+  formatLocale: FormatLocale.nullable(),
   version: z.number().int(),
 });
 
@@ -20,6 +39,7 @@ export const UpdatePreferencesSchema = z
     density: DensityPreference.optional(),
     locale: SupportedLocale.nullable().optional(),
     timezone: z.string().min(1).max(64).nullable().optional(),
+    formatLocale: FormatLocale.nullable().optional(),
   })
   .strict()
   .refine((v) => Object.keys(v).length > 0, { message: 'At least one field is required' });
@@ -53,6 +73,8 @@ export const MeResponseSchema = z.object({
   effective: z.object({
     locale: SupportedLocale,
     timezone: z.string(),
+    /** Etiqueta regional con la que se formatean fechas, números e importes. */
+    formatLocale: z.string(),
   }),
   entitlements: z.object({
     plan: z.string().nullable(),

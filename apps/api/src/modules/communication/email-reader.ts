@@ -128,7 +128,9 @@ export class EmailReader {
         customers: own
           .map((l) => customers.get(l.partyId ?? ''))
           .filter((c): c is CustomerRef => c !== undefined),
-        leads: own.map((l) => leads.get(l.leadId ?? '')).filter((c): c is LeadRef => c !== undefined),
+        leads: own
+          .map((l) => leads.get(l.leadId ?? ''))
+          .filter((c): c is LeadRef => c !== undefined),
         opportunities: own
           .map((l) => opportunities.get(l.opportunityId ?? ''))
           .filter((c): c is OpportunityRef => c !== undefined),
@@ -156,7 +158,13 @@ export class EmailReader {
         ? (
             await tx.file.findMany({
               where: { id: { in: fileIds }, deletedAt: null },
-              select: { id: true, filename: true, mimeType: true, sizeBytes: true, scanStatus: true },
+              select: {
+                id: true,
+                filename: true,
+                mimeType: true,
+                sizeBytes: true,
+                scanStatus: true,
+              },
             })
           ).map((f) => [f.id, f])
         : [],

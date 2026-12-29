@@ -44,7 +44,8 @@ export class MeController {
           email: member.email,
           avatarUrl: member.avatarUrl,
           platformRoles: member.platformRoles,
-          status: member.status,
+          // Una cuenta técnica (E14) no tiene sesión de usuario.
+          status: member.status as Exclude<typeof member.status, 'integration'>,
         },
         organization: {
           id: org.id,

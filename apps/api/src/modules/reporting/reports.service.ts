@@ -2,8 +2,13 @@ import { createHash } from 'node:crypto';
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 import {
   ADMIN_ROLE_KEY,
+  BuilderDefinitionSchema,
   DomainEventType,
+  ErrorCode,
   HomeLayoutSchema,
+  MAX_PINNED_REPORTS,
+  type BuilderDefinition,
+  type RoleLayout,
   type Home,
   type HomeLayout,
   type HomeProfile,
@@ -17,7 +22,7 @@ import {
   type ReportSeries,
   type ReportTable,
 } from '@crm/contracts';
-import { newId, startOfDay, type Clock } from '@crm/shared';
+import { addDays, newId, startOfDay, type Clock } from '@crm/shared';
 import type { Redis } from 'ioredis';
 import { CLOCK } from '../../core/clock/clock';
 import { requestContext } from '../../core/context/request-context';
@@ -30,6 +35,7 @@ import { ActivityAccess } from '../activities/activity-access';
 import { AuditService } from '../audit/audit.service';
 import { PartyAccess } from '../customers/party-access';
 import { invalid } from '../customers/party-writer';
+import { AppError } from '../../core/errors/app-error';
 import { writeSheet } from '../data-exchange/sheet';
 import { LeadAccess } from '../leads/lead-access';
 import { ProposalAccess } from '../proposals/proposal-access';
@@ -51,6 +57,8 @@ import { buckets, type Range } from './period';
 import { ProposalMetrics } from './proposal-metrics';
 import { RenewalMetrics } from './renewal-metrics';
 import { between, buildContext, drill, eq, scopeLabel, type ReportContext } from './report-context';
+import { Builder } from './builder';
+import { visibleReports } from './saved-reports.service';
 
 const CACHE_SECONDS = 60;
 const orgId = () => requestContext.require().organizationId as string;
@@ -93,6 +101,10 @@ const WIDGETS: Record<HomeProfile, HomeWidget[]> = {
   ],
   admin: ['kpis', 'health', 'agenda'],
 };
+
+/** En Reportes e Inicio el contexto siempre es de una persona. */
+const who = (rc: ReportContext) => rc.ctx as AccessContext;
+type LayoutItem = { id: HomeWidget; hidden: boolean; reportId?: string };
 
 const block = (id: string, parts: Partial<Omit<ReportBlock, 'id'>> = {}): ReportBlock => ({
   id,
@@ -158,8 +170,9 @@ export class ReportsService implements OnModuleInit {
   async saveLayout(layout: HomeLayout): Promise<HomeLayout> {
     const ctx = this.access.current();
     const parsed = HomeLayoutSchema.parse(layout);
-    await this.tenantDb.run((tx) =>
-      tx.dashboardLayout.upsert({
+    await this.tenantDb.run(async (tx) => {
+      await this.checkPinned(tx, ctx, parsed.widgets as LayoutItem[]);
+      return tx.dashboardLayout.upsert({
         where: {
           organizationId_memberId: { organizationId: orgId(), memberId: ctx.memberId },
         },
@@ -171,11 +184,144 @@ export class ReportsService implements OnModuleInit {
           updatedAt: this.clock.now(),
         },
         update: { widgets: parsed.widgets, updatedAt: this.clock.now() },
-      }),
-    );
+      });
+    });
     // El tablero cambió: lo guardado en caché ya no corresponde.
     await this.redis.incr(`report-gen:${orgId()}`);
     return parsed;
+  }
+
+  /** Vuelve al tablero del rol o del perfil. */
+  async resetLayout(): Promise<void> {
+    const ctx = this.access.current();
+    await this.tenantDb.run((tx) =>
+      tx.dashboardLayout.deleteMany({ where: { memberId: ctx.memberId } }),
+    );
+    await this.redis.incr(`report-gen:${orgId()}`);
+  }
+
+  /** Tablero por defecto de un rol (E12): lo definen quienes administran vistas. */
+  roleLayout(roleId: string): Promise<RoleLayout> {
+    const ctx = this.access.current();
+    this.access.assert(ctx, 'settings.views.manage');
+    return this.tenantDb.run(async (tx) => {
+      const { profile, available } = await this.roleProfile(tx, roleId);
+      const saved = await tx.dashboardLayout.findFirst({ where: { roleId } });
+      const parsed = HomeLayoutSchema.shape.widgets.safeParse(saved?.widgets ?? null);
+      const pinnable = await tx.savedReport.findMany({
+        where: { deletedAt: null, visibility: 'org' },
+        orderBy: { name: 'asc' },
+        select: { id: true, name: true },
+      });
+      return {
+        roleId,
+        profile,
+        available,
+        widgets: saved && parsed.success ? parsed.data : null,
+        pinnable,
+      };
+    });
+  }
+
+  /** null quita el tablero del rol. Sólo se fijan reportes compartidos con la organización. */
+  async saveRoleLayout(roleId: string, layout: HomeLayout | null): Promise<RoleLayout> {
+    const ctx = this.access.current();
+    this.access.assert(ctx, 'settings.views.manage');
+    await this.tenantDb.run(async (tx) => {
+      const { available } = await this.roleProfile(tx, roleId);
+      if (layout === null) {
+        await tx.dashboardLayout.deleteMany({ where: { roleId } });
+      } else {
+        // Lo que el perfil del rol no admite se descarta: el tablero puede salir de otro perfil.
+        const widgets = (HomeLayoutSchema.parse(layout).widgets as LayoutItem[]).filter(
+          (w) => w.id === 'report' || available.includes(w.id),
+        );
+        const parsed = { widgets };
+        const ids = widgets.filter((w) => w.id === 'report').map((w) => w.reportId as string);
+        if (ids.length) {
+          const found = await tx.savedReport.count({
+            where: { id: { in: ids }, deletedAt: null, visibility: 'org' },
+          });
+          if (found !== new Set(ids).size) throw invalid('widgets', 'not_shared');
+        }
+        const existing = await tx.dashboardLayout.findFirst({ where: { roleId } });
+        if (existing) {
+          await tx.dashboardLayout.update({
+            where: { id: existing.id },
+            data: { widgets: parsed.widgets, updatedAt: this.clock.now(), updatedBy: ctx.memberId },
+          });
+        } else {
+          await tx.dashboardLayout.create({
+            data: {
+              id: newId(),
+              organizationId: orgId(),
+              roleId,
+              widgets: parsed.widgets,
+              updatedAt: this.clock.now(),
+              updatedBy: ctx.memberId,
+            },
+          });
+        }
+      }
+      await this.audit.record(tx, {
+        category: 'administration',
+        action: 'dashboard.role_layout_updated',
+        entityType: 'role',
+        entityId: roleId,
+        context: { reset: layout === null },
+      });
+    });
+    await this.redis.incr(`report-gen:${orgId()}`);
+    return this.roleLayout(roleId);
+  }
+
+  /** Constructor acotado (E12): ejecuta una definición con el período de la pantalla. */
+  builder(definition: BuilderDefinition, filters: ReportFilters): Promise<Report> {
+    const ctx = this.access.current();
+    this.access.assert(ctx, 'reports.view');
+    const def = BuilderDefinitionSchema.parse(definition);
+    return this.cached(ctx, `builder:${JSON.stringify(def)}`, filters, async (rc) => {
+      const labels = new Labels(rc.tx, rc.filters.locale);
+      const result = await new Builder(rc, labels).run(def);
+      return this.frame(rc, [result], false);
+    });
+  }
+
+  private async roleProfile(tx: Tx, roleId: string) {
+    const role = await tx.role.findFirst({
+      where: { id: roleId },
+      include: {
+        permissions: {
+          where: { permissionKey: { in: ['reports.view', 'goals.view', 'services.view'] } },
+        },
+      },
+    });
+    if (!role) throw new AppError(ErrorCode.notFound);
+    const scope = (key: string) =>
+      (role.permissions.find((p) => p.permissionKey === key)?.scope ?? 'none') as
+        'none' | 'own' | 'team' | 'org';
+    const profile: HomeProfile | null =
+      role.key === ADMIN_ROLE_KEY ? 'admin' : profileOfScope(scope('reports.view'));
+    const available: HomeWidget[] = !profile
+      ? ['agenda']
+      : [
+          ...WIDGETS[profile].filter((w) => w !== 'renewals' || scope('services.view') !== 'none'),
+          ...(profile !== 'admin' && scope('goals.view') !== 'none' ? (['goals'] as const) : []),
+        ];
+    return { profile, available };
+  }
+
+  /** Sólo se fijan reportes que la persona ve, sin repetir y hasta el máximo. */
+  private async checkPinned(tx: Tx, ctx: AccessContext, widgets: LayoutItem[]) {
+    const ids = widgets.filter((w) => w.id === 'report').map((w) => w.reportId as string);
+    if (ids.length === 0) return;
+    if (ids.length > MAX_PINNED_REPORTS || new Set(ids).size !== ids.length) {
+      throw invalid('widgets', 'too_many');
+    }
+    const found = await tx.savedReport.count({
+      where: { AND: [{ id: { in: ids } }, visibleReports(ctx)] },
+    });
+    if (found !== ids.length) throw invalid('widgets', 'not_found');
   }
 
   /** Descarga de los datos que muestra la pantalla; queda auditada como toda exportación (D14). */
@@ -340,7 +486,7 @@ export class ReportsService implements OnModuleInit {
         return this.frame(rc, blocks, stale());
       }
       case 'renewals': {
-        if (rc.ctx.permissions['services.view'].scope === 'none') return this.frame(rc, [], false);
+        if (who(rc).permissions['services.view'].scope === 'none') return this.frame(rc, [], false);
         const renewals = new RenewalMetrics(rc);
         const health = await renewals.k42();
         const blocks = [
@@ -365,7 +511,83 @@ export class ReportsService implements OnModuleInit {
         ];
         return this.frame(rc, blocks, stale());
       }
+      case 'times':
+        return this.frame(rc, await this.times(rc, opps, labels), stale());
     }
+  }
+
+  /**
+   * Tiempos de conversión (E12): K09, K23 y K24 desglosados por responsable, equipo, fuente y
+   * pipeline (los que admite cada uno), con mediana, promedio y casos, y su evolución mensual; K14
+   * por etapa del pipeline elegido.
+   */
+  private async times(
+    rc: ReportContext,
+    opps: OpportunityMetrics,
+    labels: Labels,
+  ): Promise<ReportBlock[]> {
+    const builder = new Builder(rc, labels);
+    const leads = new LeadMetrics(rc, await loadLeads(rc));
+    const kpis = [opps.k09(), leads.k23(), leads.k24()];
+    const dims: Record<'K09' | 'K23' | 'K24', ('owner' | 'team' | 'source' | 'pipeline')[]> = {
+      K09: ['owner', 'team', 'pipeline'],
+      K23: ['owner', 'team', 'source'],
+      K24: ['owner', 'team', 'source'],
+    };
+    const tables: ReportTable[] = [];
+    for (const key of ['K09', 'K23', 'K24'] as const) {
+      for (const dim of dims[key]) {
+        const values = await builder.dimensionValues(dim, {});
+        const rows: ReportRow[] = [];
+        for (const v of values) {
+          const m = await builder.metric(key, v.patch);
+          if (!m.sample) continue;
+          rows.push({
+            ...row(
+              v.id,
+              v.label,
+              { [key]: m.value, [`${key}_avg`]: m.detail.average ?? null, [`${key}_n`]: m.sample },
+              m.drill ? { [key]: m.drill } : {},
+            ),
+            inactive: v.inactive,
+          });
+        }
+        rows.sort((a, b) => (b.cells[`${key}_n`] ?? 0) - (a.cells[`${key}_n`] ?? 0));
+        const unit = key === 'K23' ? ('hours' as const) : ('days' as const);
+        tables.push({
+          id: `${key}:${dim}`,
+          columns: [
+            { key, unit },
+            { key: `${key}_avg`, unit },
+            { key: `${key}_n`, unit: 'count' },
+          ],
+          rows,
+        });
+      }
+    }
+    // Evolución mensual de las medianas (un mes sin casos queda vacío).
+    const months = monthsOf(rc.periods.current.from, rc.periods.current.to);
+    const series: ReportSeries = {
+      id: 'times',
+      unit: 'days',
+      buckets: months,
+      series: [],
+    };
+    for (const key of ['K09', 'K24'] as const) {
+      const values: (number | null)[] = [];
+      for (const m of months) values.push((await builder.metric(key, {}, m)).value);
+      series.series.push({ id: key, label: null, values });
+    }
+    const hours: ReportSeries = { id: 'times_hours', unit: 'hours', buckets: months, series: [] };
+    const k23: (number | null)[] = [];
+    for (const m of months) k23.push((await builder.metric('K23', {}, m)).value);
+    hours.series.push({ id: 'K23', label: null, values: k23 });
+    return [
+      block('kpis', { metrics: kpis }),
+      block('breakdown', { tables }),
+      block('evolution', { series: [series, hours] }),
+      block('stages', { tables: [await this.flowTable(rc, opps, labels)] }),
+    ];
   }
 
   /** K04 y K10 (importe) por semana o mes. */
@@ -506,6 +728,7 @@ export class ReportsService implements OnModuleInit {
               K03: stock ? round2(s.weighted) : null,
               K15: flow.entered > 0 ? flow.advanced / flow.entered : null,
               K14: flow.medianSeconds,
+              K14_avg: flow.averageSeconds,
               K15_sample: flow.entered,
               K14_sample: flow.stays,
             },
@@ -843,43 +1066,83 @@ export class ReportsService implements OnModuleInit {
   // ── Inicio por rol (docs/ux-ui.md §8, indicadores.md §4) ─────
   private profileOf(ctx: AccessContext): HomeProfile | null {
     if (ctx.role?.key === ADMIN_ROLE_KEY) return 'admin';
-    const scope = ctx.permissions['reports.view'].scope;
-    if (scope === 'none') return null;
-    return scope === 'org' ? 'management' : scope === 'team' ? 'supervisor' : 'seller';
+    return profileOfScope(ctx.permissions['reports.view'].scope);
   }
 
-  private async layoutOf(tx: Tx, ctx: AccessContext, available: HomeWidget[]) {
-    const saved = await tx.dashboardLayout.findFirst({ where: { memberId: ctx.memberId } });
-    const parsed = HomeLayoutSchema.shape.widgets.safeParse(saved?.widgets ?? []);
-    const chosen = (parsed.success ? parsed.data : []).filter((w) => available.includes(w.id));
-    // Los widgets nuevos o no ordenados todavía van al final, visibles.
+  /** Widgets del perfil; objetivos con `goals.view` y renovaciones con `services.view` (E9, E12). */
+  private available(ctx: AccessContext, profile: HomeProfile | null): HomeWidget[] {
+    if (!profile) return ['agenda'];
     return [
+      ...WIDGETS[profile].filter(
+        (w) => w !== 'renewals' || ctx.permissions['services.view'].scope !== 'none',
+      ),
+      ...(profile !== 'admin' && this.access.has(ctx, 'goals.view') ? (['goals'] as const) : []),
+    ];
+  }
+
+  /**
+   * Disposición: la propia; si no hay, la del rol (E12); si no, la del perfil. Los reportes fijados
+   * que la persona ya no ve se omiten; los widgets nuevos van al final, visibles.
+   */
+  private async layoutOf(tx: Tx, ctx: AccessContext, available: HomeWidget[]) {
+    const own = await tx.dashboardLayout.findFirst({ where: { memberId: ctx.memberId } });
+    const role =
+      own || !ctx.role
+        ? null
+        : await tx.dashboardLayout.findFirst({ where: { roleId: ctx.role.id } });
+    const saved = own ?? role;
+    const source: Home['layoutSource'] = own ? 'member' : role ? 'role' : 'profile';
+    const parsed = HomeLayoutSchema.shape.widgets.safeParse(saved?.widgets ?? []);
+    const raw = (parsed.success ? parsed.data : []) as LayoutItem[];
+    const reportIds = raw.filter((w) => w.id === 'report').map((w) => w.reportId as string);
+    const reports = reportIds.length
+      ? await tx.savedReport.findMany({
+          where: { AND: [{ id: { in: reportIds } }, visibleReports(ctx)] },
+          select: { id: true, name: true, definition: true },
+        })
+      : [];
+    const byId = new Map(reports.map((r) => [r.id, r]));
+    const chosen: Home['layout'] = [];
+    for (const w of raw) {
+      if (w.id === 'report') {
+        const r = byId.get(w.reportId as string);
+        const def = r ? BuilderDefinitionSchema.safeParse(r.definition) : null;
+        if (r && def?.success) chosen.push({ ...w, name: r.name, chart: def.data.chart });
+      } else if (available.includes(w.id) && !chosen.some((c) => c.id === w.id)) {
+        chosen.push(w);
+      }
+    }
+    const layout: Home['layout'] = [
       ...chosen,
       ...available
         .filter((id) => !chosen.some((w) => w.id === id))
         .map((id) => ({ id, hidden: false })),
     ];
+    return { layout, source, definitions: new Map(reports.map((r) => [r.id, r.definition])) };
   }
 
   private async buildHome(rc: ReportContext): Promise<Home> {
-    const profile = this.profileOf(rc.ctx);
+    const ctx = who(rc);
+    const profile = this.profileOf(ctx);
     const activities = new ActivityMetrics(rc);
     const k28 = await activities.k28();
     if (!profile) {
       // Sin reportes: sólo la agenda propia.
       const base = this.frame(rc, [], false);
+      const { layout, source } = await this.layoutOf(rc.tx, ctx, ['agenda']);
       return {
         ...base,
         profile: 'seller',
-        layout: await this.layoutOf(rc.tx, rc.ctx, ['agenda']),
+        layout: layout.filter((w) => w.id === 'agenda'),
+        layoutSource: source,
         line: { today: k28.value ?? 0, overdue: 0, stalled: 0, stalledAmount: 0 },
       };
     }
-    // E9: renovaciones sólo con permiso sobre servicios.
-    const available = WIDGETS[profile].filter(
-      (w) => w !== 'renewals' || rc.ctx.permissions['services.view'].scope !== 'none',
+    const { layout, source, definitions } = await this.layoutOf(
+      rc.tx,
+      ctx,
+      this.available(ctx, profile),
     );
-    const layout = await this.layoutOf(rc.tx, rc.ctx, available);
     const visible = new Set(layout.filter((w) => !w.hidden).map((w) => w.id));
     const opps = new OpportunityMetrics(rc, await loadOpportunities(rc));
     const labels = new Labels(rc.tx, rc.filters.locale);
@@ -1026,10 +1289,18 @@ export class ReportsService implements OnModuleInit {
             }),
       );
     }
+    // E12: reportes guardados fijados, con el período y la comparación de Inicio.
+    for (const w of layout) {
+      if (w.id !== 'report' || w.hidden || !w.reportId) continue;
+      const def = BuilderDefinitionSchema.parse(definitions.get(w.reportId));
+      const result = await new Builder(rc, labels).run(def);
+      blocks.push({ ...result, id: `report:${w.reportId}` });
+    }
     return {
       ...this.frame(rc, blocks, opps.live().staleRate),
       profile,
       layout,
+      layoutSource: source,
       line: {
         today: k28.value ?? 0,
         overdue: k27.value ?? 0,
@@ -1147,4 +1418,23 @@ function row(
   drills: ReportRow['drill'],
 ): ReportRow {
   return { id, label, inactive: false, cells, drill: drills };
+}
+
+/** Meses calendario cortados al período. */
+function monthsOf(from: string, to: string): { from: string; to: string }[] {
+  const out: { from: string; to: string }[] = [];
+  let cur = from;
+  while (cur <= to) {
+    const [y, m] = cur.split('-').map(Number) as [number, number];
+    const next = m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, '0')}-01`;
+    const end = addDays(next, -1);
+    out.push({ from: cur, to: end > to ? to : end });
+    cur = next;
+  }
+  return out;
+}
+
+function profileOfScope(scope: 'none' | 'own' | 'team' | 'org'): HomeProfile | null {
+  if (scope === 'none') return null;
+  return scope === 'org' ? 'management' : scope === 'team' ? 'supervisor' : 'seller';
 }

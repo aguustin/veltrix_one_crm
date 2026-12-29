@@ -302,7 +302,9 @@ const MAX_SERIES = 7;
 function foldSeries(chart: ReportSeries, other: string): ReportSeries['series'] {
   if (chart.series.length <= MAX_SERIES + 1) return chart.series;
   const sorted = [...chart.series].sort(
-    (a, b) => b.values.reduce((x, y) => x + y, 0) - a.values.reduce((x, y) => x + y, 0),
+    (a, b) =>
+      b.values.reduce<number>((x, y) => x + (y ?? 0), 0) -
+      a.values.reduce<number>((x, y) => x + (y ?? 0), 0),
   );
   const rest = sorted.slice(MAX_SERIES);
   return [

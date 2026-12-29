@@ -117,11 +117,107 @@ export const ExchangeRateSchema = z.object({
   source: z.enum(['manual', 'provider']),
 });
 
+/** E13 (D09 P2): política de conversión. Por defecto, la de P1. */
+export const FxClosedPolicy = z.enum(['close', 'current']);
+export const FxMissingPolicy = z.enum(['previous', 'none']);
+export const CurrencyPolicySchema = z.object({
+  /** Ganadas y perdidas: a la tasa del cierre (`amount_base` fijo) o a la vigente. */
+  closed: FxClosedPolicy,
+  /** Sin tasa del día: la anterior más reciente, o el importe queda fuera ("sin tasa"). */
+  missing: FxMissingPolicy,
+});
+
+export const BaseCurrencyChangeStatus = z.enum(['pending', 'running', 'done', 'failed']);
+export const BaseCurrencyChangeSchema = z.object({
+  id: z.string().uuid(),
+  from: z.string(),
+  to: z.string(),
+  status: BaseCurrencyChangeStatus,
+  requestedAt: z.string(),
+  finishedAt: z.string().nullable(),
+  error: z.string().nullable(),
+  counts: z.record(z.number().int()),
+});
+/** Entre dos cambios de moneda base. */
+export const BASE_CURRENCY_CHANGE_DAYS = 30;
+
 export const CurrenciesSchema = z.object({
   baseCurrency: z.string().nullable(),
   /** Monedas habilitadas además de la base, con su última tasa vigente. */
   currencies: z.array(z.object({ currency: z.string(), latest: ExchangeRateSchema.nullable() })),
+  policy: CurrencyPolicySchema,
+  /** Tasas automáticas: `provider` null = el entorno no tiene un proveedor configurado. */
+  rateSync: z.object({
+    provider: z.string().nullable(),
+    enabled: z.boolean(),
+    syncedAt: z.string().nullable(),
+  }),
+  /** Último cambio de moneda base y desde cuándo se puede volver a cambiar. */
+  baseChange: z.object({
+    last: BaseCurrencyChangeSchema.nullable(),
+    nextAllowedAt: z.string().nullable(),
+  }),
 });
+
+export const UpdateCurrencyPolicySchema = z
+  .object({
+    closed: FxClosedPolicy.optional(),
+    missing: FxMissingPolicy.optional(),
+    rateSyncEnabled: z.boolean().optional(),
+  })
+  .strict()
+  .refine((v) => Object.keys(v).length > 0, { message: 'At least one field is required' });
+
+/** Qué impide cambiar la moneda base a `to`. Vacío: se puede. */
+export const BaseCurrencyBlocker = z.enum([
+  'no_base',
+  'same',
+  'not_enabled',
+  'no_rate',
+  'missing_rates',
+  'recent_change',
+  'in_progress',
+]);
+export const BaseCurrencyPreviewQuerySchema = z.object({ to: Currency });
+export const BaseCurrencyPreviewSchema = z.object({
+  from: z.string().nullable(),
+  to: z.string(),
+  blockers: z.array(BaseCurrencyBlocker),
+  /** Primera tasa cargada de la nueva moneda. */
+  firstRate: z.string().nullable(),
+  /** Fecha más antigua que hay que convertir. Si es anterior a `firstRate`, faltan tasas. */
+  earliestNeeded: z.string().nullable(),
+  /** Registros que se reconvierten, por tipo. */
+  counts: z.record(z.number().int()),
+  nextAllowedAt: z.string().nullable(),
+});
+export const StartBaseCurrencyChangeSchema = z
+  .object({ to: Currency, confirm: z.literal(true) })
+  .strict();
+
+// ── Alertas de actividad sospechosa (E13) ───────────────────────
+const Threshold = z.object({
+  count: z.number().int().min(2).max(10_000),
+  minutes: z
+    .number()
+    .int()
+    .min(1)
+    .max(24 * 60),
+});
+export const SecurityAlertsSchema = z.object({
+  /** Exportaciones de una misma persona. */
+  exports: Threshold,
+  /** Registros eliminados por una misma persona. */
+  deletions: Threshold,
+  /** Accesos denegados a una misma persona. */
+  denials: Threshold,
+});
+export const SECURITY_ALERT_DEFAULTS: z.infer<typeof SecurityAlertsSchema> = {
+  exports: { count: 5, minutes: 60 },
+  deletions: { count: 50, minutes: 10 },
+  denials: { count: 10, minutes: 10 },
+};
+export const UpdateSecurityAlertsSchema = SecurityAlertsSchema.strict();
 
 export const EnableCurrencySchema = z.object({ currency: Currency }).strict();
 
@@ -147,6 +243,15 @@ export type ExchangeRateDto = z.infer<typeof ExchangeRateSchema>;
 export type Currencies = z.infer<typeof CurrenciesSchema>;
 export type EnableCurrency = z.infer<typeof EnableCurrencySchema>;
 export type UpsertRate = z.infer<typeof UpsertRateSchema>;
+export type FxClosedPolicy = z.infer<typeof FxClosedPolicy>;
+export type FxMissingPolicy = z.infer<typeof FxMissingPolicy>;
+export type CurrencyPolicy = z.infer<typeof CurrencyPolicySchema>;
+export type UpdateCurrencyPolicy = z.infer<typeof UpdateCurrencyPolicySchema>;
+export type BaseCurrencyChangeDto = z.infer<typeof BaseCurrencyChangeSchema>;
+export type BaseCurrencyBlocker = z.infer<typeof BaseCurrencyBlocker>;
+export type BaseCurrencyPreview = z.infer<typeof BaseCurrencyPreviewSchema>;
+export type StartBaseCurrencyChange = z.infer<typeof StartBaseCurrencyChangeSchema>;
+export type SecurityAlerts = z.infer<typeof SecurityAlertsSchema>;
 
 // ── Ciclo de vida de los leads ─────────────────────────────────
 const LeadStatusLabel = z.object({

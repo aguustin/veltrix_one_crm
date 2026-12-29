@@ -140,7 +140,7 @@ export class ProposalMetrics {
     const rows = await this.rc.tx.proposalApproval.findMany({
       where: mine
         ? {
-            approverMemberId: this.rc.ctx.memberId,
+            approverMemberId: this.rc.ctx?.memberId ?? '',
             status: 'pending',
             proposalVersion: { status: 'pending_approval', proposal: { deletedAt: null } },
           }

@@ -73,7 +73,7 @@ Ventaja frente a `(entity_type, entity_id)`: integridad referencial real, `ON DE
 | Ciclo de vida | `ContractedService`, `Renewal` | `ServiceTerm`, `HealthRuleSet` | — |
 | Objetivos y reportes | `Goal` | `GoalProgressSnapshot`, `DashboardLayout`, `SavedReport`, `PipelineSnapshot`, `ForecastSnapshot` | — |
 | Automatizaciones | `AutomationRule`, `Sequence` | `AutomationRuleVersion`, `AutomationRun`, `AutomationRunStep`, `SequenceStep`, `SequenceEnrollment`, `AssignmentPool` | — |
-| Comunicación | `EmailMessage`, `EmailTemplate` | `EmailThread`, `EmailLink`, `EmailAttachment`, `EmailTrackingEvent`, `InboundAddress` | `MailboxConnection`, `WhatsAppConversation` |
+| Comunicación | `EmailMessage`, `EmailTemplate` | `EmailThread`, `EmailLink`, `EmailAttachment`, `EmailTrackingEvent`, `InboundAddress` | `MailboxConnection`, `WhatsAppNumber`, `WhatsAppConversation`, `WhatsAppMessage`, `WhatsAppConsent` |
 | Identidad compartida (P3) | — | — | `IdentityLink`, `SharedProjection` |
 | Sistema | `AuditLog`, `Notification` | `DomainEvent`, `NotificationDelivery`, `NotificationPreference`, `PushSubscription`, `SearchDocument`, `ImportJob`, `ImportRow`, `ImportMappingTemplate`, `ExportJob`, `DuplicateCandidate`, `MergeRecord` | `Webhook`, `WebhookDelivery`, `ExternalReference` |
 
@@ -92,14 +92,16 @@ Formato: campos relevantes (se omiten columnas estándar de §1.1), relaciones y
 **OrgSettings** (1:1 con OrganizationRef)
 - `base_currency`, `default_locale`, `timezone`, `fiscal_year_start_month`, `week_start`, `sector_template_key`, `permission_version int`.
 - Preferencias de proceso: `lead_convert_creates_opportunity bool`, `mark_customer_on_won bool` (`D03`), `proposal_default_validity_days`, `proposal_accept_marks_won_default bool`, `trash_retention_days`, `allow_cross_currency_pricing bool`, `email_tracking_enabled bool` (P2), `feature_flags jsonb`.
+- Multimoneda (E13, `D09`): `fx_closed_policy` (close | current), `fx_missing_policy` (previous | none), `rate_sync_enabled`, `rate_synced_at`, `base_currency_changed_at` (para el límite de un cambio cada 30 días).
+- `security_alerts jsonb` (E13): umbrales de las alertas de actividad sospechosa; vacío usa los predeterminados.
 - Primer uso: `onboarding_completed_at` (el administrador terminó u omitió el asistente) y `demo_data_at` (hay datos de demostración cargados; null si no hay).
 
 **Member** — usuario de la organización en el CRM (un registro por usuario × organización).
-- `platform_user_id text` (id global opaco, `DP03`), `display_name`, `email citext`, `avatar_url`, `locale`, `timezone` (valores del directorio; las preferencias propias del CRM están en UserPreference), `platform_roles text[]` (roles globales en la organización: sólo informativos y para el arranque/recuperación, `D37`/`D38`; **no** se usan para evaluar permisos sobre datos), `status` (active | deactivated | no_crm_access), `role_id → Role` (rol funcional del CRM; null sólo si `no_crm_access` o si todavía no tiene rol asignado), `last_seen_at`, `synced_at`.
+- `platform_user_id text` (id global opaco, `DP03`), `display_name`, `email citext`, `avatar_url`, `locale`, `timezone` (valores del directorio; las preferencias propias del CRM están en UserPreference), `platform_roles text[]` (roles globales en la organización: sólo informativos y para el arranque/recuperación, `D37`/`D38`; **no** se usan para evaluar permisos sobre datos), `status` (active | deactivated | no_crm_access | integration; `integration` es la cuenta técnica de un cliente de API, E14: no viene del directorio, no aparece en listas de miembros ni recibe avisos), `role_id → Role` (rol funcional del CRM; null sólo si `no_crm_access` o si todavía no tiene rol asignado), `last_seen_at`, `synced_at`.
 - Único `(organization_id, platform_user_id)`.
 - Todos los `owner_id`, `created_by`, `assigned_to`, etc. apuntan a `Member`. Un miembro desactivado **no se elimina** (conserva historia).
 
-**UserPreference** (1:1 con Member): `theme` (light | dark | system), `density`, `locale`, `timezone`, `date_format_override`, `default_pipeline_id`, `home_route`, `drawer_mode`.
+**UserPreference** (1:1 con Member): `theme` (light | dark | system), `density`, `locale`, `timezone`, `date_format_override`, `default_pipeline_id`, `home_route`, `drawer_mode`. E13 suma `format_locale null` (formato regional de números y fechas; null: el del idioma), `digest_hour` (0–23, por defecto 8), `digest_weekday` (1–7, por defecto 1 = lunes), `quiet_start`/`quiet_end` (minutos del día, ambos o ninguno) y `daily_digest_on`/`weekly_digest_on` (último día enviado: evitan repetir un resumen).
 
 **OnboardingProgress** (1:1 con Member): `checklist_dismissed_at`, `tours_seen text[]`. Las tareas del checklist no se guardan: se calculan a partir de los datos de la organización y del usuario; el progreso de la organización está en `OrgSettings.onboarding_completed_at`.
 
@@ -210,9 +212,9 @@ Reglas: un lead `converted` es de sólo lectura (salvo notas). Reabrir un descar
 
 **OpportunityContact**: `opportunity_id`, `person_id`, `role_id → ListValue(opportunity_contact_role)`, `is_primary`. Único `(opportunity_id, person_id)`.
 
-**OpportunityStageHistory**: `opportunity_id`, `pipeline_id`, `from_stage_id null`, `to_stage_id`, `changed_at`, `changed_by`, `seconds_in_previous_stage`, `amount_base_at_change`. Inmutable. Base de tiempos por etapa y conversiones.
+**OpportunityStageHistory**: `opportunity_id`, `pipeline_id`, `from_stage_id null`, `to_stage_id`, `changed_at`, `changed_by`, `seconds_in_previous_stage`, `amount_base_at_change`. Inmutable para la aplicación; sólo `app_rebase_stage_history()` (dueña `crm_system`, E13) reexpresa `amount_base_at_change` durante un cambio de moneda base de la organización actual. Base de tiempos por etapa y conversiones.
 
-**ForecastAdjustment** (P2, `D10`): `period_start`, `period_type`, `member_id | team_id`, `amount_base`, `comment`, `set_by`.
+**ForecastAdjustment** (P2, `D10`, E12): `period_type` (month | quarter), `period_start`, `owner_id | team_id` (exactamente uno), `amount null` (en moneda base; null = se quitó el ajuste), `comment`, `created_by`, `created_at`. Sólo se insertan filas: el ajuste vigente es la última de cada grupo y el resto es su historial. Nunca reemplaza al valor calculado.
 
 ### 3.7. Catálogo comercial
 
@@ -276,13 +278,13 @@ Reglas: sólo una propuesta `accepted` por oportunidad (índice parcial); acepta
 **ActivityParticipant**: `activity_id`, `member_id null` | `person_id null` | `email null` (exactamente uno), `response` (pending | accepted | declined | null).
 **ActivityRecurrence**: `rrule` (RFC 5545), `dtstart`, `until null`, `count null`, `timezone`, `template jsonb` (datos de la actividad base), `generated_until date`, `ended_at null` (serie eliminada).
 **Reminder**: `activity_id`, `member_id`, `minutes_before`, `remind_at` (se recalcula al reprogramar), `status` (pending | sent | cancelled), `sent_at`. El canal lo deciden las preferencias.
-**ActivityTemplate**: `name`, `type`, `category_id`, `subject`, `description`, `duration_minutes`, `priority`, `default_due_offset_days`.
+**ActivityTemplate**: `name`, `type`, `category_id`, `subject`, `description`, `duration_minutes`, `priority`, `default_due_offset_days`, `translations jsonb` (E13: nombre, asunto y descripción en el otro idioma).
 
 ### 3.10. Colaboración, etiquetas y línea de tiempo
 
 **Note**: `body jsonb` (documento del editor) + `body_text` (para búsqueda), `visibility` (private | shared), `author_id`, `is_pinned`. **NoteLink**: patrón §1.3.
-**Comment** (P2): vínculo tipado único (party, lead, opportunity, proposal, activity, contracted_service) + `parent_id null` (hilo de un nivel), `body jsonb`, `author_id`, `edited_at`, `deleted_at`.
-**Mention**: `source_type` (note | comment | activity), `source_id`, `mentioned_member_id`, `notified_at`.
+**Comment** (P2, E13): exactamente uno de `party_id`, `lead_id`, `opportunity_id`, `proposal_id`, `activity_id`, `service_id` + `parent_id null` (hilo de un nivel; hasta 200 respuestas), `body jsonb`, `body_text`, `author_id`, `edited_at`, `deleted_at`, `deleted_by`. Un comentario borrado con respuestas queda como "eliminado".
+**Mention** (E13): `source_type` (note | comment | activity), `source_id`, `mentioned_member_id`, `notified_at` (null: no se notificó porque no tenía acceso al registro, o la nota era privada). Único `(source_type, source_id, mentioned_member_id)`: editar el texto no vuelve a notificar.
 **File**: `storage_key`, `filename`, `mime_type`, `size_bytes`, `sha256`, `scan_status` (pending | clean | infected | failed), `kind` (upload | generated_pdf | import_source | export_result | template_asset), `visibility` (normal | restricted), `uploaded_by`. **FileLink**: patrón §1.3.
 **Tag**: `name` (único por organización, case-insensitive), `color`, `entity_scope text[]` (entidades donde se ofrece). **TagAssignment**: `tag_id` + vínculo tipado (party, lead, opportunity, proposal, product). Único por `(tag, registro)`.
 **TimelineEntry** (preparada para particionarse por mes): `occurred_at`, `entry_type` (created | updated_key_fields | owner_changed | stage_changed | status_changed | converted | merged | activity_logged | activity_completed | note_added | file_added | proposal_version_sent | proposal_decided | email_sent | email_received | service_renewed | automation_action | …), `actor_type` (member | system | automation | import | integration), `actor_id`, `source_type`, `source_id`, `payload jsonb` (datos para renderizar sin consultas extra), `author_private_member_id null` (para notas privadas).
@@ -310,34 +312,35 @@ Cardinalidades: Party 1:N ContractedService · ContractedService 1:N ServiceTerm
 
 ### 3.12. Objetivos, reportes, automatizaciones y comunicación
 
-**Goal** (P2): `name`, `metric` (won_amount | won_count | new_opportunities | leads_converted | activities_completed | renewals_amount | …), `period_type` (month | quarter | year | custom), `period_start`, `period_end`, `target_value`, `currency null`, `assignee_type` (member | team), `member_id | team_id`, `filters jsonb` (pipeline, deal_type, actividad), `series_id null` (para objetivos recurrentes generados).
-**GoalProgressSnapshot**: `goal_id`, `snapshot_date`, `actual_value`, `expected_value`.
-**DashboardLayout**: `member_id`, `widgets jsonb` (tipo, orden, visible). Único `(organization_id, member_id)`. En P1 sólo hay disposición por usuario; la de cada perfil sale del código. La disposición por rol (`scope`, `role_id`), la posición, el tamaño y los filtros por widget llegan con los widgets configurables (E12).
-**SavedReport** (P2): `name`, `definition jsonb` (entidad, métrica, dimensiones, filtros, gráfico), `owner_id`, `visibility`, `team_id`.
+**Goal** (P2, E12): `name`, `metric` (won_amount | won_count | new_opportunities | leads_converted | activities_completed | renewals_amount), `period_type` (month | quarter | year | custom), `period_start`, `period_end`, `target_value` (> 0), `currency null` (null = base), `owner_id | team_id` (exactamente uno; se guarda como responsable o equipo para que el alcance de `goals.view` se aplique igual que en el resto), `team_attribution` (record_team | members; sólo y siempre con equipo, `V08`), `filters jsonb` (pipeline, deal_type, tipo de actividad, según la métrica), `recurring`, `series_id null`, `created_by`, `version`, `deleted_at`. Índice único parcial `(series_id, period_start)` para que una serie recurrente no duplique un período.
+**GoalProgressSnapshot** (E12): `goal_id`, `snapshot_date`, `actual_value`, `expected_value`. Único `(goal_id, snapshot_date)`. Se calcula sobre toda la organización, sin el alcance de quien mira.
+**DashboardLayout**: `member_id null`, `role_id null` (exactamente uno), `widgets jsonb` (id, oculto y, en los reportes fijados, `report_id`), `updated_by`. Únicos `(organization_id, member_id)` y `(organization_id, role_id)`. Desde E12 Inicio usa, en orden, la del usuario, la de su rol y la de su perfil (código). Posición, tamaño y filtros por widget no se implementaron: no hubo requisito.
+**SavedReport** (P2, E12): `name`, `definition jsonb` (indicador del catálogo K, hasta 2 agrupaciones, filtros y gráfico; sin período), `owner_id`, `visibility` (private | team | org), `team_id` (con `team`), `version`, `deleted_at`.
 **PipelineSnapshot**: `snapshot_date`, `pipeline_id`, `stage_id`, `owner_id`, `team_id`, `deal_type`, `open_count`, `amount_base`, `weighted_base`, `stalled_count`, `stalled_amount_base`, `without_amount`, `without_rate`, `fx_rates_used jsonb`. Una fila por `(org, fecha, etapa, owner, equipo, tipo de negocio)`: el equipo y el tipo se agregaron al grano para que los filtros de reportes funcionen también en fechas pasadas. `without_amount` y `without_rate` cuentan las oportunidades que quedaron fuera de los importes. **PipelineSnapshotRun**: `(organization_id, snapshot_date)`, `taken_at`; marca que el día se tomó aunque no hubiera oportunidades abiertas. Es la fuente de los indicadores de stock para fechas pasadas ([indicadores.md §1.1](indicadores.md#11-período-y-fecha-de-corte--r-per)).
-**ForecastSnapshot** (P2): `snapshot_date`, `period_start`, `owner_id`, `team_id`, `won_base`, `commit_base`, `weighted_base`, `pipeline_base`.
+**ForecastSnapshot** (P2, E12): `snapshot_date`, `period_type` (month | quarter), `period_start`, `owner_id`, `team_id`, `pipeline_id`, `deal_type`, `won_base`, `commit_base`, `weighted_base`, `pipeline_base`. Se toma junto con el de pipeline del mismo día y deja ver Comprometido y Pipeline de períodos pasados.
 
-**AutomationRule** (P2): `name`, `entity_type`, `status` (draft | active | paused | errored), `current_version_id`, `owner_id`, `consecutive_failures`, `last_run_at`.
-**AutomationRuleVersion**: `rule_id`, `version`, `trigger jsonb`, `conditions jsonb`, `actions jsonb`, `options jsonb` (límites, aplicar a existentes).
-**AutomationRun** (particionada): `rule_version_id`, `trigger_event_id`, vínculo tipado al registro, `status` (queued | running | succeeded | skipped | failed), `depth`, `started_at`, `finished_at`, `error jsonb`. Único `(rule_version_id, trigger_event_id, registro)` (idempotencia).
-**AutomationRunStep**: `run_id`, `step_index`, `action_type`, `status`, `result jsonb`, `error`.
-**Sequence**: `name`, `entity_type` (lead | person | opportunity), `status`, `exit_conditions jsonb`, `send_window jsonb`. **SequenceStep**: `sequence_id`, `step_index`, `wait_days`, `business_days bool`, `action_type` (create_task | send_email | notify), `config jsonb`.
-**SequenceEnrollment**: `sequence_id`, vínculo tipado, `status` (active | paused | completed | exited), `current_step`, `next_run_at`, `exit_reason`, `enrolled_by`. Único activo por `(secuencia, registro)`.
-**AssignmentPool**: `name`, `strategy` (round_robin | weighted), `members jsonb` (member_id, peso, activo), `cursor`, `respect_availability bool` (`D20`).
+**AutomationRule** (P2, E11): `name`, `name_key`, `entity_type` (lead | party | opportunity | service), `status` (draft | active | paused | errored), `current_version_id`, `owner_id` (quien la guardó o activó por última vez; sus permisos se validan antes de cada ejecución), `consecutive_failures`, `last_run_at`, `paused_reason` (owner_without_permission | too_many_records, cuando la pausa el sistema).
+**AutomationRuleVersion**: `rule_id`, `version` (único por regla), `trigger jsonb`, `conditions jsonb`, `actions jsonb`, `options jsonb` (aplicar a existentes), `created_by`. Las versiones no se editan: cada cambio de contenido crea una.
+**AutomationRun**: `rule_id`, `rule_version_id`, `trigger_key` (id del evento, o `date:<día>`, `schedule:<día>`, `existing:<versión>`), `entity_type`, `entity_id`, `status` (queued | running | succeeded | skipped | failed), `depth` (0 a 10; el motor corta en 3), `skip_reason`, `error jsonb`, `started_at`, `finished_at`. Único `(rule_version_id, trigger_key, entity_id)` (idempotencia). Se previó particionarla; no lo está (deuda de E11).
+**AutomationRunStep**: `run_id`, `step_index` (único por ejecución), `action_type`, `status` (pending | succeeded | skipped | failed), `due_at` (demora de la acción), `attempts`, `result jsonb`, `error`, `finished_at`.
+**Sequence**: `name`, `name_key`, `entity_type` (lead | person | opportunity), `status` (draft | active | paused), `exit_conditions jsonb` (replied | stage_changed | converted; la salida manual siempre está), `send_window jsonb` (días y horario en la zona de la organización), `owner_id`. **SequenceStep**: `sequence_id`, `step_index`, `wait_days` (0 a 365), `business_days bool` (lunes a viernes, sin feriados), `action_type` (create_task | send_email | notify), `config jsonb`.
+**SequenceEnrollment**: `sequence_id`, exactamente uno de `lead_id`, `party_id`, `opportunity_id`, `status` (active | paused | completed | exited), `current_step`, `next_run_at` (obligatoria si está activa), `exit_reason`, `last_error`, `enrolled_by`, `enrolled_by_rule`, `enrolled_at`, `finished_at`. Una sola inscripción viva por `(secuencia, registro)` (índice único parcial).
+**AssignmentPool**: `name`, `strategy` (round_robin | weighted), `members jsonb` (member_id, peso, activo), `cursor` (round-robin), `state jsonb` (pesos acumulados del ponderado). Sólo reciben quienes están activos en el grupo y en la organización (`D20`: no hay ausencias); `respect_availability` no se implementó.
 
-**EmailThread** (P2): `subject`, `last_message_at`. **EmailMessage**: `thread_id`, `direction` (outbound | inbound), `message_id_header` (único por organización), `in_reply_to`, `from_address`, `to jsonb`, `cc jsonb`, `bcc jsonb`, `subject`, `body_html` (sanitizado), `body_text`, `status` (draft | scheduled | queued | sent | delivered | bounced | failed | received), `scheduled_at`, `sent_at`, `received_at`, `sent_by`, `provider_message_id`, `template_id`, `tracking_enabled`, `open_count`, `first_opened_at`, `click_count`, `source` (crm | reply_tracking | bcc_dropbox | gmail | outlook).
-**EmailLink**: patrón §1.3 (+ person). **EmailAttachment**: `message_id`, `file_id`. **EmailTrackingEvent**: `message_id`, `type` (open | click), `url`, `occurred_at`.
-**EmailTemplate**: `name`, `category`, `locale`, `subject`, `body jsonb`, `visibility` (private | team | org), `owner_id`, `team_id`.
-**InboundAddress**: `member_id null`, `token` (único global), `purpose` (bcc_dropbox | reply_tracking).
+**EmailThread** (P2, E10): `subject`, `owner_id` (quien escribió primero o el dueño de la dirección BCC), `team_id` (el equipo del primer registro vinculado que lo tenga; el alcance de `communication.view` se aplica sobre ambos), `last_message_at`, `message_count`, `has_outbound`, `has_inbound`, `link_count`. **EmailMessage**: `thread_id`, `direction` (outbound | inbound), `message_id_header` (único por organización), `in_reply_to`, `from_address`, `from_name`, `to jsonb`, `cc jsonb`, `bcc jsonb`, `subject`, `body_doc jsonb` (lo escrito en el redactor), `body_html` (saneado), `body_text`, `status` (scheduled | queued | sent | bounced | failed | received; `inbound` ⇔ `received`), `error_detail`, `scheduled_at` (obligatoria si está programado), `sent_at`, `received_at`, `sent_by` (obligatorio si `source = crm`), `provider_message_id`, `template_id`, `proposal_id`, `proposal_version_id`, `tracking_enabled`, `open_count`, `first_opened_at`, `click_count`, `follow_up_at`, `send_lease_until` (evita envíos dobles entre reintentos y el barrido), `source` (crm | reply_tracking | bcc_dropbox | gmail | outlook; los dos últimos, sincronizados desde el buzón conectado en E15), `mailbox_connection_id null` (E15: sale desde ese buzón; si al enviar ya no está activo, falla y no cambia de remitente). `draft` y `delivered` no se usan: no hay borradores guardados y la entrega depende de los webhooks del proveedor (`D28`).
+**EmailThreadLink**: el vínculo es del hilo, no de cada mensaje: `thread_id` y exactamente uno de `party_id`, `lead_id`, `opportunity_id` (una persona es un `party`). Cada mensaje enviado o recibido de un hilo vinculado es una Activity de tipo email completada (`activity.email_message_id`, única), y por ella llega a la línea de tiempo. **EmailAttachment**: `message_id`, `file_id`. **EmailTrackingEvent**: `message_id`, `type` (open | click), `url`, `occurred_at`.
+**EmailTemplate**: `name`, `name_key`, `category`, `locale`, `subject`, `body jsonb`, `visibility` (private | team | org), `owner_id`, `team_id`, `version`, `updated_by`, `variants jsonb` (E13: asunto y cuerpo por idioma; se usa el del idioma del destinatario y, si no hay, el principal).
+**InboundAddress**: `token` (único global), `purpose` (bcc_dropbox | reply_tracking), y `member_id` (BCC personal) o `thread_id` (dirección de respuesta del hilo), según el propósito. **OrgSettings** suma `email_tracking_enabled` (`D15`, apagado por defecto) y **UserPreference** suma `email_signature jsonb`.
 
 ### 3.13. Sistema
 
 **AuditLog** (append-only, particionada por mes): `occurred_at`, `actor_type`, `actor_id`, `category`, `action` (create | update | delete | restore | merge | transfer | convert | win | lose | permission_change | export | import | login_event | …), `entity_type`, `entity_id`, `changes jsonb` (`{campo: [anterior, nuevo]}`), `context jsonb` (origen, regla, importación), `request_id`, `ip`, `user_agent`.
 **DomainEvent** (particionada): `event_type`, `schema_version`, `entity_type`, `entity_id`, `actor`, `payload jsonb`, `occurred_at`, `dispatched_at`.
-**Notification**: `recipient_id → Member`, `type`, vínculo tipado opcional, `title_key`, `params jsonb`, `read_at`, `dedupe_key`, `group_key`, `group_count`, `parent_id null` (notificación que la agrupa), `in_app` (false: sólo correo), `digest_status` (none | pending | included; E13).
-**NotificationDelivery**: `notification_id`, `channel`, `status`, `sent_at`, `error`.
+**Notification**: `recipient_id → Member`, `type`, vínculo tipado opcional, `title_key`, `params jsonb`, `read_at`, `dedupe_key`, `group_key`, `group_count`, `parent_id null` (notificación que la agrupa), `in_app` (false: sólo correo). E13: `snoozed_until` (pospuesta: fuera de la bandeja hasta esa hora), `digest` (null | daily | weekly: va en un resumen en vez de un correo inmediato) y `digested_at`.
+**NotificationDelivery**: `notification_id`, `channel` (email | push), `status`, `sent_at`, `error`, `not_before` (E13: fin del horario silencioso).
 **NotificationPreference**: `member_id`, `notification_type`, `channel`, `frequency` (immediate | daily | weekly | off). Valores por defecto de organización con `member_id` nulo.
-**PushSubscription** (P2): `member_id`, `endpoint`, `keys jsonb`, `user_agent`, `last_used_at`.
+**PushSubscription** (P2, E13): `member_id`, `endpoint` (único por organización), `keys jsonb`, `user_agent`, `last_used_at`. Se borra cuando el servicio de push responde que ya no existe.
+**BaseCurrencyChange** (E13): `from_currency`, `to_currency`, `status` (pending | running | done | failed), `requested_by`, `requested_at`, `started_at`, `finished_at`, `error`, `counts jsonb` (registros reconvertidos por tabla). Uno solo en curso por organización (índice único parcial).
 **SearchDocument**: `entity_type`, `entity_id`, `title`, `subtitle`, texto normalizado para trigramas, `owner_id`, `team_id`, `updated_at`. Único `(organization_id, entity_type, entity_id)`.
 **ImportJob**: `entity_type` (companies | people | leads | opportunities | activities), `created_by`, `filename`, `size_bytes`, `storage_key null` (null cuando el archivo ya se borró), `sheets jsonb`, `sheet`, `headers jsonb`, `status` (uploading | analyzing | mapping | validating | ready | running | completed | failed | cancelled | reverting | reverted), `mapping jsonb`, `match_by`, `strategy`, `skip_empty`, `options jsonb` (responsable, equipo y etiqueta de la ejecución), `counts jsonb` (filas por estado; se conservan al borrar las filas), `error`, `started_at`, `finished_at`, `reverted_at`, `rows_purged_at`. No hay `error_report_file_id`: el reporte de errores se genera a pedido a partir de las filas, mientras se conservan.
 **ImportRow**: `import_id`, `row_number`, `raw jsonb`, `normalized jsonb`, `status` (pending | create | update | invalid | skipped | created | updated | failed | reverted), `errors jsonb` (`[{header, code}]`), `target_id`. Retención 30 días.
@@ -358,11 +361,42 @@ Cardinalidades: Party 1:N ContractedService · ContractedService 1:N ServiceTerm
 - **Nunca** existe una proyección con origen Clinic: esa restricción la impone el código, no la configuración.
 
 **ExternalReference** (P3): referencias a sistemas **externos no Veltrix** (y a entidades Veltrix que no son sujetos, p. ej., un proyecto de Projects creado desde una oportunidad): `entity_type`, `entity_id`, `system` (projects | gmail | outlook | whatsapp | external:{nombre}), `external_id`, `metadata jsonb`, `last_synced_at`. Único `(organization_id, system, entity_type, external_id)`.
-**Webhook** / **WebhookDelivery** (P3): suscripción (URL, eventos, secreto) y entregas (estado, intentos, respuesta).
-**ApiClient** (P3, `D24`): clave/cliente OAuth asociado a un `Member` técnico.
-**MailboxConnection** (P3): `member_id`, `provider` (google | microsoft), `status`, `scopes`, `encrypted_tokens`, `sync_cursor`, `last_synced_at`.
+**ApiClient** (E14, `D24`): cliente de la API pública. La plataforma emite su token (C11).
+- `member_id → Member` (cuenta técnica con estado `integration`; su rol del CRM limita lo que ve y hace).
+- `name`, `client_id` (el de la plataforma), `scopes text[]` (`{módulo}.read|write`; la escritura incluye la lectura), `status` (active | revoked), `last_used_at` (precisión de un minuto), `created_by`, `revoked_at`, `revoked_by`, `version`.
+- Únicos `(organization_id, member_id)` y `(organization_id, client_id)`.
+
+**WebhookSubscription** (E14): webhook de un cliente de API.
+- `api_client_id → ApiClient`, `url`, `description`, `events text[]` (nombres públicos, p. ej., `customer.created`).
+- `secret_ciphertext` (AES-256-GCM con `INTEGRATIONS_ENCRYPTION_KEY`), `secret_hint`.
+- `status` (active | paused | disabled), `consecutive_failures`, `last_delivery_at`, `disabled_at`, `created_by`, `version`.
+- Revocar el cliente pausa sus webhooks. Tras 20 intentos fallidos seguidos queda `disabled` y se avisa a quien lo creó.
+
+**WebhookDelivery** (E14): una entrega de un evento a un webhook.
+- `subscription_id → WebhookSubscription` (se borra con él), `event_id` (el del outbox), `event_type`, `payload jsonb` (tipo, id del registro, fecha, versión y nombres de los campos cambiados; sin valores).
+- `status` (pending | succeeded | failed), `attempts`, `next_attempt_at`, `response_status`, `error`, `duration_ms`, `delivered_at`.
+- Único `(subscription_id, event_id)`. Se conservan 30 días.
+
+**MailboxConnection** (E15): buzón de Gmail u Outlook de un miembro. A lo sumo uno por miembro: único `(organization_id, member_id)`.
+- `member_id → Member`, `provider` (google | microsoft), `address`, `status` (active | reauth_required).
+- `tokens_ciphertext` (tokens OAuth cifrados con AES-256-GCM y `INTEGRATIONS_ENCRYPTION_KEY`), `scopes text[]`.
+- `sync_cursor jsonb` (historyId de Gmail; deltaLink por carpeta de Graph; fecha en Mailpit), `synced_from` (al conectar, 30 días atrás), `last_synced_at`, `last_error`.
+- `exclusions text[]` (direcciones o dominios `@dominio` que nunca se registran, hasta 200), `connected_at`, `version`.
+- Desconectar borra la fila y revoca los tokens. Los correos ya registrados quedan: pertenecen a los registros.
 **CalendarConnection** (P3, `D19`): análoga para calendarios.
-**WhatsAppConversation / WhatsAppMessage** (P3): estructura análoga a correo, con vínculo tipado.
+**WhatsAppNumber** (E16, `D35`): número de WhatsApp Business de la organización.
+- `phone_number_id` (de Meta, único en todo el CRM: con él se resuelve la organización del webhook), `waba_id`, `display_phone`, `name`, `status` (active | disabled).
+- `token_ciphertext` (token del usuario del sistema de Meta, cifrado con AES-256-GCM y `INTEGRATIONS_ENCRYPTION_KEY`), `templates_synced_at`, `created_by`, `version`.
+**WhatsAppTemplate** (E16): plantilla copiada de Meta (sólo lectura). Única `(number_id, name, language)`.
+- `category`, `status` (tal como lo informa Meta: sólo `APPROVED` se puede enviar), `body_text` con `{{n}}`, `param_count`, `synced_at`.
+**WhatsAppConversation** (E16): una por par número–teléfono, única `(organization_id, number_id, contact_phone)`.
+- `contact_phone` (E.164), `contact_name` (perfil de WhatsApp), `owner_id?` (null = "Sin vincular", sólo alcance de organización), `team_id?`.
+- `last_message_at`, `last_inbound_at` (abre la ventana de 24 h), `last_message_preview`, `unread_count`, `link_count`.
+**WhatsAppConversationLink** (E16): registros en cuya ficha aparece; exactamente uno de `party_id`, `lead_id`, `opportunity_id`.
+**WhatsAppMessage** (E16): `direction` (outbound | inbound), `provider_message_id` (`wamid`, único por organización), `type`, `body`, `template_name`, `template_language`, `template_params`, `file_id? → File`.
+- `status` (queued | sent | delivered | read | failed | received; sólo avanza), `error_detail`, `sent_by`, `sent_at`, `delivered_at`, `read_at`, `received_at`.
+**WhatsAppConsent** (E16): consentimiento por teléfono, único `(organization_id, phone)`.
+- `status` (granted | revoked), `source` (form | verbal | written | other), `note`, `granted_at`, `granted_by`, `revoked_at`, `revoked_by`, `revoke_reason` (manual | keyword), `version`. Los cambios quedan en auditoría.
 **LeadCaptureForm** (P3, `D18`): formularios públicos de captura.
 
 ---

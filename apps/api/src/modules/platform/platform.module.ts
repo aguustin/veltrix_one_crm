@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AccessModule } from '../access/access.module';
+import { ApiClientAuth } from '../integrations/api-client-auth';
 import { SettingsModule } from '../settings/settings.module';
 import { PlatformAdaptersModule } from './adapters/platform-adapters.module';
 import { PlatformEventProcessor } from './events/platform-event.processor';
@@ -26,7 +27,14 @@ import { SecurityEventReporter } from './security/security-event-reporter';
     MemberMaintenance,
     AuthGuard,
     SecurityEventReporter,
+    ApiClientAuth,
   ],
-  exports: [AuthGuard, OrganizationSyncService, MemberSyncService, PlatformEventReceiver],
+  exports: [
+    AuthGuard,
+    ApiClientAuth,
+    OrganizationSyncService,
+    MemberSyncService,
+    PlatformEventReceiver,
+  ],
 })
 export class PlatformModule {}

@@ -10,6 +10,7 @@ import { QueueName } from '../../core/queue/queues';
 import { Scheduler } from '../../core/queue/scheduler';
 import { rateTable } from '../sales/money';
 import { probabilityOf } from '../sales/opportunity-reader';
+import { PerformanceSnapshots } from './performance-snapshots';
 
 const SNAPSHOT_JOB = 'reporting.pipeline-snapshot';
 const HOUR_MS = 3_600_000;
@@ -29,6 +30,7 @@ export class PipelineSnapshots implements OnModuleInit {
     private readonly systemDb: SystemDb,
     private readonly jobs: JobRegistry,
     private readonly scheduler: Scheduler,
+    private readonly performance: PerformanceSnapshots,
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
@@ -47,7 +49,13 @@ export class PipelineSnapshots implements OnModuleInit {
         try {
           const day = await requestContext.run(
             { requestId: `job:${SNAPSHOT_JOB}`, actorType: 'system', organizationId: o.id },
-            () => this.take(o.id),
+            async () => {
+              const taken = await this.take(o.id);
+              // E12: pronóstico y objetivos del mismo día, y las series recurrentes.
+              await this.performance.takePending(o.id);
+              await this.performance.recur(o.id);
+              return taken;
+            },
           );
           if (day) taken += 1;
         } catch (error) {

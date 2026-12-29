@@ -31,6 +31,27 @@ export const ErrorCode = {
   lastAdmin: 'last_admin',
   roleLocked: 'role_locked',
   roleInUse: 'role_in_use',
+  // API pública (E14)
+  /** El cliente de API no tiene el alcance que pide la ruta, o la ruta no está abierta a clientes. */
+  apiScopeRequired: 'api_scope_required',
+  /** La misma `Idempotency-Key` con otro pedido. */
+  idempotencyKeyReused: 'idempotency_key_reused',
+  /** Hay un pedido con la misma `Idempotency-Key` en curso. */
+  idempotencyInProgress: 'idempotency_in_progress',
+  /** La dirección del webhook no es pública o no usa https. */
+  webhookUrlNotAllowed: 'webhook_url_not_allowed',
+  /** E15: el proveedor rechazó la conexión del buzón o el pedido venció. */
+  mailboxConnectFailed: 'mailbox_connect_failed',
+  /** E15: el buzón conectado necesita volver a conectarse antes de enviar. */
+  mailboxReconnectRequired: 'mailbox_reconnect_required',
+  /** E16: pasaron más de 24 h desde el último mensaje del contacto: sólo con plantilla. */
+  whatsappWindowClosed: 'whatsapp_window_closed',
+  /** E16: para iniciar con plantilla hace falta el consentimiento registrado. */
+  whatsappConsentRequired: 'whatsapp_consent_required',
+  /** E16: el contacto se dio de baja. */
+  whatsappOptedOut: 'whatsapp_opted_out',
+  /** E16: Meta no reconoce el número o el token. */
+  whatsappNumberInvalid: 'whatsapp_number_invalid',
   // Integración con plataforma
   invalidSignature: 'invalid_signature',
   platformUnavailable: 'platform_unavailable',

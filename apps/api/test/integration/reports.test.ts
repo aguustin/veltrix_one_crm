@@ -1,5 +1,6 @@
 import { Test, type TestingModule } from '@nestjs/testing';
 import {
+  CreateGoalSchema,
   CreateOpportunitySchema,
   OpportunityQuerySchema,
   ReportFiltersSchema,
@@ -16,6 +17,8 @@ import { TenantDb } from '../../src/core/db/tenant-db';
 import { AccessAdminService } from '../../src/modules/access/access-admin.service';
 import { AccessService } from '../../src/modules/access/access.service';
 import { CustomersService } from '../../src/modules/customers/customers.service';
+import { GoalsService } from '../../src/modules/reporting/goals.service';
+import { PerformanceSnapshots } from '../../src/modules/reporting/performance-snapshots';
 import { ensureLeadStatuses } from '../../src/modules/leads/lead-status-defaults';
 import { ReportingModule } from '../../src/modules/reporting/reporting.module';
 import { ReportsService } from '../../src/modules/reporting/reports.service';
@@ -34,6 +37,7 @@ describe('reportes', () => {
   let reports: ReportsService;
   let opportunities: OpportunitiesService;
   let customers: CustomersService;
+  let goals: GoalsService;
 
   const as = <T>(organizationId: string, memberId: string, fn: () => Promise<T>): Promise<T> =>
     requestContext.run(
@@ -93,6 +97,7 @@ describe('reportes', () => {
     reports = moduleRef.get(ReportsService);
     opportunities = moduleRef.get(OpportunitiesService);
     customers = moduleRef.get(CustomersService);
+    goals = moduleRef.get(GoalsService);
   });
 
   afterAll(async () => {
@@ -184,5 +189,138 @@ describe('reportes', () => {
     const empty = await as(foreign.orgId, foreign.boss, () => reports.section('summary', filters));
     expect(metricOf(empty, 'K02').value).toBe(0);
     expect(metricOf(empty, 'K05').value).toBe(0);
+  });
+
+  /**
+   * Criterio E12: el avance de un objetivo coincide con las oportunidades que lo componen, en las
+   * tres formas de atribuir (persona, equipo del registro y miembros del equipo).
+   */
+  it('el avance de un objetivo coincide con sus oportunidades', async () => {
+    const { orgId, boss, ana, bruno } = await seed('goals');
+    await admin.organizationRef.update({
+      where: { id: orgId },
+      data: { entitlements: { features: ['crm.goals'] } },
+    });
+    const teamId = newId();
+    await admin.team.create({ data: { id: teamId, organizationId: orgId, name: 'Norte' } });
+    await admin.teamMembership.createMany({
+      data: [ana, bruno].map((memberId) => ({
+        organizationId: orgId,
+        teamId,
+        memberId,
+        teamRole: 'member' as const,
+      })),
+    });
+    const today = localDate(new Date(), 'America/Argentina/Buenos_Aires');
+    const win = async (memberId: string, name: string, amount: string, team: boolean) => {
+      const party = await as(orgId, memberId, () =>
+        customers.create({ kind: 'company', name: `${name} SA` }),
+      );
+      const o = await as(orgId, memberId, () =>
+        opportunities.create(
+          CreateOpportunitySchema.parse({
+            name,
+            partyId: party.id,
+            amount,
+            currency: 'ARS',
+            ...(team ? { teamId } : {}),
+          }),
+        ),
+      );
+      await as(orgId, memberId, () =>
+        opportunities.win(o.id, WinOpportunitySchema.parse({ version: o.version })),
+      );
+    };
+    await win(ana, 'Ana en equipo', '1500', true);
+    await win(ana, 'Ana sin equipo', '700', false);
+    await win(bruno, 'Bruno en equipo', '300', true);
+    // Abierta: no suma a importe ganado.
+    const party = await as(orgId, ana, () =>
+      customers.create({ kind: 'company', name: 'Abierta SA' }),
+    );
+    await as(orgId, ana, () =>
+      opportunities.create(
+        CreateOpportunitySchema.parse({
+          name: 'Abierta',
+          partyId: party.id,
+          amount: '900',
+          currency: 'ARS',
+        }),
+      ),
+    );
+
+    const create = (assignee: unknown) =>
+      as(orgId, boss, () =>
+        goals.create(
+          CreateGoalSchema.parse({
+            name: 'Ganado del mes',
+            metric: 'won_amount',
+            periodType: 'month',
+            periodStart: today,
+            target: '5000',
+            assignee,
+          }),
+        ),
+      );
+    const [own] = await create({ type: 'member', members: [{ memberId: ana }] });
+    const [byRecord] = await create({ type: 'team', teamId, attribution: 'record_team' });
+    const [byMembers] = await create({ type: 'team', teamId, attribution: 'members' });
+
+    const cases: [string, number, string[]][] = [
+      [own!.id, 2200, ['Ana en equipo', 'Ana sin equipo']],
+      [byRecord!.id, 1800, ['Ana en equipo', 'Bruno en equipo']],
+      [byMembers!.id, 2500, ['Ana en equipo', 'Ana sin equipo', 'Bruno en equipo']],
+    ];
+    for (const [id, actual, names] of cases) {
+      const g = await as(orgId, boss, () => goals.get(id));
+      expect(g.actual).toBe(actual);
+      expect(g.records.map((r) => r.name).sort()).toEqual(names);
+      expect(g.records.reduce((a, r) => a + (r.value ?? 0), 0)).toBe(actual);
+      // Con atribución por miembros no hay un listado equivalente (filtra por un responsable).
+      expect(g.drill === null).toBe(id === byMembers!.id);
+      if (g.drill) {
+        const listedIds = (
+          await as(orgId, boss, () =>
+            opportunities.query(
+              OpportunityQuerySchema.parse({
+                tab: g.drill!.tab,
+                filters: g.drill!.filters,
+                limit: 200,
+              }),
+            ),
+          )
+        ).items.map((o) => o.id);
+        expect(listedIds.sort()).toEqual(g.records.map((r) => r.id).sort());
+      }
+    }
+    const members = await as(orgId, boss, () => goals.get(byMembers!.id));
+    expect(Object.fromEntries(members.contribution.map((c) => [c.name, c.actual]))).toEqual({
+      Ana: 2200,
+      Bruno: 300,
+    });
+
+    // Las fotos del día guardan lo mismo que el cálculo en vivo.
+    await requestContext.run({ requestId: 't', organizationId: orgId, actorType: 'system' }, () =>
+      moduleRef.get(PerformanceSnapshots).take(orgId, today),
+    );
+    const snaps = await admin.goalProgressSnapshot.findMany({
+      where: { organizationId: orgId },
+      select: { goalId: true, actualValue: true },
+    });
+    expect(Object.fromEntries(snaps.map((x) => [x.goalId, Number(x.actualValue)]))).toEqual({
+      [own!.id]: 2200,
+      [byRecord!.id]: 1800,
+      [byMembers!.id]: 2500,
+    });
+    const month = await admin.forecastSnapshot.findMany({
+      where: { organizationId: orgId, periodType: 'month' },
+      select: { wonBase: true, pipelineBase: true },
+    });
+    expect(month.reduce((a, x) => a + Number(x.wonBase), 0)).toBe(2500);
+
+    // goals.view del vendedor es «propio»: Ana ve sólo el suyo; Bruno, ninguno.
+    const mine = await as(orgId, ana, () => goals.list({}));
+    expect(mine.items.map((g) => g.id)).toEqual([own!.id]);
+    expect((await as(orgId, bruno, () => goals.list({}))).items).toEqual([]);
   });
 });

@@ -68,6 +68,11 @@ import { useLabel } from '@/lib/use-label';
 import { isActive, LeadStatusBadge, Uncontacted } from './bits';
 import { Duplicates } from './create';
 import { ConvertDialog, DisqualifyDialog, ReopenDialog } from './dialogs';
+import { ComposeButton } from '@/components/communication/composer';
+import { RecordSequences } from '@/components/automations/enrollments';
+import { Comments } from '@/components/customers/comments';
+import { DocumentsTab } from '@/components/customers/documents';
+import { RecordWhatsApp, useCanWhatsApp } from '@/components/communication/whatsapp';
 
 export function LeadDetail({ id }: { id: string }) {
   const t = useTranslations();
@@ -129,6 +134,7 @@ function Detail({ lead }: { lead: LeadDto }) {
     name: lead.name,
     canEdit: lead.can.edit || (status?.category === 'converted' && can('leads.edit')),
   };
+  const whatsapp = useCanWhatsApp();
   const tabs: TabItem[] = [
     {
       value: 'activity',
@@ -149,6 +155,23 @@ function Detail({ lead }: { lead: LeadDto }) {
         />
       ),
     },
+    {
+      value: 'comments',
+      label: t('tabs.comments'),
+      content: <Comments target="lead" id={lead.id} />,
+    },
+    ...(whatsapp.view
+      ? [
+          {
+            value: 'whatsapp',
+            label: t('tabs.whatsapp'),
+            content: (
+              <RecordWhatsApp record={{ leadId: lead.id }} contactPoints={lead.contactPoints} />
+            ),
+          },
+        ]
+      : []),
+    { value: 'files', label: t('tabs.files'), content: <DocumentsTab record={record} /> },
     { value: 'origin', label: t('tabs.origin'), content: <Origin lead={lead} /> },
     { value: 'duplicates', label: t('tabs.duplicates'), content: <LeadDuplicates lead={lead} /> },
     ...(can('audit.view')
@@ -197,6 +220,9 @@ function Detail({ lead }: { lead: LeadDto }) {
           className="border-line-strong rounded-md border px-4 py-1 max-lg:hidden"
         >
           <Attributes lead={lead} />
+          <div className="border-line border-t py-3">
+            <RecordSequences entity="lead" recordId={lead.id} canEdit={lead.can.edit} />
+          </div>
         </aside>
       </div>
       {dialog === 'convert' ? <ConvertDialog lead={lead} onClose={() => setDialog(null)} /> : null}
@@ -271,6 +297,7 @@ function Header({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <ComposeButton origin={{ leadId: lead.id }} />
           {active && can.convert ? (
             <Button variant="primary" icon={ArrowRightLeft} onClick={() => onDialog('convert')}>
               {t('leads.convert.open')}

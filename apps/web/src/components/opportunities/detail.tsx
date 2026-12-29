@@ -44,7 +44,6 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Composer } from '@/components/activities/composer';
 import { ContactLink, CustomerLink, Member, Tags } from '@/components/customers/bits';
 import { serviceHref } from '@/lib/renewals';
-import { Files } from '@/components/customers/files';
 import { History } from '@/components/customers/history';
 import { CustomerSelect, ListSelect, TagSelect } from '@/components/customers/pickers';
 import { Timeline } from '@/components/customers/timeline';
@@ -84,6 +83,11 @@ import {
   WinDialog,
 } from './dialogs';
 import { FieldHelp } from '@/components/help/help';
+import { ComposeButton } from '@/components/communication/composer';
+import { RecordSequences } from '@/components/automations/enrollments';
+import { Comments } from '@/components/customers/comments';
+import { DocumentsTab } from '@/components/customers/documents';
+import { RecordWhatsApp, useCanWhatsApp } from '@/components/communication/whatsapp';
 
 export function OpportunityDetail({ id }: { id: string }) {
   const t = useTranslations();
@@ -143,6 +147,7 @@ function Detail({ opportunity: o }: { opportunity: OpportunityDto }) {
     name: o.name,
     canEdit: o.can.edit,
   };
+  const whatsapp = useCanWhatsApp();
   const tabs: TabItem[] = [
     {
       value: 'activity',
@@ -183,7 +188,21 @@ function Detail({ opportunity: o }: { opportunity: OpportunityDto }) {
         ]
       : []),
     { value: 'stages', label: t('tabs.stages'), content: <StageHistory opportunity={o} /> },
-    { value: 'files', label: t('tabs.files'), content: <Files record={record} /> },
+    ...(whatsapp.view
+      ? [
+          {
+            value: 'whatsapp',
+            label: t('tabs.whatsapp'),
+            content: <RecordWhatsApp record={{ opportunityId: o.id }} />,
+          },
+        ]
+      : []),
+    { value: 'files', label: t('tabs.files'), content: <DocumentsTab record={record} /> },
+    {
+      value: 'comments',
+      label: t('tabs.comments'),
+      content: <Comments target="opportunity" id={o.id} />,
+    },
     ...(can('audit.view')
       ? [
           {
@@ -232,6 +251,9 @@ function Detail({ opportunity: o }: { opportunity: OpportunityDto }) {
           className="border-line-strong rounded-md border px-4 py-1 max-lg:hidden"
         >
           <Attributes opportunity={o} />
+          <div className="border-line border-t py-3">
+            <RecordSequences entity="opportunity" recordId={o.id} canEdit={o.can.edit} />
+          </div>
         </aside>
       </div>
       {dialog === 'win' ? <WinDialog opportunity={o} onClose={() => setDialog(null)} /> : null}
@@ -314,6 +336,12 @@ function Header({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <ComposeButton
+            origin={{
+              opportunityId: o.id,
+              ...(o.primaryContact ? { personId: o.primaryContact.id } : {}),
+            }}
+          />
           {open && can.edit ? (
             <>
               <Button variant="primary" icon={Trophy} onClick={() => onDialog('win')}>

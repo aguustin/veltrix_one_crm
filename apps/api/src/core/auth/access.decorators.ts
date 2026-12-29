@@ -15,3 +15,15 @@ export const RequirePermission = (...anyOf: [PermissionKey, ...PermissionKey[]])
 
 /** Cualquier miembro activo, incluso sin rol del CRM (perfil propio, preferencias). */
 export const AnyMember = () => SetMetadata(ACCESS_RULE, 'any-member' satisfies AccessRule);
+
+export const API_CLIENT_ACCESS = 'crm:api-client-access';
+
+/**
+ * E14 (D24): ruta de `AnyMember` que también pueden usar los clientes de API (listas de valores,
+ * formularios). Alcanza con cualquier alcance de lectura. Las demás rutas de `AnyMember` (perfil,
+ * preferencias, notificaciones) les quedan cerradas.
+ */
+export const ForApiClients = () => SetMetadata(API_CLIENT_ACCESS, 'read');
+
+/** POST que sólo consulta (p. ej. `/query`): para un cliente de API pide alcance de lectura. */
+export const ReadOnlyAction = () => SetMetadata(API_CLIENT_ACCESS, 'read-action');

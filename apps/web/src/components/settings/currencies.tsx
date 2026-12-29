@@ -34,6 +34,7 @@ import { useSession } from '@/components/session';
 import { api } from '@/lib/client-api';
 import { currencyName, currencyOptions } from '@/lib/intl';
 import { useErrors } from '@/lib/use-errors';
+import { BaseCurrencyCard, CurrencyPolicyCard } from './currency-policy';
 
 type Row = Currencies['currencies'][number];
 const KEY = ['settings', 'currencies'];
@@ -206,6 +207,12 @@ export function CurrenciesPage() {
           />
         }
       />
+      {query.data && can('settings.currencies.manage') ? (
+        <>
+          <CurrencyPolicyCard data={query.data} />
+          <BaseCurrencyCard data={query.data} />
+        </>
+      ) : null}
       {adding && query.data ? (
         <AddCurrencyDialog
           current={query.data}

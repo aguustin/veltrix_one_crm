@@ -39,6 +39,8 @@ export class Outbox {
       actorId: ctx?.actorId ?? null,
       requestId: ctx?.requestId ?? null,
       payload: input.payload ?? {},
+      automationDepth: ctx?.automation?.depth ?? 0,
+      automationRuleId: ctx?.automation?.ruleId ?? null,
     } satisfies Prisma.DomainEventCreateManyInput;
     const batch = writeBatch.current();
     if (batch) batch.events.push(data);

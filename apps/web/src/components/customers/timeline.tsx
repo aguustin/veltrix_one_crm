@@ -215,7 +215,9 @@ function Entry({ entry, record }: { entry: TimelineEntryDto; record: RecordTarge
 function EntryText({ entry }: { entry: TimelineEntryDto }) {
   const t = useTranslations();
   const { payload, type } = entry;
-  const actor = entry.actor?.name ?? t('timeline.system');
+  const actor = entry.automation
+    ? t('timeline.automation', { name: entry.automation.name })
+    : (entry.actor?.name ?? t('timeline.system'));
   const text = (key: string) => (typeof payload[key] === 'string' ? payload[key] : '');
   const label = useLabel();
   const format = useFormat();

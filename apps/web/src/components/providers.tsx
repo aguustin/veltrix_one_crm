@@ -66,6 +66,7 @@ export function Providers({ children }: { children: ReactNode }) {
       orderedList: t('orderedList'),
       link: t('link'),
       linkUrl: t('linkUrl'),
+      mention: t('mention'),
     }),
     [t],
   );

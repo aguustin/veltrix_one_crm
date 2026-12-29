@@ -17,6 +17,7 @@ import { AppError } from '../../core/errors/app-error';
 import type { AccessContext } from '../access/access.service';
 import { AuditService } from '../audit/audit.service';
 import { LookupsService } from '../customization/lookups.service';
+import { MentionService } from '../notifications/mentions';
 import { RecordAccessResolver, type LinkAccess } from './record-access';
 import { linkColumn, linkRefs, timelineTargets, type RecordRef } from './record-key';
 import { TimelineRecorder } from './timeline-recorder';
@@ -35,6 +36,7 @@ export class NotesService {
     private readonly lookups: LookupsService,
     private readonly timeline: TimelineRecorder,
     private readonly audit: AuditService,
+    private readonly mentions: MentionService,
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
@@ -82,6 +84,7 @@ export class NotesService {
         source: { type: 'note', id },
         ...(input.visibility === 'private' ? { privateTo: ctx.memberId } : {}),
       });
+      await this.mention(tx, note, ref);
       await this.record(tx, 'note.created', ref, note);
       return this.one(tx, ctx, note, can);
     });
@@ -118,6 +121,7 @@ export class NotesService {
           },
         });
       }
+      if (input.body || input.visibility) await this.mention(tx, saved, ref);
       await this.record(tx, 'note.updated', ref, saved);
       return this.one(tx, ctx, saved, can);
     });
@@ -174,6 +178,23 @@ export class NotesService {
   }
 
   // ── Internos ─────────────────────────────────────────────────
+  /** E13: en una nota privada nadie más la ve, así que sus menciones no avisan. */
+  private mention(tx: Tx, note: Note, ref: RecordRef) {
+    return this.mentions.sync(tx, {
+      sourceType: 'note',
+      sourceId: note.id,
+      authorId: note.authorId,
+      body: note.body as unknown as RichTextNode,
+      silent: note.visibility === 'private',
+      link:
+        ref.kind === 'party'
+          ? { partyId: ref.id }
+          : ref.kind === 'lead'
+            ? { leadId: ref.id }
+            : { opportunityId: ref.id },
+    });
+  }
+
   /** La nota, si es visible, y el acceso a través del primer registro vinculado que se puede ver. */
   private async load(tx: Tx, ctx: AccessContext, id: string, deleted = false) {
     const note = await tx.note.findFirst({

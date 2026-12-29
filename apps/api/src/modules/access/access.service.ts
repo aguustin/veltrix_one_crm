@@ -102,7 +102,10 @@ export class AccessService {
         teams: { where: { team: { isActive: true } } },
       },
     });
-    if (!member || member.status !== 'active') throw new AppError(ErrorCode.crmAccessRequired);
+    // E14: las cuentas técnicas de los clientes de API se evalúan igual que un miembro activo.
+    if (!member || (member.status !== 'active' && member.status !== 'integration')) {
+      throw new AppError(ErrorCode.crmAccessRequired);
+    }
     const org = await tx.organizationRef.findFirstOrThrow({ select: { entitlements: true } });
     const supervised = member.teams.filter((t) => t.teamRole === 'supervisor').map((t) => t.teamId);
     const supervisedMembers = supervised.length
@@ -129,6 +132,30 @@ export class AccessService {
       supervisedMemberIds: [...new Set(supervisedMembers.map((m) => m.memberId))],
       permissions: evaluatePermissions({ ...input, features }),
       authority: evaluatePermissions({ ...input, features: 'all' }),
+    };
+  }
+
+  /**
+   * E11: contexto con el que actúan las automatizaciones (docs/arquitectura.md §9, regla 9): permisos
+   * de organización dentro del plan, a nombre de `memberId` (el creador de la regla o el responsable
+   * del registro). Lo que la regla puede hacer se valida antes con los permisos de su creador.
+   */
+  async automation(tx: Tx, memberId: string): Promise<AccessContext> {
+    const org = await tx.organizationRef.findFirstOrThrow({ select: { entitlements: true } });
+    const features = new Set((org.entitlements as { features?: string[] } | null)?.features ?? []);
+    const role = { isLocked: true, grants: [] };
+    return {
+      memberId,
+      role: { id: 'automation', key: 'automation', name: 'automation', isLocked: true },
+      teamIds: [],
+      supervisedMemberIds: [],
+      permissions: evaluatePermissions({ role, overrides: [], features, now: this.clock.now() }),
+      authority: evaluatePermissions({
+        role,
+        overrides: [],
+        features: 'all',
+        now: this.clock.now(),
+      }),
     };
   }
 

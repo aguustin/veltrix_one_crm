@@ -25,7 +25,7 @@ Cada decisión pertenece a **una** de cuatro categorías:
 | DP04 | Suscripciones, habilitaciones, funcionalidades y límites en la plataforma | A | — | ✅ Contrato a validar (C04). |
 | DP07 | Roles globales separados de los roles funcionales del producto | A | — | ✅ Detalle en C05. |
 | D06 / DP11 | Identidad compartida separada de las entidades de negocio; cada producto dueño de las suyas | A | — | ✅ Modelo en [integracion-plataforma.md §5](integracion-plataforma.md#5-identidad-global-y-propiedad-de-clientes-entre-productos-d06dp11). Detalle operativo en D41. |
-| D11 | Todo KPI con especificación funcional completa | A (exigencia) / B (contenido) | E7 | ✅ Exigencia aprobada. ✅ 2026-12-17: V01, V02, V04, V06 y V07. ✅ 2026-12-18: especificaciones P1 de [indicadores.md](indicadores.md) (K01–K35, K44, K45) y V03, V05, V10, V11 y V12, tal como están. 🟡 V08 y V09 (objetivos, P2). |
+| D11 | Todo KPI con especificación funcional completa | A (exigencia) / B (contenido) | E7 | ✅ Exigencia aprobada. ✅ 2026-12-17: V01, V02, V04, V06 y V07. ✅ 2026-12-18: especificaciones P1 de [indicadores.md](indicadores.md) (K01–K35, K44, K45) y V03, V05, V10, V11 y V12, tal como están. ✅ 2026-12-23 (E12): V08 y V09 tal como están. Reportes guardados: sólo indicadores del catálogo, con hasta 2 agrupaciones que el indicador admita. |
 | D31 | Proveedor de nube: se pospone; arquitectura portable | A (posponer) / D (elección) | Primer entorno compartido | ✅ Posponer. ⏸ Elección (ver §2.3). |
 | D01 | Estilo de navegación lateral | C | Cierre de E1 | ✅ 2026-12-15: **A, integrada colapsable** ([ux-ui.md §3.2](ux-ui.md#32-navegación-lateral-d01)). |
 | D02 | Paleta y tokens definitivos (claro, oscuro, automático) | C | Cierre de E1 | ✅ 2026-12-15: **índigo eléctrico** sobre neutros Grafito; [ux-ui.md §4](ux-ui.md#4-sistema-visual). |
@@ -35,14 +35,14 @@ Cada decisión pertenece a **una** de cuatro categorías:
 | D04 | Reglas de salud del cliente | B | E9 | ✅ 2026-12-22: la propuesta de §2.2, con umbrales configurables, override manual con motivo y explicación visible. Si cumple varias reglas, gana *en riesgo*. |
 | D07 | Aceptación online de propuestas | B | E10 | ✅ 2026-12-22: sigue interna; la aceptación online pasa a P3. El envío por correo de E10 adjunta el PDF. |
 | D08 | Numeración de propuestas | B | E6 | ✅ 2026-12-18: prefijo configurable + año + correlativo que vuelve a 1 cada año (`PRO-2026-0001`). |
-| D09 | Política de tasas de cambio | B | E5 (P1), E13 (P2) | ✅ 2026-12-17 (P1): cerradas a la tasa del cierre; abiertas a la vigente; sin tasa del día, la anterior más reciente (V04). |
-| D10 | Modelo de pronóstico y ajustes por supervisor | B | E5 / E12 | ✅ 2026-12-17 (P1): ganado + comprometido + ponderado. 🟡 Ajustes en P2. |
+| D09 | Política de tasas de cambio | B | E5 (P1), E13 (P2) | ✅ 2026-12-17 (P1): cerradas a la tasa del cierre; abiertas a la vigente; sin tasa del día, la anterior más reciente (V04). ✅ 2026-12-28 (P2): tasas automáticas detrás de la interfaz `RateProvider`, con tarea diaria y un adaptador de desarrollo; el proveedor real queda como dependencia (BCE/Frankfurter no publica ARS) y una tasa manual nunca se pisa. Cada organización elige dos cosas: las ganadas a la tasa del cierre o a la de hoy, y, sin tasa del día, la anterior más reciente o «sin dato». Por defecto, lo de P1. El cambio de moneda base reconvierte cada importe con la tasa de la nueva moneda en su fecha: si faltan tasas no avanza, corre en segundo plano, se audita y se permite una vez cada 30 días. |
+| D10 | Modelo de pronóstico y ajustes por supervisor | B | E5 / E12 | ✅ 2026-12-17 (P1): ganado + comprometido + ponderado. ✅ 2026-12-23 (E12): ajuste de supervisión como columna «Ajustado» aparte, por período y persona o equipo, con comentario obligatorio e historial; nunca reemplaza lo calculado. |
 | D12 | Retención de auditoría y notificaciones | B | E7 | ✅ 2026-12-18: auditoría 2 años, fijo; variar por plan queda como dependencia de C04. Notificaciones 90/180 días (aplicado en E3). |
 | D13 | Retención de papelera y reversión de fusiones | A | E2 | ✅ 2026-12-16: 30 días. Plazo en `TRASH_RETENTION_DAYS`. |
 | D14 | Protección de exportaciones | B | E7 | ✅ 2026-12-18: permisos `export` y `exports.large`, límite de filas por rol, campos sensibles sólo con su permiso, auditoría de cada exportación y evento de seguridad en las grandes. Sin aprobación ni marca de agua. |
 | D15 | Privacidad, consentimiento, seguimiento de correos | B | E2 (campos), E10 | ✅ 2026-12-22 (E10): seguimiento de aperturas y clics opcional, apagado por defecto, lo activa el administrador por organización con aviso de precisión y privacidad; quien envía lo elige en cada correo. 🟡 Consentimiento: los campos siguen reservados hasta el asesoramiento legal. |
 | D17 | Lectura offline en móvil | B | E3 | 🟡 Sólo caché de lectura; sin escritura offline. Sin implementar en E3. |
-| D20 | La asignación automática considera ausencias | B | E11 | 🟡 No; sólo "activo en el grupo de reparto". |
+| D20 | La asignación automática considera ausencias | B | E11 | ✅ 2026-12-23: **no**; sólo "activo en el grupo de reparto". |
 | D21 | Deshacer importación | B | E7 | ✅ 2026-12-18: 7 días; se eliminan sólo los registros creados que nadie modificó después, y se informan los demás. |
 | D23 | Antivirus de adjuntos | A | E2 | ✅ 2026-12-16: Obligatorio antes de permitir descargas; motor portable (ClamAV) detrás de una interfaz; sin antivirus sólo fuera de producción. |
 | D25 | Visibilidad de registros referenciados fuera de alcance | A | E2 | ✅ 2026-12-16: Nombre como referencia, sin ficha. En duplicados se ve además quién lo tiene a cargo; en los contactos vinculados, el correo y el teléfono principales. |
@@ -60,10 +60,10 @@ Cada decisión pertenece a **una** de cuatro categorías:
 | D40 | Comportamiento al bajar de plan | B | Lanzamiento P1 | 🟡 Funcionalidad en sólo lectura, sin pérdida de datos. |
 | D05 | Facturación: ¿Commerce o fuera del ecosistema? | D | E17 | ⏸ No afecta P1–P2. |
 | D18 | Formularios web públicos de captura de leads | D | E13 | ⏸ P3 salvo evidencia de necesidad. |
-| D19 | Sincronización de calendario | D | E15 | ⏸ |
-| D24 | Autenticación de la API pública | D | E14 | ⏸ Depende de C01/C09. |
+| D19 | Sincronización de calendario | D | E15 | ⏸ 2026-12-29: no entra en E15, que sólo cubre el correo. |
+| D24 | Autenticación de la API pública | D | E14 | ✅ 2026-12-28: la plataforma emite las credenciales (OAuth Client Credentials, audiencia del CRM) y el CRM sólo las valida; el contrato queda como dependencia (C11). Cada cliente es una cuenta técnica de la organización con un rol del CRM y alcances de lectura o escritura por módulo, y en la auditoría figura como integración. Límites: funcionalidades `crm.api` y `crm.webhooks`, cuota diaria `crm.api_requests_day` por organización y ráfaga de 120 pedidos por minuto por cliente. Los webhooks envían sólo tipo, id, fecha, versión y nombres de los campos cambiados, y sólo de registros que el rol del cliente ve. |
 | D27 | Hash encadenado de auditoría | D | Cuando un cliente lo exija | ⏸ |
-| D35 | Proveedor de WhatsApp Business | D | E16 | ⏸ |
+| D35 | Proveedor de WhatsApp Business | D | E16 | ✅ 2026-12-29: Cloud API de Meta, sin BSP, detrás de `WhatsAppProvider` con un simulador en dev-platform. El alta de la cuenta y la verificación del negocio y de cada número en Meta son una dependencia externa. Los números son de la organización: los configura un administrador y cada conversación queda a cargo del responsable del contacto o de quien la inició. Los mensajes de números desconocidos quedan "Sin vincular" para quienes ven la comunicación de toda la organización. Para iniciar con plantilla fuera de la ventana de 24 h hace falta el consentimiento registrado (fecha y origen, auditado); la baja ("BAJA" o marcada a mano) lo impide. |
 | D36 | Alcance de las automatizaciones inteligentes | D | E18 | ⏸ |
 | D41 | Políticas concretas de compartición por par de productos (campos y finalidades) | D | E17 | ⏸ Modo `Null` (sin compartición) hasta entonces. |
 

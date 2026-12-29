@@ -11,6 +11,13 @@ import {
   Query,
 } from '@nestjs/common';
 import {
+  BaseCurrencyPreviewQuerySchema,
+  StartBaseCurrencyChangeSchema,
+  UpdateCurrencyPolicySchema,
+  UpdateSecurityAlertsSchema,
+  type SecurityAlerts,
+  type StartBaseCurrencyChange,
+  type UpdateCurrencyPolicy,
   CreateListValueSchema,
   DeleteListValueSchema,
   EnableCurrencySchema,
@@ -138,5 +145,47 @@ export class SettingsController {
   @RequirePermission('settings.currencies.manage')
   deleteRate(@Param('currency', Code) currency: string, @Param('id', Id) id: string) {
     return this.settings.deleteRate(currency, id);
+  }
+
+  // ── E13: política de conversión, tasas automáticas y moneda base ──
+  @Patch('currency-policy')
+  @RequirePermission('settings.currencies.manage')
+  updateCurrencyPolicy(@Body(new ZodPipe(UpdateCurrencyPolicySchema)) body: UpdateCurrencyPolicy) {
+    return this.settings.updateCurrencyPolicy(body);
+  }
+
+  @Post('currency-policy/sync')
+  @HttpCode(200)
+  @RequirePermission('settings.currencies.manage')
+  syncRates() {
+    return this.settings.syncRates();
+  }
+
+  @Get('base-currency/preview')
+  @RequirePermission('settings.currencies.manage')
+  baseCurrencyPreview(@Query(new ZodPipe(BaseCurrencyPreviewQuerySchema)) query: { to: string }) {
+    return this.settings.baseCurrencyPreview(query.to);
+  }
+
+  @Post('base-currency')
+  @HttpCode(202)
+  @RequirePermission('settings.currencies.manage')
+  startBaseCurrencyChange(
+    @Body(new ZodPipe(StartBaseCurrencyChangeSchema)) body: StartBaseCurrencyChange,
+  ) {
+    return this.settings.startBaseCurrencyChange(body.to);
+  }
+
+  // ── E13: alertas de actividad sospechosa ──
+  @Get('security-alerts')
+  @RequirePermission('settings.organization.manage')
+  securityAlerts() {
+    return this.settings.securityAlerts();
+  }
+
+  @Put('security-alerts')
+  @RequirePermission('settings.organization.manage')
+  updateSecurityAlerts(@Body(new ZodPipe(UpdateSecurityAlertsSchema)) body: SecurityAlerts) {
+    return this.settings.updateSecurityAlerts(body);
   }
 }

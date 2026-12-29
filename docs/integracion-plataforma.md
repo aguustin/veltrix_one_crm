@@ -158,12 +158,35 @@ Para las integraciones de E17: tokens de cliente con **alcance de organización 
 
 | DP | Necesidad |
 |---|---|
-| DP08 | Servicio común de correo transaccional y push, si existe; si no, el CRM usa su propio proveedor detrás de `MailProvider`. |
+| DP08 | Servicio común de correo transaccional y push, si existe; si no, el CRM usa su propio proveedor detrás de `MailProvider` y `PushSender` (Web Push con claves VAPID propias desde E13; sin claves, el canal push no se ofrece). |
 | DP09 | Componente o API del selector de productos y del menú de cuenta. |
 | DP10 | Marca y datos legales de la organización (logo, colores, razón social) para las propuestas. |
 | DP12 | Sistema de diseño de familia (tokens neutros, tipografía, componentes base). |
 | DP15 | Servicio de identidades globales de sujetos externos y sus vínculos (§5). |
 | DP18 | Registro de políticas de compartición y consentimientos entre productos (§5.7). |
+
+### C11 · Clientes de API del CRM (`D24`)
+
+**Necesidad (E14):** que un sistema externo de la organización llame a `/api/v1` sin usuario ni sesión. La plataforma registra el cliente y emite el token; el CRM sólo valida el token y decide qué puede hacer el cliente.
+
+**Forma conceptual** (implementada así en `tools/dev-platform`):
+- `POST {token_url}` con `grant_type=client_credentials` y las credenciales del cliente (Basic o en el cuerpo), según RFC 6749 §4.4.
+- El token es un JWT con el perfil de RFC 9068, firmado con las mismas claves JWKS de C01: `iss`, `aud` (el CRM), `exp`, `iat`, `jti`, `sub` = `client_id`, `client_id`, `org_id` y `scope`. No lleva `sid`.
+- El CRM lo reconoce como cliente cuando `client_id` es igual a `sub` y no hay `sid`. Busca el `client_id` entre los clientes registrados en la organización del token.
+
+**Lo que decide el CRM:**
+- Cada cliente tiene una cuenta técnica con un rol del CRM y alcances de lectura o escritura por módulo.
+- Revocar el cliente en el CRM corta el acceso en 30 s como máximo.
+- La cuota diaria `crm.api_requests_day` y las funcionalidades `crm.api` y `crm.webhooks` salen de C04.
+
+**Adaptador de desarrollo:** consola de `tools/dev-platform`. Crea y revoca clientes por organización, muestra el secreto una sola vez y expone el endpoint de tokens (`PUBLIC_API_TOKEN_URL`).
+
+**A validar con la plataforma:**
+1. ¿Cómo se registra un cliente: en la consola de la plataforma, por API o desde el CRM? ¿Quién puede hacerlo?
+2. ¿Qué significan los `scope` del token? Hasta que se defina, el CRM los ignora y usa sólo los alcances que configura en el cliente.
+3. ¿Hay un evento cuando la plataforma revoca o borra un cliente?
+4. ¿Se pueden rotar los secretos? ¿Se admiten otras formas de autenticar el cliente (`private_key_jwt`, mTLS)?
+5. ¿Cuánto dura el token y cuál es la URL del endpoint de tokens?
 
 ---
 
@@ -312,6 +335,7 @@ SubjectLink (en plataforma)
 | C07 | Aplicación de las restricciones por IP; ingestión y consulta de eventos de seguridad | E7 |
 | C08 | Transporte, firma, reintentos y reenvío de eventos | Integración real con la plataforma |
 | C09 | Autorización servicio a servicio | E17 |
+| C11 | Registro de clientes de API, significado de `scope`, evento de revocación, rotación de secretos | Clientes de API reales (E14 funciona con dev-platform) |
 | DP15 / DP18 | Existencia y forma del servicio de identidades globales y del registro de políticas | E17 (no bloquea P1–P2) |
 
 ---

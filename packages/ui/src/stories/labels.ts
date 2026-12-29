@@ -34,4 +34,5 @@ export const labels: UiLabels = {
   orderedList: 'Lista numerada',
   link: 'Enlace',
   linkUrl: 'Dirección del enlace',
+  mention: 'Personas para mencionar',
 };

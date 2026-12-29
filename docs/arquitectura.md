@@ -69,7 +69,7 @@ flowchart LR
 
 ## 3. Límites con la plataforma Veltrix
 
-El detalle completo (responsabilidades, contratos C01–C10, ciclo de vida del tenant, identidad global entre productos y la checklist de validación) está en **[integracion-plataforma.md](integracion-plataforma.md)**. Acá queda sólo lo que afecta la estructura técnica.
+El detalle completo (responsabilidades, contratos C01–C11, ciclo de vida del tenant, identidad global entre productos y la checklist de validación) está en **[integracion-plataforma.md](integracion-plataforma.md)**. Acá queda sólo lo que afecta la estructura técnica.
 
 ### 3.1. Decisiones aprobadas que condicionan la arquitectura
 
@@ -287,7 +287,7 @@ Los supervisores ven, con alcance `team`, también los registros de los miembros
 | Persona/empresa vinculada a una oportunidad visible | Los datos básicos (nombre, contacto principal) son visibles como **referencia** aunque el registro esté fuera de alcance; la ficha completa no. (`D25`) |
 | Actividad | Visible si el usuario es responsable o participante, **o** si puede ver alguno de los registros vinculados y tiene `activities.view` ≥ `own`. |
 | Nota | Privada: sólo autor. Compartida: hereda del registro vinculado. |
-| Documento | Hereda del registro vinculado; los marcados "restringidos" requieren además permiso de edición del registro. |
+| Documento | Hereda del registro vinculado. Los marcados "restringidos" los ven, además de ver el registro, quien los subió y quien tenga el permiso especial `files.restricted` (E13, decidido el 2026-12-28). Hasta E12 alcanzaba con poder editar el registro. |
 | Propuesta | Alcance propio de `proposals`, y siempre visible para quien ve la oportunidad si tiene `proposals.view` ≥ `own`. |
 | Línea de tiempo | Cada entrada se filtra según la entidad de origen. |
 | Notificación | Se genera sólo si el destinatario tiene acceso al registro en ese momento; se revalida al abrir. |
@@ -312,7 +312,7 @@ Los supervisores ven, con alcance `team`, también los registros de los miembros
 - **Listados**: `GET /api/v1/opportunities?view=…&cursor=…&limit=…` para casos simples; `POST /api/v1/opportunities/query` con cuerpo `{ filters, sort, cursor, limit, fields }` para filtros compuestos (el mismo DSL de filtros que usan vistas guardadas, reportes, exportaciones y automatizaciones, definido en `packages/contracts`).
 - **Paginación por cursor**; conteo total opcional (`count=estimate|exact`).
 - **Concurrencia optimista**: cada registro tiene `version`; las mutaciones envían `If-Match`; conflicto → `409`.
-- **Idempotencia**: encabezado `Idempotency-Key` en creaciones y acciones (conversión, cierre, envío).
+- **Idempotencia**: encabezado `Idempotency-Key` en creaciones y acciones (conversión, cierre, envío). Implementada desde E14 en todo `POST`: la misma clave con el mismo pedido repite la respuesta guardada durante 24 h; con otro pedido, `422`; si todavía está en curso, `409`.
 - **Errores**: `application/problem+json` (RFC 9457) con `code` estable (catálogo en contracts), `detail` traducible por el cliente, `fieldErrors`, `requestId`.
 - **Acciones de dominio** como sub-recursos: `POST /leads/{id}/convert`, `POST /opportunities/{id}/win`, `POST /opportunities/{id}/lose`, `POST /proposals/{id}/versions`, `POST /proposals/{id}/submit-approval`, `POST /proposals/{id}/accept`…
 - **Acciones masivas**: `POST /{recurso}/bulk` → síncrono hasta 200 registros; más → `202` con `jobId` y progreso por SSE.
@@ -444,7 +444,8 @@ Las tareas "a hora local" se ejecutan en una cadencia fija y seleccionan a los u
 - **Correo comercial (P2)**: enviado "en nombre de" el usuario desde el dominio de la organización — requiere verificación de dominio (SPF/DKIM) o uso de un remitente del CRM con `Reply-To` del usuario (`D29`).
 - **Registro de recibidos antes de Gmail/Outlook**: dirección de respuesta rastreable por hilo y/o dirección BCC por organización/usuario procesada por *inbound parsing* del proveedor; asociación automática por `Message-ID`/`In-Reply-To` y por coincidencia de direcciones con contactos (`D30`).
 - **Seguimiento de aperturas/clics**: píxel y reescritura de enlaces, opcional por organización, con aviso de precisión limitada (bloqueadores, proxies de privacidad) y consideraciones de privacidad (`D15`).
-- **Gmail/Outlook (P3)**: OAuth por usuario, sincronización incremental (Gmail History API / Microsoft Graph delta), sólo mensajes con contactos conocidos, envío a través de la cuenta del usuario.
+- **Gmail/Outlook (E15)**: OAuth por usuario con apps propias del CRM, sincronización incremental (Gmail History API / Microsoft Graph delta), sólo mensajes con contactos conocidos, envío a través de la cuenta del usuario. Las reglas están en [implementacion.md, E15](implementacion.md#e15--gmail-y-outlook).
+- **WhatsApp Business (E16, `D35`)**: Cloud API de Meta con números de la organización, webhook firmado, ventana de 24 h y consentimiento registrado para las plantillas. Las reglas están en [implementacion.md, E16](implementacion.md#e16--whatsapp-business).
 
 ---
 
@@ -530,11 +531,10 @@ Las tareas "a hora local" se ejecutan en una cadencia fija y seleccionan a los u
 
 ## 25. Integraciones futuras (P3)
 
-- **API pública**: mismos endpoints `/api/v1` documentados con OpenAPI, autenticación por clave/OAuth (`D24`), límites por plan.
-- **Webhooks**: suscripciones por evento con firma HMAC, reintentos con backoff, registro de entregas.
+- **API pública y webhooks**: implementados en E14 (`D24`, C11). Las reglas están en [implementacion.md, E14](implementacion.md#e14--api-pública-y-webhooks).
 - **Productos Veltrix**: la vinculación se hace por identidad global (`IdentityLink`) con políticas de compartición. Los patrones (consulta en vivo, evento + proyección, creación dirigida, orquestación por Flow), la propiedad por producto y la exclusión de datos clínicos están en [integracion-plataforma.md §5](integracion-plataforma.md#5-identidad-global-y-propiedad-de-clientes-entre-productos-d06dp11).
 - **Sistemas externos no Veltrix**: tabla `external_reference (entity_type, entity_id, system, external_id)`.
-- **Gmail/Outlook, WhatsApp Business**: conectores en el módulo `communication`/`integrations`, con OAuth por usuario u organización y cola dedicada.
+- **Gmail/Outlook y WhatsApp Business**: implementados en E15 y E16, en el módulo `communication` y con colas propias (`mailbox`, `whatsapp`). Las reglas están en [implementacion.md, E15](implementacion.md#e15--gmail-y-outlook) y [E16](implementacion.md#e16--whatsapp-business).
 
 ---
 

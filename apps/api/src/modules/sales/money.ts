@@ -24,6 +24,8 @@ export class RateTable {
     readonly baseCurrency: string | null,
     private readonly rates: Map<string, { rate: Decimal; date: Date }>,
     private readonly asOf: Date,
+    /** E13 (D09 P2): ganadas y perdidas a la tasa del cierre o a la de esta tabla. */
+    readonly closedPolicy: 'close' | 'current' = 'close',
   ) {}
 
   value(amount: Decimal | string | null, currency: string | null): Valuation {
@@ -48,23 +50,45 @@ export class RateTable {
 /** Fecha (AAAA-MM-DD) como instante UTC, igual que las columnas `date`. */
 export const dayDate = (day: string): Date => new Date(`${day}T00:00:00Z`);
 
+/**
+ * E13 (D09 P2): sin tasa del día, la anterior más reciente (`previous`, V04) o ninguna (`none`: el
+ * importe queda fuera como "sin tasa").
+ */
 export async function rateTable(tx: Tx, day: string): Promise<RateTable> {
   const asOf = dayDate(day);
-  const [settings, rows] = await Promise.all([
-    tx.orgSettings.findFirstOrThrow({ select: { baseCurrency: true } }),
-    tx.$queryRaw<{ currency: string; rate_to_base: Decimal; rate_date: Date }[]>`
-      SELECT DISTINCT ON (currency) currency, rate_to_base, rate_date
-        FROM exchange_rate
-       WHERE rate_date <= ${asOf}::date
-       ORDER BY currency, rate_date DESC`,
-  ]);
+  const settings = await tx.orgSettings.findFirstOrThrow({
+    select: { baseCurrency: true, fxClosedPolicy: true, fxMissingPolicy: true },
+  });
+  const rows =
+    settings.fxMissingPolicy === 'none'
+      ? await tx.$queryRaw<{ currency: string; rate_to_base: Decimal; rate_date: Date }[]>`
+          SELECT currency, rate_to_base, rate_date FROM exchange_rate
+           WHERE rate_date = ${asOf}::date`
+      : await tx.$queryRaw<{ currency: string; rate_to_base: Decimal; rate_date: Date }[]>`
+          SELECT DISTINCT ON (currency) currency, rate_to_base, rate_date
+            FROM exchange_rate
+           WHERE rate_date <= ${asOf}::date
+           ORDER BY currency, rate_date DESC`;
   return new RateTable(
     settings.baseCurrency,
     new Map(
       rows.map((r) => [r.currency, { rate: new Decimal(r.rate_to_base), date: r.rate_date }]),
     ),
     asOf,
+    settings.fxClosedPolicy === 'current' ? 'current' : 'close',
   );
+}
+
+/**
+ * Importe en moneda base de una oportunidad cerrada según la política (D09 P2): el fijado al cerrar
+ * o el que da la tabla (la de hoy en reportes, la del día en los snapshots). null: sin importe o tasa.
+ */
+export function closedBase(
+  o: { amount: Decimal | null; currency: string | null; amountBase: Decimal | null },
+  rates: RateTable,
+): Decimal | null {
+  if (o.amount === null) return null;
+  return rates.closedPolicy === 'current' ? rates.value(o.amount, o.currency).value : o.amountBase;
 }
 
 /** Sumas de un conjunto de oportunidades abiertas valuadas a una tabla de tasas. */

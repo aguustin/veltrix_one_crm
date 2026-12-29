@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import {
   DomainEventType,
   ErrorCode,
+  FormatLocale,
   type Preferences,
   type UpdatePreferences,
 } from '@crm/contracts';
@@ -17,6 +18,7 @@ const DEFAULTS: Omit<Preferences, 'version'> = {
   density: 'comfortable',
   locale: null,
   timezone: null,
+  formatLocale: null,
 };
 
 /** Preferencias personales del CRM (tema, densidad, idioma, zona horaria). Último en escribir gana. */
@@ -36,12 +38,16 @@ export class PreferencesService {
       density: row.density,
       locale: row.locale === 'es' || row.locale === 'en' ? row.locale : null,
       timezone: row.timezone,
+      formatLocale: FormatLocale.safeParse(row.formatLocale).data ?? null,
       version: row.version,
     };
   }
 
   /** Idioma y zona horaria con los que trabaja el usuario: los suyos o, si no, los de la organización. */
-  async effective(tx: Tx, memberId: string): Promise<{ locale: Locale; timezone: string }> {
+  async effective(
+    tx: Tx,
+    memberId: string,
+  ): Promise<{ locale: Locale; timezone: string; formatLocale: string }> {
     const prefs = await this.get(tx, memberId);
     const member = await tx.member.findFirstOrThrow({
       where: { id: memberId },
@@ -50,8 +56,11 @@ export class PreferencesService {
     const settings = await tx.orgSettings.findFirst({
       select: { defaultLocale: true, timezone: true },
     });
+    const locale = resolveLocale(prefs.locale, member.locale, settings?.defaultLocale);
     return {
-      locale: resolveLocale(prefs.locale, member.locale, settings?.defaultLocale),
+      locale,
+      // E13: la configuración regional elegida o, si no, la genérica del idioma.
+      formatLocale: prefs.formatLocale ?? locale,
       timezone:
         [prefs.timezone, member.timezone, settings?.timezone].find(
           (tz): tz is string => !!tz && isValidTimeZone(tz),

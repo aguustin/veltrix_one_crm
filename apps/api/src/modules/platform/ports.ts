@@ -24,6 +24,12 @@ export interface VerifiedIdentity {
   /** Métodos de autenticación (evidencia de 2FA para D39). */
   amr: string[];
   profile: { name?: string; email?: string; locale?: string; zoneinfo?: string; picture?: string };
+  /**
+   * E14 (D24): token de un cliente de API (Client Credentials), no de una persona. `subject` es
+   * entonces el id del cliente. `scopes` son los del token: hasta que C11 defina si la plataforma
+   * acota los alcances del CRM, mandan los que se asignan al registrar el cliente.
+   */
+  client?: { clientId: string; scopes: string[] | null };
 }
 
 export interface IdentityProvider {

@@ -25,11 +25,13 @@ import { RequirePermission } from '../../core/auth/access.decorators';
 import { ENV } from '../../core/config/config.module';
 import type { Env } from '../../core/config/env';
 import { ZodPipe } from '../../core/validation/zod.pipe';
+import { AccessModule } from '../access/access.module';
 import { ActivitiesModule } from '../activities/activities.module';
 import { AuditModule } from '../audit/audit.module';
 import { CustomersModule } from '../customers/customers.module';
 import { CustomizationModule } from '../customization/customization.module';
 import { LeadsModule } from '../leads/leads.module';
+import { NotificationsModule } from '../notifications/notifications.module';
 import { SalesModule } from '../sales/sales.module';
 import { FilesService } from './files.service';
 import { NotesService } from './notes.service';
@@ -210,11 +212,13 @@ export class CollaborationController {
 /** Línea de tiempo, notas y documentos. */
 @Module({
   imports: [
+    AccessModule,
     ActivitiesModule,
     AuditModule,
     CustomizationModule,
     CustomersModule,
     LeadsModule,
+    NotificationsModule,
     SalesModule,
     TimelineModule,
   ],
@@ -234,6 +238,6 @@ export class CollaborationController {
           : new NoopScanner(),
     },
   ],
-  exports: [FilesService, OBJECT_STORAGE, FILE_SCANNER],
+  exports: [FilesService, RecordAccessResolver, OBJECT_STORAGE, FILE_SCANNER],
 })
 export class CollaborationModule {}

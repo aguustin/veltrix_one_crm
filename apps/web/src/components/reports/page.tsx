@@ -7,7 +7,8 @@ import {
   type ReportSection,
   type ReportTable,
 } from '@crm/contracts';
-import { Banner, Card, cn, PageHeader, Select, Skeleton } from '@crm/ui';
+import { Banner, Card, cn, PageHeader, Segmented, Select, Skeleton } from '@crm/ui';
+import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -35,6 +36,7 @@ const FILTERS: Record<ReportSection, FilterKey[]> = {
   activity: ['teamId', 'ownerId'],
   losses: ['teamId', 'ownerId', 'pipelineId', 'dealType', 'sourceId'],
   renewals: ['teamId', 'ownerId'],
+  times: ['teamId', 'ownerId', 'pipelineId'],
 };
 
 /** Las tablas de etapas se ven mejor con la barra del pipeline abierto. */
@@ -62,6 +64,14 @@ export function ReportsPage({ section }: { section: ReportSection }) {
   const query_ = useSearchParams().toString();
   const router = useRouter();
   const href = (s: ReportSection) => `/reports/${s}${query_ ? `?${query_}` : ''}`;
+  // E12: objetivos, pronóstico y biblioteca tienen pantalla propia.
+  const extra = [
+    ...(can('goals.view') && hasFeature('crm.goals')
+      ? [{ key: 'goals', href: '/reports/goals' }]
+      : []),
+    ...(can('opportunities.view') ? [{ key: 'forecast', href: '/opportunities/forecast' }] : []),
+    { key: 'library', href: '/reports/library' },
+  ];
   return (
     <div className="flex flex-col gap-4">
       <PageHeader help={<HelpButton />} title={t('title')} description={t('subtitle')} />
@@ -82,16 +92,37 @@ export function ReportsPage({ section }: { section: ReportSection }) {
                 </Link>
               </li>
             ))}
+            {extra.map((x) => (
+              <li
+                key={x.key}
+                className={x.key === extra[0]?.key ? 'border-line mt-2 border-t pt-2' : ''}
+              >
+                <Link href={x.href} className="hover:bg-muted block rounded-sm px-2 py-1.5 text-sm">
+                  {t(`links.${x.key}`)}
+                </Link>
+              </li>
+            ))}
           </ul>
           <Select
             className="lg:hidden"
             aria-label={t('section')}
             value={section}
-            onChange={(e) => router.push(href(e.target.value as ReportSection))}
+            onChange={(e) =>
+              router.push(
+                e.target.value.startsWith('/')
+                  ? e.target.value
+                  : href(e.target.value as ReportSection),
+              )
+            }
           >
             {allowed.map((s) => (
               <option key={s} value={s}>
                 {t(`sections.${s}`)}
+              </option>
+            ))}
+            {extra.map((x) => (
+              <option key={x.key} value={x.href}>
+                {t(`links.${x.key}`)}
               </option>
             ))}
           </Select>
@@ -129,6 +160,13 @@ function ReportBlockView({
 }) {
   const t = useTranslations('reports');
   const title = t.has(`blocks.${block.id}`) ? t(`blocks.${block.id}`) : block.id;
+  if (section === 'times' && block.id === 'breakdown') {
+    return (
+      <Card title={title}>
+        <TimesBreakdown block={block} report={report} />
+      </Card>
+    );
+  }
   return (
     <Card title={title}>
       <div className="flex flex-col gap-5">
@@ -169,5 +207,39 @@ export function TableSection({ table, report }: { table: ReportTable; report: Re
         {...(BAR[table.id] ? { bar: BAR[table.id] } : {})}
       />
     </section>
+  );
+}
+
+/** Tiempos (E12): un indicador y una agrupación a la vez, con mediana, promedio y casos. */
+function TimesBreakdown({ block, report }: { block: ReportBlock; report: Report }) {
+  const t = useTranslations('reports');
+  const [key, setKey] = useState<'K09' | 'K23' | 'K24'>('K09');
+  const tables = block.tables.filter((x) => x.id.startsWith(`${key}:`));
+  const [dim, setDim] = useState('owner');
+  const table = tables.find((x) => x.id === `${key}:${dim}`) ?? tables[0];
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap gap-3">
+        <Segmented
+          label={t('times.indicator')}
+          value={key}
+          onChange={setKey}
+          options={(['K09', 'K23', 'K24'] as const).map((k) => ({
+            value: k,
+            label: t(`metrics.${k}.name`),
+          }))}
+        />
+        <Segmented
+          label={t('times.dimension')}
+          value={table ? (table.id.split(':')[1] as string) : dim}
+          onChange={setDim}
+          options={tables.map((x) => {
+            const d = x.id.split(':')[1] as string;
+            return { value: d, label: t(`times.dimensions.${d}`) };
+          })}
+        />
+      </div>
+      {table ? <TableSection table={table} report={report} /> : null}
+    </div>
   );
 }

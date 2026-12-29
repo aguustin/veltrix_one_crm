@@ -5,7 +5,7 @@ import { newId, type Clock } from '@crm/shared';
 import { CLOCK } from '../../core/clock/clock';
 import { requestContext } from '../../core/context/request-context';
 import { writeBatch } from '../../core/db/write-batch';
-import { currentOrganizationId, type Tx } from '../../core/db/prisma.service';
+import { currentOrganizationId, onCommit, type Tx } from '../../core/db/prisma.service';
 
 export interface AuditEntry {
   category: AuditCategory;
@@ -19,9 +19,23 @@ export interface AuditEntry {
 }
 
 /** Auditoría append-only (docs/arquitectura.md §14). Se escribe en la transacción del cambio. */
+/** E13: hecho auditado de un miembro, para detectar actividad sospechosa (exportaciones, bajas). */
+export interface AuditedAction {
+  organizationId: string;
+  memberId: string;
+  action: string;
+}
+
 @Injectable()
 export class AuditService {
+  private readonly watchers: ((a: AuditedAction) => void)[] = [];
+
   constructor(@Inject(CLOCK) private readonly clock: Clock) {}
+
+  /** Se avisa al confirmarse la transacción; un error del observador no afecta al cambio. */
+  watch(fn: (a: AuditedAction) => void): void {
+    this.watchers.push(fn);
+  }
 
   async record(tx: Tx, entry: AuditEntry): Promise<void> {
     const organizationId = currentOrganizationId();
@@ -45,6 +59,17 @@ export class AuditService {
     const batch = writeBatch.current();
     if (batch) batch.audit.push(data);
     else await tx.auditLog.create({ data });
+    // E14: también lo que hace un cliente de API con su cuenta técnica.
+    if (
+      this.watchers.length > 0 &&
+      (data.actorType === 'member' || data.actorType === 'api') &&
+      data.actorId
+    ) {
+      const event = { organizationId, memberId: data.actorId, action: entry.action };
+      onCommit(() => {
+        for (const fn of this.watchers) fn(event);
+      });
+    }
   }
 }
 

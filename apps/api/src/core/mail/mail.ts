@@ -17,7 +17,7 @@ export interface MailMessage {
  * (DP08), sólo cambia este proveedor.
  */
 export interface MailProvider {
-  send(message: MailMessage): Promise<void>;
+  send(message: MailMessage): Promise<unknown>;
 }
 export const MAIL = Symbol('MAIL');
 

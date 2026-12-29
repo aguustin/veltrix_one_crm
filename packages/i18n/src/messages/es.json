@@ -40,7 +40,8 @@
     "linkUrl": "Dirección del enlace",
     "more": "Más acciones",
     "or": "o",
-    "addAlternative": "Agregar alternativa a {filter}"
+    "addAlternative": "Agregar alternativa a {filter}",
+    "mention": "Personas para mencionar"
   },
   "common": {
     "save": "Guardar cambios",
@@ -65,7 +66,8 @@
     "languages": {
       "es": "Español",
       "en": "Inglés"
-    }
+    },
+    "cancel": "Cancelar"
   },
   "nav": {
     "main": "Principal",
@@ -93,7 +95,9 @@
     },
     "overdue": "{count, plural, one {# vencida} other {# vencidas}}",
     "pinnedViews": "Vistas fijadas",
-    "renewals": "Servicios y renovaciones"
+    "renewals": "Servicios y renovaciones",
+    "communication": "Comunicación",
+    "automations": "Automatizaciones"
   },
   "header": {
     "search": "Buscar o ejecutar…",
@@ -146,7 +150,9 @@
       "proposals": "Propuestas pendientes",
       "leads": "Leads",
       "health": "Salud de la configuración",
-      "renewals": "Renovaciones"
+      "renewals": "Renovaciones",
+      "goals": "Objetivos",
+      "report": "Reporte"
     },
     "customize": "Personalizar",
     "customizeTitle": "Personalizar Inicio",
@@ -156,7 +162,26 @@
     "reset": "Restablecer",
     "saved": "Inicio actualizado",
     "owner": "Ver vendedor",
-    "noReports": "Tu rol no incluye reportes: aquí verás tu agenda."
+    "noReports": "Tu rol no incluye reportes: aquí verás tu agenda.",
+    "openReport": "Abrir reporte",
+    "openGoals": "Ver objetivos",
+    "noGoals": "No hay objetivos vigentes.",
+    "resetDone": "Volviste al tablero predeterminado",
+    "resetSame": "Usar el tablero predeterminado",
+    "layoutSource": {
+      "member": "Estás usando tu propio tablero.",
+      "role": "Estás usando el tablero que tu rol tiene por defecto.",
+      "profile": "Estás usando el tablero de tu perfil."
+    },
+    "unpin": "Quitar {name}",
+    "pin": "Fijar un reporte guardado…",
+    "roleLayout": "Tablero por defecto de un rol",
+    "roleLayoutHint": "Guarda este orden como el tablero de un rol. Quien no tenga uno propio lo verá. Sólo se fijan reportes compartidos con toda la organización.",
+    "role": "Rol",
+    "saveForRole": "Guardar para el rol",
+    "resetRole": "Quitar el del rol",
+    "roleSaved": "Tablero del rol guardado",
+    "roleReset": "El rol vuelve al tablero de su perfil"
   },
   "module": {
     "emptyTitle": "Este módulo aún no está disponible",
@@ -178,7 +203,10 @@
     "languageEn": "English",
     "default": "Predeterminado ({value})",
     "timezone": "Zona horaria",
-    "saved": "Preferencias guardadas"
+    "saved": "Preferencias guardadas",
+    "formatLocale": "Formato de fechas y números",
+    "formatLocaleHint": "Cómo se ven las fechas, las horas, los números y los importes. No cambia el idioma.",
+    "formatLocaleDefault": "El del idioma elegido"
   },
   "user": {
     "menu": "Menú de usuario",
@@ -228,7 +256,17 @@
     "last_admin": "Es el único administrador activo del CRM. Asigna ese rol a otra persona primero.",
     "role_locked": "El rol de administrador no se puede modificar.",
     "role_in_use": "Hay usuarios con este rol. Asígnales otro antes de eliminarlo.",
-    "network": "No hay conexión con el servidor. Revisa tu conexión e inténtalo de nuevo."
+    "network": "No hay conexión con el servidor. Revisa tu conexión e inténtalo de nuevo.",
+    "api_scope_required": "El cliente de API no tiene alcance para esta operación.",
+    "idempotency_key_reused": "Esa clave de idempotencia ya se usó con otro pedido.",
+    "idempotency_in_progress": "Ya hay un pedido igual en curso. Espera un momento.",
+    "webhook_url_not_allowed": "La dirección del webhook debe ser https y pública.",
+    "mailbox_connect_failed": "No se pudo conectar el buzón. Vuelve a intentarlo y acepta todos los permisos.",
+    "mailbox_reconnect_required": "Tu buzón necesita reconectarse antes de enviar.",
+    "whatsapp_window_closed": "Pasaron más de 24 h desde el último mensaje del contacto: sólo se puede enviar una plantilla.",
+    "whatsapp_consent_required": "Para enviar una plantilla fuera de las 24 h hace falta registrar el consentimiento del contacto.",
+    "whatsapp_opted_out": "El contacto se dio de baja de WhatsApp.",
+    "whatsapp_number_invalid": "Meta no aceptó el número o el token. Revisa los identificadores y que el token tenga permiso sobre el número."
   },
   "validation": {
     "required": "Completa este campo",
@@ -239,7 +277,7 @@
     "rate": "Escribe un número mayor que cero, con hasta 10 decimales",
     "in_use": "Está en uso en uno o más registros",
     "incompatible_type": "No se puede cambiar a ese tipo sin perder datos",
-    "unknown_field": "Ese campo ya no existe",
+    "unknown_field": "Ese campo no está disponible para esta regla.",
     "not_allowed": "No tienes permiso para usar este valor",
     "not_found": "Ya no existe. Elige otro",
     "invalid_option": "Elige una de las opciones",
@@ -318,7 +356,28 @@
     "in_progress": "La renovación está en gestión: se decide desde su oportunidad.",
     "renewed": "La renovación ya se decidió.",
     "not_renewed": "La renovación ya se decidió.",
-    "upcoming": "La renovación todavía no se decidió."
+    "upcoming": "La renovación todavía no se decidió.",
+    "crm_address": "No se puede enviar a una dirección del CRM",
+    "too_far": "La fecha está demasiado lejos",
+    "too_large": "Supera el tamaño máximo",
+    "automation_cycle": "La acción cambia lo mismo que dispara la regla: se ejecutaría en ciclo.",
+    "sensitive_field": "Los campos sensibles no pueden usarse en automatizaciones.",
+    "unsupported": "No está disponible para este tipo de registro.",
+    "immutable": "No se puede cambiar una vez guardado.",
+    "wrong_entity": "La secuencia es para otro tipo de registro.",
+    "already_enrolled": "Ya está en esa secuencia.",
+    "sequence_inactive": "La secuencia no está activa.",
+    "in_progress_beyond": "Hay inscripciones en curso en pasos que quitaste. Pausa la secuencia o espera a que terminen.",
+    "none_failed": "No hay pasos con error para reintentar.",
+    "rule_inactive": "La regla no está activa.",
+    "too_many_records": "Alcanza a demasiados registros para aplicarla a los existentes.",
+    "past_period": "El período ya terminó.",
+    "after_to": "La fecha de inicio es posterior a la de fin.",
+    "too_long": "El período es demasiado largo.",
+    "https_required": "Usa una dirección https.",
+    "private_address": "La dirección no puede ser local ni privada.",
+    "credentials_in_url": "No incluyas usuario ni contraseña en la dirección.",
+    "out_of_scope": "El cliente no tiene alcance para alguno de los eventos."
   },
   "scopes": {
     "none": "Ninguno",
@@ -411,7 +470,13 @@
         },
         "renewals": {
           "manage": "Configurar renovaciones y salud del cliente"
+        },
+        "communication": {
+          "manage": "Configurar la comunicación y las plantillas compartidas"
         }
+      },
+      "forecast": {
+        "adjust": "Ajustar el pronóstico"
       }
     }
   },
@@ -611,7 +676,16 @@
         "activity_template": "Plantilla de actividad",
         "export": "Exportación",
         "import": "Importación",
-        "service": "Servicio contratado"
+        "service": "Servicio contratado",
+        "email_thread": "Hilo de correo",
+        "email_message": "Correo",
+        "email_template": "Plantilla de correo",
+        "api_client": "Cliente de API",
+        "webhook": "Webhook",
+        "mailbox": "Buzón de correo",
+        "whatsapp_number": "Número de WhatsApp",
+        "whatsapp_consent": "Consentimiento de WhatsApp",
+        "whatsapp_conversation": "Conversación de WhatsApp"
       },
       "detail": {
         "action": "Código de acción",
@@ -652,6 +726,232 @@
         "activeWonMonths": "También marca como ex cliente a quien tuvo servicios, ya no tiene ninguno vigente y no ganó ventas en ese plazo."
       },
       "saved": "Se guardó la configuración de renovaciones"
+    },
+    "communication": "Comunicación",
+    "communicationPage": {
+      "title": "Comunicación",
+      "description": "Remitente de los correos y seguimiento de aperturas y clics.",
+      "senderSection": "Remitente",
+      "sender": "Dirección de envío",
+      "senderHint": "Los correos salen desde esta dirección con el nombre de quien escribe. Las respuestas vuelven al CRM y quedan en su hilo.",
+      "domainPending": "Enviar desde el dominio propio de la organización depende de la verificación de dominios de la plataforma; todavía no está disponible.",
+      "trackingSection": "Seguimiento de aperturas y clics",
+      "tracking": "Permitir que quien envía active el seguimiento en cada correo",
+      "trackingNotice": "Las aperturas son aproximadas: muchos programas de correo bloquean o precargan las imágenes, así que un correo puede figurar como no abierto aunque se haya leído, o al revés. Además, registra cuándo cada destinatario abre un correo o hace clic en un enlace: avisa a tus clientes si tu política de privacidad lo exige.",
+      "saved": "Cambios guardados"
+    },
+    "myMail": {
+      "title": "Correo",
+      "signature": "Firma",
+      "signatureHint": "Se agrega al final de cada correo nuevo. Puedes editarla antes de enviar.",
+      "saved": "Firma guardada",
+      "bcc": "Dirección para registrar correos",
+      "bccHint": "Agrégala como copia oculta (CCO) cuando escribas desde tu programa de correo: el mensaje queda registrado en el CRM y se vincula por las direcciones de los destinatarios.",
+      "copy": "Copiar dirección",
+      "copied": "Dirección copiada"
+    },
+    "securityAlerts": {
+      "title": "Alertas de actividad sospechosa",
+      "description": "Cuando una misma persona llega al umbral dentro de la ventana, se registra un evento de seguridad y se avisa a quienes pueden ver la auditoría.",
+      "save": "Guardar umbrales",
+      "saved": "Umbrales guardados",
+      "count": "Cantidad",
+      "minutes": "En minutos",
+      "kinds": {
+        "exports": "Exportaciones",
+        "deletions": "Registros eliminados",
+        "denials": "Accesos denegados"
+      }
+    },
+    "integrations": "Integraciones",
+    "integrationsPage": {
+      "title": "Integraciones",
+      "description": "Clientes de la API pública y webhooks hacia otros sistemas.",
+      "planApi": "Tu plan no incluye la API pública. Puedes ver y revocar los clientes registrados, pero no agregar otros.",
+      "copy": "Copiar",
+      "copied": "Copiado",
+      "access": {
+        "title": "Acceso a la API",
+        "tokenUrl": "Endpoint de tokens",
+        "tokenUrlPending": "Lo informa la plataforma Veltrix (pendiente).",
+        "docs": "Documentación",
+        "limits": "Límites",
+        "daily": "{daily} pedidos por día para toda la organización y {burst} por minuto por cliente.",
+        "noDaily": "Sin cuota diaria en tu plan; {burst} pedidos por minuto por cliente.",
+        "how": "Crea el cliente en la plataforma Veltrix para obtener su client_id y su secreto, y regístralo aquí con un rol y alcances. El cliente pide su token a la plataforma y lo usa en cada pedido. El CRM nunca ve el secreto.",
+        "none": "Sin acceso",
+        "read": "Lectura",
+        "write": "Lectura y escritura",
+        "openapi": "Especificación OpenAPI"
+      },
+      "resources": {
+        "customers": "Clientes",
+        "leads": "Leads",
+        "opportunities": "Oportunidades",
+        "proposals": "Propuestas",
+        "activities": "Actividades",
+        "services": "Servicios",
+        "catalog": "Catálogo"
+      },
+      "clients": {
+        "tab": "Clientes de API",
+        "new": "Registrar cliente",
+        "empty": "No hay clientes de API",
+        "emptyHint": "Registra un cliente para que otro sistema use la API con un rol y alcances propios.",
+        "name": "Nombre",
+        "role": "Rol",
+        "scopes": "Alcances",
+        "lastUsed": "Último uso",
+        "status": "Estado",
+        "never": "Nunca",
+        "actions": "Acciones",
+        "edit": "Editar",
+        "revoke": "Revocar",
+        "statuses": {
+          "active": "Activo",
+          "revoked": "Revocado"
+        },
+        "usage": "Pedidos de hoy en la organización: {today} de {limit}.",
+        "revokeTitle": "¿Revocar «{name}»?",
+        "revokeBody": "Deja de aceptar sus tokens en menos de un minuto y sus webhooks quedan pausados. No se puede deshacer: para volver a conectarlo, registra el cliente otra vez.",
+        "newTitle": "Registrar cliente de API",
+        "editTitle": "Editar cliente de API",
+        "dialogHint": "Actúa como una cuenta técnica con el rol elegido: ve y modifica sólo lo que ese rol permite, dentro de los alcances.",
+        "clientId": "client_id de la plataforma",
+        "clientIdHint": "El identificador que te dio la plataforma al crear el cliente.",
+        "roleHint": "No puedes asignar un rol con más permisos que el tuyo.",
+        "chooseRole": "Elige un rol",
+        "scopesHint": "Escritura incluye lectura. Configuración, administración, exportaciones e importaciones no están disponibles por la API.",
+        "cancel": "Cancelar",
+        "create": "Registrar",
+        "save": "Guardar",
+        "created": "Cliente registrado",
+        "saved": "Cambios guardados"
+      },
+      "webhooks": {
+        "tab": "Webhooks",
+        "new": "Nuevo webhook",
+        "empty": "No hay webhooks",
+        "emptyHint": "Un webhook avisa a otro sistema cuando cambia un registro. Envía sólo el tipo de evento y el id; los datos se consultan con la API.",
+        "plan": "Tu plan no incluye webhooks. Los existentes no envían avisos; puedes pausarlos o borrarlos.",
+        "needsClient": "Primero registra un cliente de API: cada webhook recibe sólo lo que su cliente puede ver.",
+        "statuses": {
+          "active": "Activo",
+          "paused": "Pausado",
+          "disabled": "Desactivado por fallas"
+        },
+        "summary": "{client} · {events, plural, one {# evento} other {# eventos}} · secreto …{hint}",
+        "lastDelivery": "último envío {when}",
+        "failures": "{n, plural, one {# falla seguida} other {# fallas seguidas}}",
+        "deliveries": "Entregas",
+        "actions": "Acciones",
+        "edit": "Editar",
+        "ping": "Enviar prueba",
+        "pingSent": "Prueba enviada. Mira el resultado en Entregas.",
+        "pause": "Pausar",
+        "resume": "Reactivar",
+        "rotate": "Rotar secreto",
+        "delete": "Borrar",
+        "secretTitle": "Secreto de firma",
+        "secretBody": "Cópialo ahora: no se vuelve a mostrar. El sistema que recibe lo usa para verificar el encabezado Veltrix-Signature.",
+        "secretDone": "Ya lo copié",
+        "copy": "Copiar",
+        "copied": "Copiado",
+        "deleteTitle": "¿Borrar el webhook?",
+        "deleteBody": "Se dejan de enviar avisos a {url} y se borra su registro de entregas.",
+        "newTitle": "Nuevo webhook",
+        "editTitle": "Editar webhook",
+        "dialogHint": "Sólo llegan avisos de registros que el rol del cliente puede ver.",
+        "url": "Dirección",
+        "urlHint": "https y pública. Debe responder 2xx en menos de 10 segundos.",
+        "client": "Cliente de API",
+        "clientHint": "Define qué registros se avisan.",
+        "descriptionLabel": "Descripción",
+        "events": "Eventos",
+        "noScope": "(el cliente no tiene alcance)",
+        "cancel": "Cancelar",
+        "create": "Crear",
+        "save": "Guardar",
+        "saved": "Cambios guardados",
+        "noDeliveries": "Todavía no hubo entregas.",
+        "redeliver": "Reenviar",
+        "more": "Ver más",
+        "deliveryStatuses": {
+          "pending": "Pendiente",
+          "succeeded": "Entregado",
+          "failed": "Fallido"
+        },
+        "attempt": "{attempts, plural, one {# intento} other {# intentos}} · respuesta {status} · {ms} ms",
+        "nextAttempt": "próximo intento {when}"
+      }
+    },
+    "mailbox": {
+      "title": "Buzón de correo",
+      "intro": "Conecta tu Gmail u Outlook para registrar en el CRM tus correos con clientes y leads, y para enviar desde tu propia cuenta. Al conectar se traen los últimos {days} días.",
+      "ruleKnown": "Sólo se registran los mensajes con algún contacto conocido de la organización, o que siguen un hilo del CRM.",
+      "ruleInternal": "Los correos internos y los que incluyen una dirección excluida nunca se registran.",
+      "ruleSend": "Lo que envíes desde el CRM sale desde tu cuenta y queda en tus Enviados.",
+      "connect": {
+        "google": "Conectar Gmail",
+        "microsoft": "Conectar Outlook"
+      },
+      "provider": {
+        "google": "Gmail",
+        "microsoft": "Outlook"
+      },
+      "status": {
+        "active": "Conectado",
+        "reauth_required": "Hay que reconectar"
+      },
+      "account": "Cuenta",
+      "lastSync": "Última sincronización",
+      "pending": "Pendiente",
+      "since": "Registra desde",
+      "reauth": "El proveedor dejó de aceptar la conexión. Mientras no la reconectes, no se sincroniza y los envíos desde el CRM fallan.",
+      "reconnect": "Reconectar",
+      "syncError": "La última sincronización falló. Se vuelve a intentar sola en unos minutos.",
+      "notInPlan": "Tu plan ya no incluye el buzón conectado: no se sincroniza y los envíos salen con el remitente del CRM.",
+      "exclusions": "Direcciones excluidas",
+      "exclusionsHint": "Los mensajes que incluyan una de estas direcciones o dominios no se registran. Escribe una dirección o un dominio con @ adelante (por ejemplo, @ejemplo.com).",
+      "exclusionPlaceholder": "nombre@ejemplo.com o @ejemplo.com",
+      "add": "Agregar",
+      "saved": "Cambios guardados",
+      "disconnect": "Desconectar",
+      "disconnectTitle": "¿Desconectar el buzón?",
+      "disconnectBody": "Se deja de sincronizar y se borran los permisos guardados. Los correos ya registrados quedan en el CRM. Los envíos programados desde esta cuenta van a fallar.",
+      "disconnected": "Buzón desconectado",
+      "connected": "Buzón conectado",
+      "denied": "No se dio el permiso para conectar el buzón.",
+      "failed": "No se pudo conectar el buzón. Vuelve a intentarlo.",
+      "back": "Volver a Preferencias"
+    },
+    "whatsapp": {
+      "title": "WhatsApp",
+      "description": "Números de WhatsApp Business de la organización (Cloud API de Meta). La cuenta, la verificación del negocio y la aprobación de las plantillas se hacen en Meta.",
+      "notInPlan": "Tu plan no incluye WhatsApp.",
+      "add": "Agregar número",
+      "edit": "Editar",
+      "webhookUrl": "URL del webhook",
+      "webhookHint": "Cárgala en la app de Meta, con el token de verificación que configuró el equipo técnico, y suscríbela a \"messages\".",
+      "copy": "Copiar",
+      "copied": "Copiado",
+      "empty": "Todavía no hay números.",
+      "disabled": "Desactivado",
+      "templates": "{count, plural, one {# plantilla} other {# plantillas}} · sincronizado {when}",
+      "templatesNever": "Plantillas sin sincronizar",
+      "sync": "Sincronizar plantillas",
+      "synced": "{count, plural, one {# plantilla sincronizada} other {# plantillas sincronizadas}}",
+      "addTitle": "Agregar número",
+      "editTitle": "Editar número",
+      "addHint": "Copia los datos desde WhatsApp Manager. El CRM verifica el número con Meta antes de guardarlo.",
+      "name": "Nombre",
+      "phoneNumberId": "Identificador del número (phone_number_id)",
+      "wabaId": "Identificador de la cuenta (WABA)",
+      "accessToken": "Token de acceso",
+      "accessTokenHint": "Token permanente de un usuario del sistema con permiso sobre el número. Se guarda cifrado y no se vuelve a mostrar.",
+      "accessTokenKeep": "Déjalo vacío para conservar el actual.",
+      "active": "Activo (se puede enviar y recibir)",
+      "saved": "Número guardado"
     }
   },
   "organization": {
@@ -849,7 +1149,75 @@
     "disable": "Deshabilitar",
     "disableTitle": "¿Deshabilitar {currency}?",
     "disableBody": "Deja de ofrecerse en los formularios. Se conservan sus tasas y los importes ya registrados.",
-    "disabled": "Moneda deshabilitada"
+    "disabled": "Moneda deshabilitada",
+    "policy": {
+      "title": "Conversión en reportes",
+      "saved": "Política guardada",
+      "synced": "Tasas actualizadas",
+      "closed": "Oportunidades ganadas y perdidas",
+      "closedOptions": {
+        "close": "A la tasa del cierre",
+        "current": "A la tasa vigente"
+      },
+      "closedHint": {
+        "close": "El importe en moneda base queda fijo al cerrar (como hasta ahora).",
+        "current": "Se recalculan con la tasa más reciente; las cifras pueden cambiar con cada tasa nueva."
+      },
+      "missing": "Si falta la tasa del día",
+      "missingOptions": {
+        "previous": "Usar la anterior más reciente",
+        "none": "Dejar el importe sin tasa"
+      },
+      "missingHint": {
+        "previous": "Se usa la última tasa cargada antes de esa fecha (como hasta ahora).",
+        "none": "El importe queda fuera de los totales y se informa como «sin tasa»."
+      },
+      "autoRates": "Tasas automáticas ({provider})",
+      "syncNow": "Actualizar ahora",
+      "syncedAt": "Última actualización: {date}",
+      "neverSynced": "Todavía sin actualizar",
+      "noProvider": "Este entorno no tiene un proveedor de tasas configurado: las tasas se cargan a mano.",
+      "manualWins": "Una tasa cargada a mano nunca se reemplaza por la del proveedor."
+    },
+    "baseChange": {
+      "title": "Cambiar la moneda base",
+      "description": "Reconvierte todos los importes con la tasa de la nueva moneda en cada fecha. Se hace en segundo plano, queda auditado y se permite una vez cada {days} días.",
+      "status": {
+        "pending": "En cola",
+        "running": "En curso",
+        "done": "Terminado",
+        "failed": "Falló"
+      },
+      "last": "De {from} a {to} · {date}",
+      "start": "Cambiar la moneda base",
+      "nextAllowed": "Se podrá volver a cambiar desde el {date}",
+      "wizardTitle": "Cambiar la moneda base",
+      "newBase": "Nueva moneda base",
+      "confirm": "Cambiar la moneda base",
+      "started": "Cambio en curso: te avisaremos al terminar en esta página",
+      "counts": "Se reconvierte",
+      "warning": "Mientras dura el cambio, los reportes pueden mostrar cifras en la moneda anterior. Las tasas anteriores a la primera tasa de la nueva moneda se eliminan.",
+      "understand": "Entiendo que todos los importes pasan de {from} a {to}",
+      "blockers": {
+        "no_base": "La organización todavía no tiene moneda base.",
+        "same": "{currency} ya es la moneda base.",
+        "not_enabled": "Primero habilita {currency}.",
+        "no_rate": "{currency} no tiene tasas cargadas.",
+        "missing_rates": "Faltan tasas de {currency} entre el {earliest} y el {first}. Cárgalas para poder continuar.",
+        "recent_change": "La moneda base cambió hace poco. Se podrá volver a cambiar desde el {date}.",
+        "in_progress": "Ya hay un cambio de moneda base en curso."
+      },
+      "tables": {
+        "opportunity": "{count, plural, one {# oportunidad} other {# oportunidades}}",
+        "opportunity_stage_history": "{count, plural, one {# cambio de etapa} other {# cambios de etapa}}",
+        "proposal_version": "{count, plural, one {# versión de propuesta} other {# versiones de propuesta}}",
+        "service_term": "{count, plural, one {# período de servicio} other {# períodos de servicio}}",
+        "pipeline_snapshot": "{count, plural, one {# foto del pipeline} other {# fotos del pipeline}}",
+        "forecast_snapshot": "{count, plural, one {# foto del pronóstico} other {# fotos del pronóstico}}",
+        "goal_progress_snapshot": "{count, plural, one {# avance de objetivo} other {# avances de objetivo}}",
+        "forecast_adjustment": "{count, plural, one {# ajuste del pronóstico} other {# ajustes del pronóstico}}"
+      }
+    }
   },
   "filters": {
     "field": "Campo",
@@ -924,7 +1292,9 @@
       "data": "Datos",
       "opportunities": "Oportunidades",
       "proposals": "Propuestas",
-      "services": "Servicios"
+      "services": "Servicios",
+      "comments": "Comentarios",
+      "whatsapp": "WhatsApp"
     },
     "search": "Buscar en la vista",
     "searchPlaceholder": "Buscar por nombre, correo o teléfono",
@@ -1202,7 +1572,8 @@
       "service_renewed_auto": "{name} se renovó automáticamente hasta el {date}",
       "service_not_renewed": "{actor} marcó {name} como no renovado ({reason})",
       "service_cancelled": "{actor} dio de baja {name} ({reason})"
-    }
+    },
+    "automation": "Automatización: {name}"
   },
   "files": {
     "drop": "Arrastra archivos o haz clic para elegirlos",
@@ -1310,7 +1681,21 @@
       "allDay": "Todo el día",
       "timezone": "Zona horaria",
       "type": "Tipo",
-      "descriptionLength": "Descripción"
+      "descriptionLength": "Descripción",
+      "clientId": "client_id",
+      "scopes": "Alcances",
+      "roleId": "Rol",
+      "url": "Dirección",
+      "events": "Eventos",
+      "apiClientId": "Cliente de API",
+      "provider": "Proveedor",
+      "address": "Cuenta",
+      "reason": "Motivo",
+      "displayPhone": "Teléfono",
+      "accessToken": "Token de acceso",
+      "added": "Agregados",
+      "removed": "Quitados",
+      "source": "Origen"
     },
     "actions": {
       "party_created": "creó el registro",
@@ -1380,7 +1765,39 @@
       "renewal_started": "inició la renovación",
       "party_health_set": "ajustó la salud del cliente",
       "health_rules_updated": "cambió las reglas de salud",
-      "renewal_settings_updated": "cambió la configuración de renovaciones"
+      "renewal_settings_updated": "cambió la configuración de renovaciones",
+      "email_queued": "envió un correo",
+      "email_scheduled": "programó un correo",
+      "email_cancelled": "canceló un correo programado",
+      "email_links_changed": "cambió los registros de un correo",
+      "email_template_created": "creó una plantilla de correo",
+      "email_template_updated": "modificó una plantilla de correo",
+      "email_template_deleted": "eliminó una plantilla de correo",
+      "communication_settings_updated": "cambió la configuración de comunicación",
+      "comment_created": "Comentario agregado",
+      "comment_updated": "Comentario editado",
+      "comment_deleted": "Comentario eliminado",
+      "security_exports_repeated": "Exportaciones reiteradas",
+      "security_deletions_repeated": "Eliminaciones reiteradas",
+      "settings_currency_policy_updated": "Política de conversión cambiada",
+      "settings_base_currency_change_requested": "Cambio de moneda base pedido",
+      "settings_base_currency_changed": "Moneda base cambiada",
+      "exchange_rate_synced": "Tasas actualizadas del proveedor",
+      "api_client_created": "Cliente de API registrado",
+      "api_client_updated": "Cliente de API editado",
+      "api_client_revoked": "Cliente de API revocado",
+      "webhook_created": "Webhook creado",
+      "webhook_updated": "Webhook editado",
+      "webhook_deleted": "Webhook borrado",
+      "webhook_secret_rotated": "Secreto de webhook rotado",
+      "webhook_disabled": "Webhook desactivado por fallas",
+      "mailbox_connected": "Buzón conectado",
+      "mailbox_disconnected": "Buzón desconectado",
+      "whatsapp_number_created": "Número de WhatsApp agregado",
+      "whatsapp_number_updated": "Número de WhatsApp editado",
+      "whatsapp_consent_granted": "Consentimiento de WhatsApp registrado",
+      "whatsapp_consent_revoked": "Baja de WhatsApp",
+      "whatsapp_conversation_links_updated": "Vínculos de la conversación de WhatsApp"
     }
   },
   "sharing": {
@@ -1546,7 +1963,8 @@
     "tabs": {
       "details": "Detalle",
       "context": "Contexto del cliente",
-      "history": "Historial"
+      "history": "Historial",
+      "comments": "Comentarios"
     },
     "types": {
       "call": "Llamada",
@@ -1774,7 +2192,9 @@
     "searchOpportunity": "Buscar una oportunidad",
     "recontactSubject": "Volver a contactar: {name}",
     "proposalSentSubject": "Propuesta enviada: {number} (versión {version})",
-    "proposalFollowUpSubject": "Seguimiento de la propuesta {number}"
+    "proposalFollowUpSubject": "Seguimiento de la propuesta {number}",
+    "emailFollowUpSubject": "Seguimiento: {subject}",
+    "viewEmail": "Ver correo"
   },
   "notifications": {
     "title": "Notificaciones",
@@ -1788,7 +2208,8 @@
     "filters": {
       "all": "Todas",
       "unread": "No leídas",
-      "assignments": "Asignaciones"
+      "assignments": "Asignaciones",
+      "snoozed": "Pospuestas"
     },
     "markAll": "Marcar todas como leídas",
     "markRead": "Marcar como leída",
@@ -1813,7 +2234,20 @@
       "import_failed": "La importación de «{name}» no pudo terminar",
       "import_reverted": "Se deshizo la importación de «{name}»",
       "renewal_due": "{count, plural, one {Vence el {date}: {name}} other {Vencen # servicios}}",
-      "renewal_auto_renewed": "Se renovó automáticamente hasta el {date}: {name}"
+      "renewal_auto_renewed": "Se renovó automáticamente hasta el {date}: {name}",
+      "email_received": "{count, plural, one {{from} respondió: {name}} other {# respuestas nuevas: {name}}}",
+      "email_failed": "No se pudo enviar el correo: {name}",
+      "email_bounced": "El correo rebotó: {name}",
+      "automation_notice": "{count, plural, one {{name}: {message}} other {# avisos de automatizaciones}}",
+      "automation_errored": "{count, plural, one {La regla «{name}» se detuvo con errores} other {# reglas se detuvieron con errores}}",
+      "automation_paused": "{count, plural, one {La regla «{name}» se pausó{reason, select, owner_without_permission {: su responsable perdió permisos} too_many_records {: alcanza a demasiados registros} other {}}} other {# reglas se pausaron}}",
+      "mention": "{actor} te mencionó en {name}",
+      "security_exports": "{name} hizo {times} exportaciones en {minutes} minutos",
+      "security_deletions": "{name} eliminó {times} registros en {minutes} minutos",
+      "security_denials": "A {name} se le negó el acceso {times} veces en {minutes} minutos",
+      "webhook_disabled": "El webhook de {name} se desactivó tras {failures} fallas seguidas",
+      "mailbox_disconnected": "Hay que reconectar tu buzón {address}",
+      "whatsapp_received": "{count, plural, one {WhatsApp de {from}} other {# mensajes de WhatsApp de {from}}}"
     },
     "email": {
       "open": "Abrir en el CRM",
@@ -1821,7 +2255,8 @@
     },
     "channels": {
       "in_app": "En la app",
-      "email": "Correo"
+      "email": "Correo",
+      "push": "Push"
     },
     "types": {
       "record_assigned": "Me asignan un registro",
@@ -1835,20 +2270,87 @@
       "proposal_approval_decided": "Aprueban o piden cambios en una propuesta mía",
       "import_finished": "Termina una importación mía",
       "renewal_due": "Se acerca el vencimiento de un servicio mío",
-      "renewal_auto_renewed": "Se renueva automáticamente un servicio mío"
+      "renewal_auto_renewed": "Se renueva automáticamente un servicio mío",
+      "email_received": "Responden un correo mío",
+      "email_failed": "No se entrega un correo mío",
+      "automation_errored": "Una regla mía se detiene o se pausa",
+      "automation_notice": "Avisos de mis automatizaciones",
+      "mention": "Me mencionan",
+      "security_alert": "Actividad sospechosa en el CRM",
+      "webhook_disabled": "Webhook desactivado",
+      "mailbox_disconnected": "Buzón desconectado",
+      "whatsapp_received": "Mensaje de WhatsApp"
     },
     "typeHints": {
       "record_assigned": "Una empresa o persona pasa a estar a tu cargo.",
       "activity_assigned": "También cuando te suman como participante.",
       "activity_reminder": "Los que eliges en cada actividad.",
       "activity_overdue": "Pasó la fecha y sigue pendiente.",
-      "team_activity_overdue": "Sólo para quienes supervisan un equipo."
+      "team_activity_overdue": "Sólo para quienes supervisan un equipo.",
+      "mention": "En notas, comentarios y actividades que puedes ver.",
+      "security_alert": "Sólo para quienes pueden ver la auditoría.",
+      "webhook_disabled": "Sólo para quienes administran las integraciones.",
+      "mailbox_disconnected": "Mientras no lo reconectes, no se sincroniza ni se envía desde tu cuenta.",
+      "whatsapp_received": "Te escriben en una conversación a tu cargo."
     },
     "settings": {
       "me": "Elige qué avisos recibes y por dónde.",
       "organization": "Valores iniciales para todo el CRM. Cada persona puede cambiar los suyos.",
       "type": "Aviso",
       "reset": "Volver a los valores iniciales"
+    },
+    "snoozedEmpty": "No tienes avisos pospuestos",
+    "snooze": "Posponer",
+    "snoozedUntil": "Pospuesta hasta el {date}",
+    "unsnooze": "Mostrar ahora",
+    "snoozeOptions": {
+      "hour": "Una hora",
+      "tomorrow": "Mañana a las 9:00",
+      "nextWeek": "El lunes a las 9:00"
+    },
+    "digest": {
+      "daily": "Tu resumen del día: {count, plural, one {# aviso} other {# avisos}}",
+      "weekly": "Tu resumen semanal: {count, plural, one {# aviso} other {# avisos}}",
+      "more": "{count, plural, one {# aviso más en el CRM} other {# avisos más en el CRM}}"
+    },
+    "frequencies": {
+      "immediate": "Al momento",
+      "daily": "Resumen diario",
+      "weekly": "Resumen semanal",
+      "off": "No"
+    },
+    "push": {
+      "title": "Avisos push en este navegador",
+      "description": "Recibe los avisos aunque el CRM no esté abierto. Se activa por navegador y respeta tu horario silencioso.",
+      "enable": "Activar en este navegador",
+      "disable": "Desactivar en este navegador",
+      "state": {
+        "unsupported": "Este navegador no admite avisos push.",
+        "unavailable": "Los avisos push todavía no están disponibles en este entorno.",
+        "denied": "El navegador bloqueó los avisos del CRM. Habilítalos desde la configuración del sitio."
+      }
+    },
+    "schedule": {
+      "title": "Resúmenes y horario silencioso",
+      "saved": "Horario guardado",
+      "save": "Guardar horario",
+      "digestHour": "Hora de los resúmenes",
+      "digestHourHint": "En tu zona horaria. Elige «Resumen diario» o «Resumen semanal» en la columna Correo.",
+      "digestWeekday": "Día del resumen semanal",
+      "weekdays": {
+        "1": "lunes",
+        "2": "martes",
+        "3": "miércoles",
+        "4": "jueves",
+        "5": "viernes",
+        "6": "sábado",
+        "7": "domingo"
+      },
+      "quiet": "Usar horario silencioso",
+      "quietHint": "En ese horario no llegan correos inmediatos ni avisos push: salen al terminar. La bandeja se actualiza igual.",
+      "quietStart": "Desde",
+      "quietEnd": "Hasta",
+      "quietSame": "Debe ser distinta de la hora de inicio"
     }
   },
   "templates": {
@@ -1864,7 +2366,14 @@
     "dueIn": "{count, plural, =0 {El mismo día} one {# día} other {# días}}",
     "deleteTitle": "¿Eliminar la plantilla {name}?",
     "deleteBody": "Las actividades que ya se crearon con ella no cambian.",
-    "deleteAction": "Eliminar plantilla"
+    "deleteAction": "Eliminar plantilla",
+    "translatedName": "Nombre en {language}",
+    "translatedSubject": "Asunto en {language}",
+    "translationHint": "Opcional: quienes usan el CRM en ese idioma lo ven traducido.",
+    "languages": {
+      "es": "español",
+      "en": "inglés"
+    }
   },
   "leadStatuses": {
     "description": "Estados por los que pasa un lead. Convertido y descartado se alcanzan con su acción.",
@@ -1908,7 +2417,10 @@
       "origin": "Detalle de origen",
       "duplicates": "Duplicados posibles",
       "history": "Historial",
-      "data": "Datos"
+      "data": "Datos",
+      "comments": "Comentarios",
+      "files": "Documentos",
+      "whatsapp": "WhatsApp"
     },
     "search": "Buscar leads",
     "total": "{count, plural, one {# lead} other {{value} leads}}",
@@ -2086,7 +2598,9 @@
       "files": "Documentos",
       "history": "Historial",
       "data": "Datos",
-      "proposals": "Propuestas"
+      "proposals": "Propuestas",
+      "comments": "Comentarios",
+      "whatsapp": "WhatsApp"
     },
     "search": "Buscar oportunidades",
     "total": "{count, plural, one {# oportunidad} other {{value} oportunidades}}",
@@ -2309,8 +2823,22 @@
       "noTeam": "Sin equipo",
       "inactive": "(inactivo)",
       "total": "Total",
-      "pastNote": "Comprometido y Pipeline no se muestran en períodos pasados: no se guardan fotos de cómo estaba el pipeline.",
-      "quarterLabel": "T{quarter} {year} (fiscal)"
+      "pastNote": "En períodos pasados, Comprometido y Pipeline salen de la foto del último día del período. Antes de la primera foto, no hay dato.",
+      "quarterLabel": "T{quarter} {year} (fiscal)",
+      "adjustCell": "Ajustar el pronóstico de {name}",
+      "adjusted": "Ajustado: {amount}",
+      "targetGap": "Meta {target} · brecha {gap}",
+      "adjustNote": "Quien supervisa puede ajustar el pronóstico de un período en curso o futuro. El ajuste se muestra aparte y no cambia lo calculado. La brecha usa el ajuste si existe; si no, el ponderado.",
+      "adjustSaved": "Ajuste guardado",
+      "adjustTitle": "Ajustar el pronóstico de {name}",
+      "adjustHint": "Ponderado calculado: {weighted}. El ajuste queda con tu comentario en el historial.",
+      "removeAdjust": "Quitar el ajuste",
+      "adjustAmount": "Importe ajustado",
+      "adjustComment": "Comentario",
+      "adjustHistory": "Historial",
+      "removed": "Ajuste quitado",
+      "historyTitle": "Evolución del período en curso",
+      "historyTarget": "Meta del período: {target}"
     },
     "renewalOf": "Renovación del período que vence el {date}:"
   },
@@ -2543,7 +3071,8 @@
       "versions": "Versiones",
       "approvals": "Aprobaciones",
       "activity": "Actividad",
-      "history": "Historial"
+      "history": "Historial",
+      "comments": "Comentarios"
     },
     "onlyMine": "Sólo las que espero aprobar",
     "search": "Buscar por número, título o cliente",
@@ -2805,7 +3334,8 @@
       "signatureCustomer": "Firma y aclaración del cliente",
       "signatureDate": "Fecha",
       "draft": "Borrador"
-    }
+    },
+    "sendByEmail": "Enviar por correo"
   },
   "exchange": {
     "export": "Exportar",
@@ -3073,7 +3603,8 @@
       "performance": "Rendimiento",
       "activity": "Actividad",
       "losses": "Pérdidas y descartes",
-      "renewals": "Renovaciones y salud"
+      "renewals": "Renovaciones y salud",
+      "times": "Tiempos de conversión"
     },
     "section": "Sección",
     "blocks": {
@@ -3105,7 +3636,19 @@
       "overdueBy": "Vencidas",
       "stalledTop": "Estancadas con más importe",
       "health": "Clientes por salud",
-      "renewalsUpcoming": "Próximos vencimientos"
+      "renewalsUpcoming": "Próximos vencimientos",
+      "K09:owner": "Ciclo de venta por responsable",
+      "K09:team": "Ciclo de venta por equipo",
+      "K09:source": "Ciclo de venta por fuente",
+      "K09:pipeline": "Ciclo de venta por pipeline",
+      "K23:owner": "Primer contacto por responsable",
+      "K23:team": "Primer contacto por equipo",
+      "K23:source": "Primer contacto por fuente",
+      "K23:pipeline": "Primer contacto por pipeline",
+      "K24:owner": "Conversión de leads por responsable",
+      "K24:team": "Conversión de leads por equipo",
+      "K24:source": "Conversión de leads por fuente",
+      "K24:pipeline": "Conversión de leads por pipeline"
     },
     "columns": {
       "count": "Cantidad",
@@ -3114,14 +3657,25 @@
       "K04_previous": "Ganado (período anterior)",
       "daysToDue": "Días al vencimiento",
       "current": "Ahora",
-      "previous": "Período anterior"
+      "previous": "Período anterior",
+      "K09_avg": "Promedio",
+      "K09_n": "Casos",
+      "K23_avg": "Promedio",
+      "K23_n": "Casos",
+      "K24_avg": "Promedio",
+      "K24_n": "Casos",
+      "K14_avg": "Tiempo promedio en etapa"
     },
     "series": {
       "won": "Ganado",
       "created": "Creado",
       "current": "Este período",
       "previousYear": "Año anterior",
-      "other": "Otros"
+      "other": "Otros",
+      "K09": "Ciclo de venta (mediana)",
+      "K23": "Primer contacto (mediana)",
+      "K24": "Conversión de leads (mediana)",
+      "total": "Total"
     },
     "activityTypes": {
       "call": "Llamadas",
@@ -3418,6 +3972,75 @@
       "active": "Activo",
       "inactive": "Inactivo",
       "at_risk": "En riesgo"
+    },
+    "links": {
+      "goals": "Objetivos",
+      "forecast": "Pronóstico",
+      "library": "Mis reportes y biblioteca"
+    },
+    "times": {
+      "indicator": "Indicador",
+      "dimension": "Agrupar por",
+      "dimensions": {
+        "owner": "Responsable",
+        "team": "Equipo",
+        "source": "Fuente",
+        "pipeline": "Pipeline"
+      }
+    },
+    "viewTable": "Ver como tabla",
+    "library": {
+      "title": "Mis reportes y biblioteca",
+      "subtitle": "Reportes con un indicador del catálogo, agrupado hasta por dos criterios. Cada persona ve las cifras de su propio alcance.",
+      "new": "Nuevo reporte",
+      "back": "Volver a la biblioteca",
+      "saved": "Reporte guardado",
+      "deleted": "Reporte eliminado",
+      "deleteTitle": "¿Eliminar el reporte?",
+      "deleteHint": "Deja de estar en la biblioteca y en los tableros donde estaba fijado.",
+      "empty": "Todavía no hay reportes",
+      "emptyHint": "Arma uno con el constructor y guárdalo para volver a verlo o fijarlo en Inicio.",
+      "builderHint": "Elige un indicador, cómo agruparlo y sus filtros. El período lo eliges al mirarlo.",
+      "indicatorHint": "Sólo indicadores con ficha en el catálogo: cada cifra significa lo mismo que en el resto del CRM.",
+      "noDimension": "Sin agrupar",
+      "truncated": "Se muestran las primeras 60 filas; el total incluye todo.",
+      "visibilityHint": "Compartir no muestra datos de más: cada persona ve las cifras de lo que puede ver.",
+      "fields": {
+        "name": "Nombre",
+        "indicator": "Indicador",
+        "dimension": "Agrupación {n}",
+        "chart": "Gráfico",
+        "visibility": "Compartir con",
+        "team": "Equipo"
+      },
+      "dimensions": {
+        "owner": "Responsable",
+        "team": "Equipo",
+        "pipeline": "Pipeline",
+        "dealType": "Tipo de oportunidad",
+        "source": "Fuente",
+        "stage": "Etapa",
+        "time": "Tiempo (semana o mes)"
+      },
+      "families": {
+        "opportunities": "Oportunidades",
+        "created": "Oportunidades creadas",
+        "leads": "Leads",
+        "activities": "Actividades",
+        "customers": "Clientes",
+        "proposals": "Propuestas",
+        "services": "Renovaciones"
+      },
+      "charts": {
+        "bar": "Barras",
+        "line": "Líneas",
+        "table": "Tabla"
+      },
+      "visibility": {
+        "private": "Sólo yo",
+        "team": "Un equipo",
+        "org": "Toda la organización"
+      }
     }
   },
   "onboarding": {
@@ -3592,6 +4215,56 @@
         {
           "title": "Exportar",
           "body": "Descarga los datos del reporte en CSV o XLSX; la exportación queda auditada."
+        },
+        {
+          "title": "Objetivos y biblioteca",
+          "body": "En Objetivos sigues el avance de cada meta; en la Biblioteca guardas tus reportes."
+        }
+      ],
+      "renewals": [
+        {
+          "title": "Lo contratado",
+          "body": "Cada servicio muestra su período vigente y cuándo vence."
+        },
+        {
+          "title": "A tiempo",
+          "body": "Antes del vencimiento llega un aviso; renueva directo o con una oportunidad."
+        }
+      ],
+      "communication": [
+        {
+          "title": "Correos con contexto",
+          "body": "Los hilos quedan vinculados a clientes, leads y oportunidades."
+        },
+        {
+          "title": "Plantillas",
+          "body": "Usa plantillas con variables; pueden tener versión en español y en inglés."
+        }
+      ],
+      "automations": [
+        {
+          "title": "Reglas",
+          "body": "Una regla reacciona a un hecho y ejecuta acciones; pruébala antes de activarla."
+        },
+        {
+          "title": "Secuencias",
+          "body": "Programan pasos de seguimiento y se detienen solas cuando el cliente responde."
+        }
+      ],
+      "catalog": [
+        {
+          "title": "Productos y precios",
+          "body": "Las listas de precios y las reglas de descuento se aplican al armar propuestas."
+        }
+      ],
+      "notifications": [
+        {
+          "title": "Tu bandeja",
+          "body": "Pospón un aviso para que vuelva a la hora que elijas."
+        },
+        {
+          "title": "A tu ritmo",
+          "body": "En Preferencias eliges resúmenes por correo, avisos push y un horario silencioso."
         }
       ]
     }
@@ -3684,7 +4357,7 @@
         "points": [
           "Cada cifra sigue la ficha del indicador: misma regla en Inicio y en Reportes.",
           "Los registros sin datos necesarios (por ejemplo, sin importe) se excluyen y se pueden ver aparte.",
-          "Las cifras en moneda base usan la tasa vigente a la fecha correspondiente.",
+          "Las cifras en moneda base siguen la política de conversión de la organización (Configuración > Monedas).",
           "Exporta los datos del reporte; la exportación queda auditada."
         ]
       },
@@ -3722,6 +4395,36 @@
           "Los servicios se registran al ganar una venta o aceptar una propuesta, o a mano.",
           "Antes del vencimiento llega un aviso; la renovación puede negociarse con una oportunidad o hacerse directa.",
           "La salud del cliente muestra qué reglas se cumplen y puede ajustarse a mano con un motivo."
+        ]
+      },
+      "communication": {
+        "title": "Comunicación",
+        "intro": "Los correos con clientes, registrados en sus fichas.",
+        "points": [
+          "Escribe desde una ficha o desde aquí: el correo queda en la bitácora de la persona, la empresa y la oportunidad.",
+          "Las respuestas vuelven al CRM y se suman al hilo. Para registrar lo que envías desde tu programa, agrega tu dirección de registro en copia oculta.",
+          "Las plantillas aceptan variables como '{{persona.nombre}}'; la vista previa muestra cómo queda con un registro real."
+        ]
+      },
+      "automations": {
+        "title": "Automatizaciones",
+        "intro": "Reglas que hacen tareas repetitivas por ti, secuencias de seguimiento y reparto de leads.",
+        "points": [
+          "Una regla tiene un disparador (cuando), condiciones (si) y acciones (entonces). Pruébala con un registro antes de activarla: no ejecuta nada.",
+          "Cada cambio guardado crea una versión nueva; lo que ya estaba en curso termina con la anterior. Una regla que falla 5 veces seguidas o entra en un ciclo se detiene y te avisa.",
+          "Las secuencias envían correos y crean tareas en días hábiles, dentro de la ventana de envío, y se cortan solas cuando la persona responde.",
+          "Los grupos de reparto asignan leads por turnos o según un peso; sólo reciben quienes están activos en el grupo."
+        ]
+      },
+      "notifications": {
+        "title": "Notificaciones",
+        "intro": "Los avisos del CRM en un solo lugar, con el acceso vigente.",
+        "points": [
+          "Sólo ves avisos de registros a los que tienes acceso; si lo pierdes, el aviso deja de mostrarlo.",
+          "Pospón un aviso para que vuelva a aparecer arriba a la hora elegida.",
+          "Por cada tipo de aviso eliges en la app, por correo (al momento o en resumen diario o semanal) y push.",
+          "El horario silencioso demora correos inmediatos y avisos push hasta que termina.",
+          "Cuando te mencionan con @ llega un aviso si puedes ver el registro."
         ]
       }
     }
@@ -3849,7 +4552,8 @@
     "detailTabs": {
       "terms": "Períodos",
       "renewals": "Renovaciones",
-      "history": "Historial"
+      "history": "Historial",
+      "comments": "Comentarios"
     },
     "new": "Nuevo servicio",
     "created": "Se registró {name}",
@@ -4031,6 +4735,942 @@
       "setTitle": "Ajustar la salud del cliente",
       "setBody": "Queda fija hasta que vuelvas al cálculo automático. El motivo se ve en la ficha.",
       "backToAuto": "Volver al cálculo"
+    }
+  },
+  "communication": {
+    "title": "Comunicación",
+    "description": "Correos con clientes y plantillas.",
+    "compose": "Enviar correo",
+    "tabsLabel": "Sección",
+    "tabs": {
+      "emails": "Correos",
+      "templates": "Plantillas",
+      "sequences": "Secuencias",
+      "whatsapp": "WhatsApp"
+    },
+    "filterLabel": "Mostrar",
+    "filters": {
+      "all": "Todos",
+      "mine": "Míos",
+      "sent": "Enviados",
+      "received": "Con respuesta",
+      "unlinked": "Sin vincular"
+    },
+    "search": "Buscar por asunto o dirección",
+    "unlinked": "Sin vincular",
+    "hasReplies": "Con respuestas",
+    "outboundOnly": "Sólo enviados",
+    "openClicks": "{opens} aperturas · {clicks} clics",
+    "columns": {
+      "subject": "Asunto",
+      "participants": "Contactos",
+      "records": "Registros",
+      "status": "Estado",
+      "owner": "Responsable",
+      "lastMessageAt": "Último mensaje"
+    },
+    "empty": {
+      "title": "Todavía no hay correos",
+      "hint": "Los correos que envías desde el CRM y las respuestas de tus clientes aparecen aquí.",
+      "filtered": "Ningún correo coincide"
+    },
+    "status": {
+      "scheduled": "Programado",
+      "queued": "Enviando",
+      "sent": "Enviado",
+      "bounced": "Rebotó",
+      "failed": "Falló",
+      "received": "Recibido"
+    },
+    "composer": {
+      "title": "Nuevo correo",
+      "replyTitle": "Responder",
+      "proposalTitle": "Enviar propuesta por correo",
+      "from": "Sale como {sender}",
+      "to": "Para",
+      "cc": "CC",
+      "bcc": "CCO",
+      "addCopies": "Agregar CC o CCO",
+      "addRecipient": "Agregar destinatario",
+      "addAddress": "Agregar «{email}»",
+      "subject": "Asunto",
+      "body": "Mensaje",
+      "template": "Plantilla",
+      "noTemplate": "Sin plantilla",
+      "noTemplates": "No hay plantillas",
+      "missingVariables": "Sin datos para: {list}. Esas partes quedaron vacías; revísalas antes de enviar.",
+      "proposalSubject": "Propuesta {number}",
+      "attachments": "Adjuntos",
+      "proposalPdf": "PDF de la propuesta {number} (versión {version})",
+      "followUp": "Seguimiento",
+      "followUpHint": "Crea una tarea si nadie responde.",
+      "noFollowUp": "Sin tarea",
+      "followUpDays": "{days, plural, one {Si no responden en # día} other {Si no responden en # días}}",
+      "schedule": "Programar el envío",
+      "scheduleAt": "Fecha y hora",
+      "tracking": "Seguir aperturas y clics",
+      "trackingHint": "Las aperturas son aproximadas: algunos programas bloquean o precargan las imágenes.",
+      "send": "Enviar",
+      "scheduleSend": "Programar",
+      "queued": "Correo en camino",
+      "scheduled": "Correo programado",
+      "fromMailbox": "Sale desde tu cuenta: {sender}",
+      "mailboxReconnect": "Tu buzón necesita reconectarse antes de enviar. <link>Ir a Preferencias</link>"
+    },
+    "thread": {
+      "title": "Correo",
+      "reply": "Responder",
+      "editLinks": "Cambiar registros",
+      "editLinksHint": "El correo aparece en la bitácora de los registros vinculados.",
+      "linksSaved": "Registros actualizados",
+      "unlinkedHint": "Este hilo no está vinculado a ningún registro y no aparece en ninguna bitácora.",
+      "toList": "Para: {list}",
+      "ccList": "CC: {list}",
+      "bccList": "CCO: {list}",
+      "scheduledFor": "Se enviará el {when}",
+      "followUpAt": "Seguimiento el {when}",
+      "opens": "{count, plural, one {# apertura} other {# aperturas}}",
+      "clicks": "{count, plural, one {# clic} other {# clics}}",
+      "cancelScheduled": "Cancelar envío",
+      "cancelTitle": "¿Cancelar el envío programado?",
+      "cancelBody": "El correo no se enviará. Si era el único del hilo, el hilo se elimina.",
+      "cancelled": "Envío cancelado",
+      "messageBody": "Contenido del correo",
+      "scan": {
+        "uploading": "Subiendo",
+        "pending": "En análisis",
+        "clean": "Analizado",
+        "infected": "Bloqueado por seguridad",
+        "failed": "No se pudo analizar"
+      },
+      "failure": {
+        "attachment": "No se pudo adjuntar un archivo.",
+        "proposal_pdf": "No estuvo listo el PDF de la propuesta.",
+        "mailbox_disconnected": "Se desconectó el buzón desde el que salía.",
+        "mailbox_reconnect_required": "El buzón necesita reconectarse."
+      }
+    },
+    "templates": {
+      "title": "Plantillas",
+      "description": "Textos reutilizables con variables. Las personales sólo las ves tú.",
+      "new": "Nueva plantilla",
+      "edit": "Editar",
+      "newTitle": "Nueva plantilla",
+      "editTitle": "Editar plantilla",
+      "empty": "Todavía no hay plantillas",
+      "emptyHint": "Crea una para no reescribir los correos frecuentes.",
+      "saved": "Plantilla guardada",
+      "deleted": "Plantilla eliminada",
+      "deleteTitle": "¿Eliminar la plantilla?",
+      "deleteBody": "Los correos ya enviados no cambian.",
+      "columns": {
+        "name": "Nombre",
+        "subject": "Asunto",
+        "category": "Categoría",
+        "visibility": "Visible para",
+        "owner": "Autor",
+        "updatedAt": "Modificada",
+        "actions": "Acciones"
+      },
+      "visibility": {
+        "private": "Sólo yo",
+        "team": "Un equipo",
+        "org": "Toda la organización"
+      },
+      "visibilityHint": "Compartir plantillas requiere permiso para configurar la comunicación.",
+      "fields": {
+        "name": "Nombre",
+        "category": "Categoría",
+        "locale": "Idioma",
+        "visibility": "Visible para",
+        "team": "Equipo",
+        "subject": "Asunto",
+        "body": "Mensaje"
+      },
+      "locales": {
+        "es": "Español",
+        "en": "Inglés"
+      },
+      "mode": "Vista",
+      "modeEdit": "Editar",
+      "modePreview": "Vista previa",
+      "variables": "Variables",
+      "copied": "{variable} copiada",
+      "variablesHint": "Copia una variable desde el menú y pégala en el asunto o el mensaje.",
+      "variable": {
+        "persona_nombre": "Nombre de la persona",
+        "persona_apellido": "Apellido de la persona",
+        "persona_nombre_completo": "Nombre completo de la persona",
+        "persona_cargo": "Cargo de la persona",
+        "empresa_nombre": "Nombre de la empresa",
+        "oportunidad_nombre": "Nombre de la oportunidad",
+        "oportunidad_importe": "Importe de la oportunidad",
+        "propuesta_numero": "Número de la propuesta",
+        "propuesta_total": "Total de la propuesta",
+        "propuesta_vencimiento": "Validez de la propuesta",
+        "usuario_nombre": "Tu nombre",
+        "usuario_correo": "Tu correo",
+        "organizacion_nombre": "Nombre de la organización"
+      },
+      "previewPerson": "Persona",
+      "previewCompany": "Empresa",
+      "previewRun": "Ver con estos datos",
+      "previewHint": "Elige una persona o una empresa para ver cómo queda la plantilla.",
+      "missing": "Sin datos para: {list}. Quedan vacías.",
+      "unknown": "Variables que no existen: {list}. Quedan como texto.",
+      "variant": {
+        "include": "Agregar versión en {language}",
+        "hint": "Se usa cuando el idioma preferido del contacto o del cliente es ese.",
+        "subject": "Asunto en {language}",
+        "body": "Mensaje en {language}"
+      }
+    }
+  },
+  "automations": {
+    "title": "Automatizaciones",
+    "description": "Reglas que actúan solas, secuencias de seguimiento y reparto de leads.",
+    "tabsLabel": "Secciones",
+    "tabs": {
+      "rules": "Reglas",
+      "sequences": "Secuencias",
+      "pools": "Reparto de leads",
+      "runs": "Ejecuciones"
+    },
+    "newRule": "Nueva regla",
+    "blankRule": "Desde cero",
+    "templatesLabel": "Desde una plantilla",
+    "templates": {
+      "follow_up_after_proposal": {
+        "name": "Seguimiento tras enviar una propuesta",
+        "subject": "Hacer seguimiento de la propuesta"
+      },
+      "assign_new_leads": {
+        "name": "Repartir leads nuevos"
+      },
+      "overdue_activity_alert": {
+        "name": "Avisar actividades vencidas",
+        "message": "Hay una actividad vencida en esta oportunidad."
+      },
+      "close_date_reminder": {
+        "name": "Recordatorio de cierre previsto",
+        "subject": "Revisar el cierre previsto"
+      },
+      "renewal_start": {
+        "name": "Iniciar renovaciones 45 días antes"
+      }
+    },
+    "newSequence": "Nueva secuencia",
+    "search": "Buscar",
+    "filters": {
+      "status": "Estado",
+      "entity": "Registro",
+      "all": "Todos",
+      "rule": "Regla"
+    },
+    "columns": {
+      "name": "Nombre",
+      "entityType": "Registro",
+      "trigger": "Cuando",
+      "status": "Estado",
+      "runs7d": "Ejecuciones (7 días)",
+      "errors7d": "Errores (7 días)",
+      "lastRunAt": "Última ejecución",
+      "owner": "Responsable"
+    },
+    "entities": {
+      "lead": "Leads",
+      "party": "Clientes",
+      "opportunity": "Oportunidades",
+      "service": "Servicios"
+    },
+    "triggers": {
+      "created": "Se crea",
+      "updated": "Se modifica",
+      "field_changed": "Cambia un campo",
+      "owner_changed": "Cambia el responsable",
+      "status_changed": "Cambia el estado",
+      "stage_changed": "Cambia la etapa",
+      "activity_overdue": "Vence una actividad vinculada",
+      "proposal_event": "Pasa algo con una propuesta",
+      "date_relative": "Antes o después de una fecha",
+      "schedule": "Programada"
+    },
+    "ruleStatus": {
+      "draft": "Borrador",
+      "active": "Activa",
+      "paused": "Pausada",
+      "errored": "Con errores"
+    },
+    "runStatus": {
+      "queued": "En cola",
+      "running": "En curso",
+      "succeeded": "Completada",
+      "skipped": "Omitida",
+      "failed": "Con error",
+      "pending": "Pendiente"
+    },
+    "pausedReasons": {
+      "manual": "Pausada a mano",
+      "owner_without_permission": "Su responsable ya no tiene los permisos que necesita",
+      "too_many_records": "Alcanza a más registros de los permitidos",
+      "depth": "Cadena de reglas demasiado larga: una regla dispara a otra en ciclo",
+      "failures": "Falló 5 veces seguidas",
+      "other": "Se detuvo"
+    },
+    "empty": {
+      "filtered": "Ninguna regla coincide con los filtros",
+      "rules": "Todavía no hay reglas",
+      "rulesHint": "Crea una desde cero o parte de una plantilla.",
+      "sequences": "Todavía no hay secuencias",
+      "sequencesHint": "Una secuencia envía correos y crea tareas en días sucesivos hasta que la persona responde.",
+      "runs": "Todavía no hay ejecuciones",
+      "value": "Vacío"
+    },
+    "sequenceColumns": {
+      "name": "Nombre",
+      "entityType": "Para",
+      "status": "Estado",
+      "stepCount": "Pasos",
+      "active": "En curso",
+      "completed": "Completadas",
+      "exitedByReply": "Salieron al responder",
+      "exitedByConversion": "Salieron al convertirse",
+      "owner": "Responsable"
+    },
+    "sequenceEntities": {
+      "lead": "Leads",
+      "person": "Personas",
+      "opportunity": "Oportunidades"
+    },
+    "runColumns": {
+      "createdAt": "Fecha",
+      "rule": "Regla",
+      "record": "Registro",
+      "trigger": "Disparo",
+      "status": "Resultado"
+    },
+    "restricted": "Registro sin acceso",
+    "triggerKinds": {
+      "event": "Evento",
+      "date": "Fecha",
+      "schedule": "Programación",
+      "existing": "Al activar"
+    },
+    "skipReasons": {
+      "rule_inactive": "La regla no está activa",
+      "owner_without_permission": "Su responsable ya no tiene permisos",
+      "record_gone": "El registro ya no existe",
+      "outside_scope": "El responsable de la regla no tiene acceso a este registro",
+      "daily_limit": "Alcanzó el máximo de ejecuciones del día para este registro",
+      "conditions": "No cumple las condiciones",
+      "pool_empty": "No hay nadie activo en el grupo de reparto",
+      "no_owner": "No hay a quién asignarlo",
+      "same_owner": "Ya es su responsable",
+      "no_customer": "No tiene cliente",
+      "not_enrollable": "Este registro no puede inscribirse en secuencias",
+      "already_enrolled": "Ya está en esa secuencia",
+      "not_enrolled": "No estaba en esa secuencia",
+      "not_service": "Sólo para servicios",
+      "no_renewal": "No hay una renovación por iniciar",
+      "no_recipients": "Nadie para avisar",
+      "no_email": "No tiene un correo que acepte envíos",
+      "action_gone": "La acción ya no existe"
+    },
+    "runTitle": "Ejecución",
+    "runDescription": "Versión {version} · profundidad {depth}",
+    "retried": "Se reintentan los pasos con error",
+    "retry": "Reintentar",
+    "error": "Error",
+    "steps": "Pasos",
+    "noSteps": "No llegó a ejecutar acciones.",
+    "actions": {
+      "create_task": "Crear tarea",
+      "assign_owner": "Asignar responsable",
+      "set_field": "Cambiar un campo",
+      "add_tag": "Agregar etiqueta",
+      "remove_tag": "Quitar etiqueta",
+      "notify": "Avisar",
+      "send_email": "Enviar correo con plantilla",
+      "enroll_sequence": "Inscribir en secuencia",
+      "unenroll_sequence": "Sacar de secuencia",
+      "start_renewal": "Iniciar renovación"
+    },
+    "dueAt": "Programado para {at}",
+    "attempts": "{count} intentos",
+    "openRule": "Abrir la regla",
+    "pools": {
+      "intro": "Los grupos reparten los leads entre su gente. Sólo reciben quienes están activos en el grupo.",
+      "new": "Nuevo grupo",
+      "edit": "Editar",
+      "delete": "Eliminar",
+      "empty": "Todavía no hay grupos de reparto",
+      "emptyHint": "Crea uno y úsalo en una regla con la acción \"Asignar responsable\".",
+      "strategies": {
+        "round_robin": "Por turnos",
+        "weighted": "Ponderado"
+      },
+      "strategyHints": {
+        "round_robin": "Cada lead va a la siguiente persona activa, en orden.",
+        "weighted": "Cada persona recibe en proporción a su peso: con peso 2 recibe el doble que con 1."
+      },
+      "weightValue": "Peso {weight}",
+      "assigned": "{count, plural, =0 {Sin leads asignados} one {# asignado} other {# asignados}}",
+      "inactive": "Inactiva",
+      "usedBy": "Lo usan: {names}",
+      "deleteTitle": "¿Eliminar el grupo {name}?",
+      "deleteDescription": "Las reglas que lo usan dejarían de asignar. Sólo se puede eliminar si ninguna regla lo usa.",
+      "deleted": "Grupo eliminado",
+      "saved": "Grupo guardado",
+      "editTitle": "Editar grupo de reparto",
+      "newTitle": "Nuevo grupo de reparto",
+      "cancel": "Cancelar",
+      "save": "Guardar",
+      "name": "Nombre",
+      "strategy": "Reparto",
+      "members": "Personas",
+      "weight": "Peso",
+      "active": "Activa",
+      "remove": "Quitar",
+      "addMember": "Agregar persona"
+    },
+    "saved": "Regla guardada",
+    "delete": "Eliminar",
+    "save": "Guardar",
+    "saveDraft": "Guardar borrador",
+    "paused": "Regla pausada",
+    "pause": "Pausar",
+    "activate": "Activar",
+    "erroredBanner": "La regla se detuvo: {reason}. Revisa el historial de ejecuciones y vuelve a activarla.",
+    "newVersionHint": "Al guardar se crea la versión {version}. Lo que ya está en curso termina con la versión anterior.",
+    "sections": {
+      "general": "Regla",
+      "when": "Cuando",
+      "if": "Si",
+      "then": "Entonces",
+      "options": "Opciones",
+      "test": "Probar"
+    },
+    "name": "Nombre",
+    "entity": "Registro",
+    "entityFixed": "No se puede cambiar en una regla guardada.",
+    "conditionsHint": "Sin condiciones, actúa sobre todos los registros. Cada condición admite alternativas (\"o\").",
+    "applyToExisting": "Aplicar también a los registros que hoy cumplen las condiciones",
+    "applyToExistingHint": "Al activarla. Hasta {limit} registros.",
+    "maxRunsPerDay": "Máximo por registro y día",
+    "maxRunsPerDayHint": "Evita que una regla actúe una y otra vez sobre el mismo registro.",
+    "seeRuns": "Ver ejecuciones",
+    "versionLabel": "Versión {version}",
+    "deleteTitle": "¿Eliminar la regla {name}?",
+    "deleteDescription": "Deja de actuar. Su historial de ejecuciones se conserva.",
+    "deleted": "Regla eliminada",
+    "activateTitle": "¿Activar {name}?",
+    "impactLoading": "Calculando a cuántos registros alcanza…",
+    "impactOverLimit": "Hoy {count, plural, one {# registro cumple} other {# registros cumplen}} las condiciones: supera el máximo de {limit} para aplicar a existentes. Ajusta las condiciones o desmarca la opción.",
+    "impactExisting": "Se aplicará ahora a {count, plural, =0 {ningún registro} one {# registro} other {# registros}} que cumplen las condiciones, y desde ahora a los que lo hagan.",
+    "impactFuture": "Actuará desde ahora. Hoy {count, plural, =0 {ningún registro cumple} one {# registro cumple} other {# registros cumplen}} las condiciones.",
+    "activated": "Regla activada",
+    "fields": {
+      "sourceId": "Origen",
+      "tagIds": "Etiquetas",
+      "city": "Ciudad",
+      "countryCode": "País",
+      "companyName": "Empresa",
+      "jobTitle": "Cargo",
+      "industryId": "Industria",
+      "segmentId": "Segmento",
+      "sizeId": "Tamaño",
+      "amount": "Importe",
+      "expectedCloseDate": "Cierre previsto",
+      "dealType": "Tipo de negocio",
+      "partyId": "Cliente",
+      "recurringAmount": "Importe recurrente",
+      "renewalMode": "Modo de renovación",
+      "renewalNoticeDays": "Días de aviso de renovación",
+      "productId": "Producto",
+      "createdAt": "Fecha de alta",
+      "statusChangedAt": "Último cambio de estado",
+      "nextActivityAt": "Próxima actividad",
+      "lastInteractionAt": "Última interacción",
+      "stageEnteredAt": "Entrada en la etapa",
+      "endDate": "Fin del período",
+      "statusId": "Estado",
+      "stageId": "Etapa",
+      "status": "Estado",
+      "ownerId": "Responsable"
+    },
+    "opportunityStatus": {
+      "open": "Abierta",
+      "won": "Ganada",
+      "lost": "Perdida"
+    },
+    "relationshipStatus": {
+      "contact": "Contacto",
+      "prospect": "Prospecto",
+      "customer": "Cliente",
+      "former_customer": "Ex cliente"
+    },
+    "serviceStatus": {
+      "active": "Activo",
+      "expiring": "Por vencer",
+      "expired": "Vencido",
+      "not_renewed": "No renovado",
+      "cancelled": "Cancelado"
+    },
+    "renewalMode": {
+      "manual": "Manual",
+      "automatic_informative": "Automática con aviso"
+    },
+    "trigger": "Disparador",
+    "field": "Campo",
+    "toStatus": "Al estado",
+    "anyIfEmpty": "Vacío: cualquiera.",
+    "toStage": "A la etapa",
+    "proposalEvent": "Qué pasa",
+    "proposalEvents": {
+      "sent": "Se envía",
+      "accepted": "Se acepta",
+      "declined": "Se rechaza"
+    },
+    "dateField": "Fecha",
+    "days": "Días",
+    "when": "Cuándo",
+    "before": "antes",
+    "after": "después",
+    "frequency": "Frecuencia",
+    "daily": "Todos los días",
+    "weekly": "Una vez por semana",
+    "weekday": "Día",
+    "weekdays": {
+      "1": "Lunes",
+      "2": "Martes",
+      "3": "Miércoles",
+      "4": "Jueves",
+      "5": "Viernes",
+      "6": "Sábado",
+      "7": "Domingo"
+    },
+    "hour": "Hora",
+    "timedHint": "Se revisa cada 10 minutos en la zona horaria de la organización, una vez por registro y día.",
+    "noConditions": "Sin condiciones",
+    "actionN": "Acción {n}",
+    "moveUp": "Subir",
+    "moveDown": "Bajar",
+    "removeAction": "Quitar acción",
+    "addAction": "Agregar acción",
+    "delay": "Esperar",
+    "delayUnit": "Unidad",
+    "minutes": "minutos",
+    "hours": "horas",
+    "daysUnit": "días",
+    "taskSubject": "Asunto de la tarea",
+    "dueInDays": "Vence en (días)",
+    "priority": "Prioridad",
+    "priorities": {
+      "low": "Baja",
+      "normal": "Normal",
+      "high": "Alta"
+    },
+    "assignee": "Para",
+    "recordOwner": "El responsable del registro",
+    "specificMember": "Una persona",
+    "member": "Persona",
+    "assignMode": "Asignar a",
+    "assignModes": {
+      "pool": "Un grupo de reparto",
+      "member": "Una persona",
+      "customer_owner": "El responsable del cliente"
+    },
+    "pool": "Grupo",
+    "noPools": "Crea un grupo en \"Reparto de leads\".",
+    "choose": "Elegir…",
+    "value": "Valor",
+    "tag": "Etiqueta",
+    "notifyTo": "Avisar a",
+    "roleMembers": "Quienes tienen un rol",
+    "role": "Rol",
+    "message": "Mensaje",
+    "emailTemplate": "Plantilla",
+    "sendEmailHint": "Sale a nombre del responsable del registro, al correo principal del contacto. No se envía a quien pidió no recibir correos.",
+    "sequence": "Secuencia",
+    "startRenewalHint": "Crea la oportunidad de renovación del período que vence, como el botón \"Iniciar renovación\".",
+    "dealTypes": {
+      "new_business": "Negocio nuevo",
+      "renewal": "Renovación",
+      "upsell": "Ampliación",
+      "cross_sell": "Venta cruzada"
+    },
+    "testHint": "Elige un registro para ver qué haría la regla. No se ejecuta nada.",
+    "testRecord": "Registro",
+    "test": "Probar",
+    "testMet": "{name} cumple las condiciones.",
+    "testNotMet": "{name} no cumple las condiciones: la regla no actuaría.",
+    "conditionMet": "Condición {n}: se cumple",
+    "conditionNotMet": "Condición {n}: no se cumple",
+    "effects": {
+      "create_task": "Crearía la tarea \"{subject}\" para {assignee}, con vencimiento en {dueInDays} días",
+      "assign_owner": "Asignaría a {member}",
+      "set_field": "Cambiaría {field} a \"{value}\"",
+      "add_tag": "Agregaría la etiqueta {tag}",
+      "remove_tag": "Quitaría la etiqueta {tag}",
+      "notify": "Avisaría a {to}: \"{message}\"",
+      "send_email": "Enviaría la plantilla {template} a {to} a nombre de {sender}",
+      "enroll_sequence": "Inscribiría en la secuencia {sequence}",
+      "unenroll_sequence": "Sacaría de la secuencia {sequence}",
+      "start_renewal": "Iniciaría la renovación"
+    },
+    "searchRecord": {
+      "lead": "Buscar un lead",
+      "party": "Buscar un cliente",
+      "opportunity": "Buscar una oportunidad",
+      "service": "Buscar un servicio"
+    },
+    "sequences": {
+      "title": "Secuencias",
+      "new": "Nueva secuencia",
+      "delete": "Eliminar",
+      "save": "Guardar",
+      "pause": "Pausar",
+      "activate": "Activar",
+      "saved": "Secuencia guardada",
+      "stats": "{active} en curso · {completed} completadas · {replied} respondieron · {converted} se convirtieron",
+      "general": "Secuencia",
+      "name": "Nombre",
+      "entity": "Para",
+      "entities": {
+        "lead": "Leads",
+        "person": "Personas",
+        "opportunity": "Oportunidades"
+      },
+      "steps": "Pasos",
+      "stepN": "Paso {n}",
+      "stepTypes": {
+        "send_email": "Enviar correo",
+        "create_task": "Crear tarea",
+        "notify": "Avisar al responsable"
+      },
+      "waitFirst": "Días hasta el primero",
+      "wait": "Días después",
+      "businessDays": "Días hábiles (lunes a viernes)",
+      "moveUp": "Subir",
+      "moveDown": "Bajar",
+      "removeStep": "Quitar paso",
+      "template": "Plantilla",
+      "emailHint": "Sale a nombre del responsable del registro.",
+      "choose": "Elegir…",
+      "taskSubject": "Asunto de la tarea",
+      "message": "Mensaje",
+      "addStep": "Agregar paso",
+      "exit": "Sale de la secuencia cuando",
+      "exits": {
+        "replied": "Responde un correo",
+        "stage_changed": "La oportunidad cambia de etapa",
+        "converted": "El lead se convierte"
+      },
+      "window": "Ventana de envío",
+      "weekdays": {
+        "1": "Lu",
+        "2": "Ma",
+        "3": "Mi",
+        "4": "Ju",
+        "5": "Vi",
+        "6": "Sá",
+        "7": "Do"
+      },
+      "from": "Desde",
+      "to": "Hasta",
+      "windowHint": "Los pasos se ejecutan dentro de esta ventana, en la zona horaria de la organización. Los feriados no se tienen en cuenta.",
+      "deleteTitle": "¿Eliminar la secuencia {name}?",
+      "deleteDescription": "Quienes están en curso salen de la secuencia. Sólo se puede eliminar si ninguna regla la usa.",
+      "deleted": "Secuencia eliminada"
+    },
+    "enrollments": {
+      "title": "Secuencias",
+      "enroll": "Inscribir",
+      "none": "No está en ninguna secuencia.",
+      "statuses": {
+        "active": "En curso",
+        "paused": "Pausada",
+        "completed": "Completada",
+        "exited": "Salió"
+      },
+      "progress": "Paso {step} de {total}",
+      "next": "próximo: {at}",
+      "exitReasons": {
+        "replied": "Salió al responder",
+        "stage_changed": "Salió al cambiar de etapa",
+        "converted": "Salió al convertirse",
+        "manual": "La sacaron a mano",
+        "rule": "La sacó una regla",
+        "error": "Salió por un error",
+        "record_gone": "El registro ya no existe",
+        "sequence_deleted": "Se eliminó la secuencia"
+      },
+      "completed": "Completó todos los pasos",
+      "exited": "Salió de la secuencia",
+      "exit": "Sacar de la secuencia",
+      "enrollTitle": "Inscribir en una secuencia",
+      "cancel": "Cancelar",
+      "enrolled": "Inscripción hecha",
+      "sequence": "Secuencia",
+      "noActive": "No hay secuencias activas para este tipo de registro.",
+      "choose": "Elegir…",
+      "option": "{name} ({steps, plural, one {# paso} other {# pasos}})"
+    }
+  },
+  "goals": {
+    "title": "Objetivos",
+    "subtitle": "Metas individuales y de equipo por período, con su avance, lo esperado a la fecha y la proyección al cierre.",
+    "new": "Nuevo objetivo",
+    "edit": "Editar objetivo",
+    "delete": "Eliminar",
+    "back": "Volver a Objetivos",
+    "saved": "Objetivo guardado",
+    "deleted": "Objetivo eliminado",
+    "deleteTitle": "¿Eliminar el objetivo?",
+    "deleteHint": "Deja de verse en Objetivos, Inicio y el pronóstico. Si era recurrente, no se crean más períodos.",
+    "window": "Período",
+    "windows": {
+      "this_month": "Este mes",
+      "this_quarter": "Este trimestre",
+      "this_year": "Este año"
+    },
+    "empty": "No hay objetivos en este período",
+    "emptyHint": "Crea un objetivo para seguir el avance contra la meta.",
+    "scope": {
+      "own": "Ves tus objetivos.",
+      "team": "Ves los objetivos de tus equipos y de sus miembros.",
+      "org": "Ves todos los objetivos de la organización."
+    },
+    "columns": {
+      "goal": "Objetivo",
+      "assignee": "Asignado",
+      "target": "Meta",
+      "progress": "Avance",
+      "projection": "Proyección",
+      "status": "Estado"
+    },
+    "actualOf": "{actual} de lo esperado {expected}",
+    "legend": "La marca en la barra es lo esperado a la fecha, en línea recta desde el inicio del período. En camino: el avance llega al 90 % de lo esperado. La proyección de importe ganado es el pronóstico ponderado; la de cantidades, el ritmo actual hasta el fin del período.",
+    "progressLabel": "Avance {progress} %, esperado {expected} %",
+    "periodRange": "{from} – {to}",
+    "recurring": "recurrente",
+    "status": {
+      "achieved": "Alcanzado",
+      "on_track": "En camino",
+      "at_risk": "En riesgo",
+      "upcoming": "Por empezar",
+      "unknown": "Sin dato"
+    },
+    "metrics": {
+      "won_amount": "Importe ganado",
+      "won_count": "Oportunidades ganadas",
+      "new_opportunities": "Nuevas oportunidades",
+      "leads_converted": "Leads convertidos",
+      "activities_completed": "Actividades completadas",
+      "renewals_amount": "Importe renovado"
+    },
+    "attribution": {
+      "record_team": "Por equipo del registro",
+      "members": "Por miembros del equipo"
+    },
+    "attributionHints": {
+      "record_team": "Cuenta lo que tiene el equipo en el registro (en los cierres, el equipo al cerrar).",
+      "members": "Suma lo de cada miembro actual del equipo, sin importar el equipo del registro."
+    },
+    "periods": {
+      "month": "Mes",
+      "quarter": "Trimestre",
+      "year": "Año",
+      "custom": "Personalizado"
+    },
+    "assignees": {
+      "member": "Personas",
+      "team": "Equipo"
+    },
+    "fields": {
+      "name": "Nombre",
+      "metric": "Métrica",
+      "period": "Período",
+      "periodOf": "Período que contiene",
+      "from": "Desde",
+      "to": "Hasta",
+      "assignee": "Asignación",
+      "addMember": "Agregar persona",
+      "ownTarget": "Meta propia",
+      "sameTarget": "Meta común",
+      "target": "Meta",
+      "currency": "Moneda",
+      "attribution": "Cómo se cuenta",
+      "activityType": "Tipo de actividad",
+      "recurring": "Repetir en los períodos siguientes",
+      "remove": "Quitar"
+    },
+    "currencyHint": "Vacío: la moneda base. Otra moneda se convierte con la tasa del inicio del período.",
+    "allDealTypes": "Todos los tipos",
+    "allActivityTypes": "Todos los tipos",
+    "activityTypes": {
+      "call": "Llamadas",
+      "meeting": "Reuniones",
+      "email": "Correos",
+      "task": "Tareas"
+    },
+    "editHint": "La métrica, el período y la asignación no se cambian: crea otro objetivo.",
+    "series": {
+      "actual": "Avance",
+      "expected": "Esperado"
+    },
+    "evolution": "Evolución",
+    "contribution": "Aporte por miembro",
+    "others": "Responsables fuera del equipo",
+    "inactive": "sin acceso",
+    "records": "Oportunidades que suman",
+    "truncated": "Se muestran las primeras 500.",
+    "noRate": "No hay tasa de cambio al inicio del período para la moneda de la meta: no se puede calcular el avance.",
+    "excluded": "{count, plural, one {# registro sin importe o sin tasa quedó fuera} other {# registros sin importe o sin tasa quedaron fuera}}.",
+    "openList": "Ver en el listado"
+  },
+  "comments": {
+    "empty": "Todavía no hay comentarios",
+    "emptyBody": "Conversa con tu equipo sobre este registro. Escribe @ para mencionar a alguien.",
+    "more": "Ver más comentarios",
+    "new": "Nuevo comentario",
+    "reply": "Respuesta",
+    "placeholder": "Escribe un comentario. Con @ mencionas a alguien.",
+    "cancel": "Cancelar",
+    "send": "Comentar",
+    "sendReply": "Responder",
+    "replyAction": "Responder",
+    "unnotified": "{names} no ve este registro y no recibió aviso.",
+    "edited": "editado",
+    "actions": "Acciones del comentario",
+    "edit": "Editar comentario",
+    "deleted": "Comentario eliminado",
+    "cannotSee": "No ve este registro: no recibirá aviso"
+  },
+  "documents": {
+    "view": "Qué documentos mostrar",
+    "own": "De este registro",
+    "all": "Todos los documentos",
+    "empty": "No hay documentos relacionados que puedas ver",
+    "truncated": "Se muestran los 500 más recientes.",
+    "kinds": {
+      "file": "Archivo",
+      "proposal_pdf": "PDF de propuesta",
+      "email_attachment": "Adjunto de correo"
+    }
+  },
+  "whatsapp": {
+    "title": "Conversaciones de WhatsApp",
+    "filterLabel": "Mostrar",
+    "search": "Buscar por nombre o teléfono",
+    "filters": {
+      "all": "Todas",
+      "mine": "Mías",
+      "unlinked": "Sin vincular"
+    },
+    "columns": {
+      "contact": "Contacto",
+      "last": "Último mensaje",
+      "linked": "Vínculo",
+      "number": "Número",
+      "owner": "Responsable",
+      "lastMessageAt": "Actividad"
+    },
+    "empty": {
+      "title": "Todavía no hay conversaciones",
+      "hint": "Los mensajes que lleguen a los números de la organización aparecen acá. También puedes iniciar una desde la ficha de un cliente, lead u oportunidad.",
+      "filtered": "No hay conversaciones con estos filtros"
+    },
+    "unread": "{count, plural, one {# nuevo} other {# nuevos}}",
+    "unlinked": "Sin vincular",
+    "via": "Por {number}",
+    "ownerIs": "A cargo de {name}",
+    "editLinks": "Vincular",
+    "editLinksHint": "Elige en qué fichas aparece esta conversación.",
+    "linksSaved": "Vínculos guardados",
+    "unlinkedHint": "Este teléfono no coincide con ningún cliente ni lead. Vincula la conversación a un registro o crea un lead.",
+    "createLead": "Crear lead",
+    "noMessages": "Todavía no hay mensajes.",
+    "messages": "Mensajes",
+    "templateSent": "Plantilla {name}",
+    "types": {
+      "text": "Mensaje",
+      "image": "Imagen",
+      "document": "Documento",
+      "audio": "Audio (no se guarda en el CRM)",
+      "video": "Video (no se guarda en el CRM)",
+      "sticker": "Sticker",
+      "location": "Ubicación",
+      "other": "Mensaje de un tipo que el CRM no muestra"
+    },
+    "scan": {
+      "uploading": "Subiendo",
+      "pending": "En análisis",
+      "clean": "Analizado",
+      "infected": "Bloqueado por seguridad",
+      "failed": "No se pudo analizar"
+    },
+    "media": {
+      "media_too_large": "El archivo supera 16 MB y no se guardó.",
+      "media_unsupported": "Tipo de archivo no admitido: no se guardó.",
+      "media_unavailable": "El archivo ya no estaba disponible en WhatsApp."
+    },
+    "status": {
+      "queued": "En cola",
+      "sent": "Enviado",
+      "delivered": "Entregado",
+      "read": "Leído",
+      "failed": "No se entregó"
+    },
+    "failure": {
+      "number_disabled": "El número de la organización está desactivado.",
+      "provider_unreachable": "No se pudo contactar a WhatsApp."
+    },
+    "consent": {
+      "granted": "Con consentimiento",
+      "optedOut": "Dado de baja",
+      "none": "Sin consentimiento",
+      "grantedDetail": "Registrado el {when} ({source}).",
+      "revokedDetail": "Se dio de baja el {when}. No se le puede escribir con plantilla.",
+      "noneDetail": "Para escribirle con plantilla fuera de las 24 h hace falta registrar su consentimiento.",
+      "record": "Registrar consentimiento",
+      "revoke": "Dar de baja",
+      "revoked": "Baja registrada",
+      "recorded": "Consentimiento registrado",
+      "recordTitle": "Registrar consentimiento",
+      "recordHint": "Indica cómo aceptó el contacto recibir mensajes de WhatsApp. Queda en la auditoría con la fecha y quién lo registró.",
+      "source": "Cómo lo dio",
+      "note": "Nota (opcional)",
+      "sources": {
+        "form": "Formulario",
+        "verbal": "De palabra",
+        "written": "Por escrito",
+        "other": "Otro"
+      }
+    },
+    "composer": {
+      "message": "Mensaje",
+      "send": "Enviar",
+      "useTemplate": "Usar una plantilla",
+      "windowOpen": "Puedes escribir libremente hasta {until} (24 h desde su último mensaje).",
+      "windowClosed": "Pasaron más de 24 h desde su último mensaje: sólo se puede escribir con una plantilla aprobada.",
+      "needsConsent": "Pasaron más de 24 h desde su último mensaje (o nunca escribió). Para enviar una plantilla, primero registra su consentimiento.",
+      "optedOut": "El contacto se dio de baja. Sólo se le puede responder si vuelve a escribir.",
+      "templateTitle": "Enviar una plantilla",
+      "templateHint": "Las plantillas se crean y aprueban en Meta. Completa los datos variables.",
+      "template": "Plantilla",
+      "chooseTemplate": "Elige una plantilla",
+      "param": "Dato {n}",
+      "noTemplates": "Este número no tiene plantillas aprobadas. Un administrador puede sincronizarlas en Configuración → Comunicación."
+    },
+    "start": {
+      "title": "Escribir por WhatsApp",
+      "hint": "Se abre la conversación con ese teléfono (o la que ya existe).",
+      "open": "Abrir conversación",
+      "from": "Desde el número",
+      "to": "Teléfono",
+      "toHint": "Con código de país, por ejemplo +54 9 11 5555 1234.",
+      "noNumbers": "La organización todavía no tiene números de WhatsApp activos."
     }
   }
 }

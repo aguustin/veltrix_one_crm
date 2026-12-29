@@ -113,7 +113,7 @@ export class FilesService implements OnModuleInit {
       const files = await tx.file.findMany({
         where: {
           AND: [
-            this.visible(can),
+            this.visible(ctx),
             {
               deletedAt: null,
               scanStatus: { not: 'uploading' },
@@ -252,9 +252,17 @@ export class FilesService implements OnModuleInit {
   }
 
   // ── Compartido con la línea de tiempo ────────────────────────
-  /** Los restringidos exigen además poder editar el registro (docs/arquitectura.md §9.3). */
-  visible(can: LinkAccess): Prisma.FileWhereInput {
-    return can.edit ? {} : { visibility: 'normal' };
+  /** Los restringidos: quien los subió o quien tiene `files.restricted` (docs/arquitectura.md §9.3). */
+  visible(ctx: AccessContext): Prisma.FileWhereInput {
+    const rule = this.access.restrictedFiles(ctx);
+    return 'all' in rule ? {} : { OR: [{ visibility: 'normal' }, { uploadedBy: rule.uploadedBy }] };
+  }
+
+  /** Lo mismo para un archivo ya cargado. */
+  canSee(ctx: AccessContext, file: Pick<File, 'visibility' | 'uploadedBy'>): boolean {
+    if (file.visibility === 'normal') return true;
+    const rule = this.access.restrictedFiles(ctx);
+    return 'all' in rule || file.uploadedBy === rule.uploadedBy;
   }
 
   async toDto(tx: Tx, ctx: AccessContext, files: File[], can: LinkAccess): Promise<FileDto[]> {
@@ -399,7 +407,7 @@ export class FilesService implements OnModuleInit {
     if (!row) throw new AppError(ErrorCode.notFound);
     const { links, ...file } = row;
     const { visible, can } = await this.access.ofLinks(tx, ctx, links);
-    if (visible.length === 0 || (file.visibility === 'restricted' && !can.edit)) {
+    if (visible.length === 0 || !this.canSee(ctx, file)) {
       throw new AppError(ErrorCode.notFound);
     }
     return { file, refs: linkRefs(links), can };

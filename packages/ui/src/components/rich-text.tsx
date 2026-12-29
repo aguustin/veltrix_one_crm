@@ -5,6 +5,7 @@ import { Document } from '@tiptap/extension-document';
 import { HardBreak } from '@tiptap/extension-hard-break';
 import { Italic } from '@tiptap/extension-italic';
 import { Link } from '@tiptap/extension-link';
+import { Mention } from '@tiptap/extension-mention';
 import { BulletList, ListItem, ListKeymap, OrderedList } from '@tiptap/extension-list';
 import { Paragraph } from '@tiptap/extension-paragraph';
 import { Text } from '@tiptap/extension-text';
@@ -18,7 +19,7 @@ import {
   ListOrderedIcon,
   type LucideIcon,
 } from 'lucide-react';
-import { Fragment, useState, type ReactNode } from 'react';
+import { Fragment, useRef, useState, type ReactNode } from 'react';
 import { cn } from '../cn';
 import { useUiLabels } from '../provider';
 import { Button, IconButton } from './button';
@@ -38,6 +39,21 @@ const bodyClass = cn(
   '[&_ul]:my-1 [&_ul]:list-disc [&_ul]:pl-5 [&_a]:text-accent-ink [&_a]:underline',
 );
 const SAFE_LINK = /^(https?:\/\/|mailto:|tel:)/i;
+const mentionClass = 'bg-accent-subtle text-accent-ink rounded-sm px-0.5 font-medium';
+
+/** E13: persona que se puede mencionar con «@». `note`: aclaración (p. ej. que no ve el registro). */
+export interface MentionOption {
+  id: string;
+  label: string;
+  note?: string;
+}
+
+interface Suggest {
+  items: MentionOption[];
+  index: number;
+  rect: DOMRect | null;
+  pick: (item: MentionOption) => void;
+}
 
 /** Completa el protocolo de lo que escribe una persona. null si no es un enlace admitido. */
 const toHref = (value: string): string | null => {
@@ -58,6 +74,7 @@ export function RichTextEditor({
   autoFocus,
   onChange,
   onSubmit,
+  mentions,
 }: {
   label: string;
   placeholder?: string;
@@ -66,9 +83,27 @@ export function RichTextEditor({
   onChange: (doc: RichTextDoc, isEmpty: boolean) => void;
   /** Ctrl/⌘ Enter. */
   onSubmit?: () => void;
+  /** E13: con «@» se buscan personas para mencionar. */
+  mentions?: ((query: string) => Promise<MentionOption[]>) | undefined;
 }) {
   const labels = useUiLabels();
   const [link, setLink] = useState<string | null>(null);
+  const [suggest, setSuggest] = useState<Suggest | null>(null);
+  const suggestRef = useRef<Suggest | null>(null);
+  suggestRef.current = suggest;
+  const searchRef = useRef(mentions);
+  searchRef.current = mentions;
+  const show = (props: {
+    items: MentionOption[];
+    clientRect?: (() => DOMRect | null) | null;
+    command: (attrs: { id: string; label: string }) => void;
+  }) =>
+    setSuggest({
+      items: props.items,
+      index: 0,
+      rect: props.clientRect?.() ?? null,
+      pick: (item) => props.command({ id: item.id, label: item.label }),
+    });
   const editor = useEditor({
     immediatelyRender: false,
     autofocus: autoFocus ? 'end' : false,
@@ -87,6 +122,43 @@ export function RichTextEditor({
       UndoRedo,
       Link.configure({ openOnClick: false, isAllowedUri: (url) => SAFE_LINK.test(url ?? '') }),
       Placeholder.configure({ placeholder: placeholder ?? '' }),
+      ...(mentions
+        ? [
+            Mention.configure({
+              HTMLAttributes: { class: mentionClass },
+              renderText: ({ node }) => `@${String(node.attrs.label ?? '')}`,
+              suggestion: {
+                char: '@',
+                items: async ({ query }) => (await searchRef.current?.(query)) ?? [],
+                render: () => ({
+                  onStart: (p) => show(p as Parameters<typeof show>[0]),
+                  onUpdate: (p) => show(p as Parameters<typeof show>[0]),
+                  onExit: () => setSuggest(null),
+                  onKeyDown: ({ event }) => {
+                    const current = suggestRef.current;
+                    if (!current || current.items.length === 0) return false;
+                    const n = current.items.length;
+                    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                      const step = event.key === 'ArrowDown' ? 1 : n - 1;
+                      setSuggest({ ...current, index: (current.index + step) % n });
+                      return true;
+                    }
+                    if (event.key === 'Enter' || event.key === 'Tab') {
+                      const item = current.items[current.index];
+                      if (item) current.pick(item);
+                      return true;
+                    }
+                    if (event.key === 'Escape') {
+                      setSuggest(null);
+                      return true;
+                    }
+                    return false;
+                  },
+                }),
+              },
+            }),
+          ]
+        : []),
     ],
     editorProps: {
       attributes: {
@@ -189,6 +261,33 @@ export function RichTextEditor({
         </div>
       ) : null}
       <EditorContent editor={editor} />
+      {suggest && suggest.items.length > 0 && suggest.rect ? (
+        <ul
+          role="listbox"
+          aria-label={labels.mention}
+          className="border-line-strong bg-raised shadow-menu fixed z-50 max-h-60 min-w-56 overflow-auto rounded-md border p-1"
+          style={{ top: suggest.rect.bottom + 4, left: suggest.rect.left }}
+        >
+          {suggest.items.map((item, i) => (
+            <li
+              key={item.id}
+              role="option"
+              aria-selected={i === suggest.index}
+              className={cn(
+                'flex cursor-default flex-col rounded-sm px-2 py-1 text-sm',
+                i === suggest.index && 'bg-raised-hover',
+              )}
+              onMouseDown={(e) => {
+                e.preventDefault();
+                suggest.pick(item);
+              }}
+            >
+              <span>{item.label}</span>
+              {item.note ? <span className="text-ink-3 text-xs">{item.note}</span> : null}
+            </li>
+          ))}
+        </ul>
+      ) : null}
     </div>
   );
 }
@@ -218,6 +317,8 @@ function renderNode(node: RichTextDoc): ReactNode {
       }, node.text);
     case 'hardBreak':
       return <br />;
+    case 'mention':
+      return <span className={mentionClass}>{`@${String(node.attrs?.label ?? '')}`}</span>;
     case 'paragraph':
       return <p>{node.content?.length ? renderAll(node.content) : <br />}</p>;
     case 'bulletList':

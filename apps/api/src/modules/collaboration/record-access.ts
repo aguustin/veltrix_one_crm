@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { Tx } from '../../core/db/prisma.service';
-import type { AccessContext } from '../access/access.service';
+import { AccessService, type AccessContext } from '../access/access.service';
 import { PartyAccess } from '../customers/party-access';
 import { LeadAccess } from '../leads/lead-access';
 import { OpportunityAccess } from '../sales/opportunity-access';
@@ -16,6 +16,7 @@ export interface LinkAccess {
 @Injectable()
 export class RecordAccessResolver {
   constructor(
+    private readonly accessService: AccessService,
     private readonly parties: PartyAccess,
     private readonly leads: LeadAccess,
     private readonly opportunities: OpportunityAccess,
@@ -23,6 +24,16 @@ export class RecordAccessResolver {
 
   current(): AccessContext {
     return this.parties.current();
+  }
+
+  /**
+   * Documentos restringidos (E13, decidido el 2026-12-28): además de ver el registro, los ve quien
+   * los subió y quien tiene el permiso especial `files.restricted`.
+   */
+  restrictedFiles(ctx: AccessContext): { all: true } | { uploadedBy: string } {
+    return this.accessService.has(ctx, 'files.restricted')
+      ? { all: true }
+      : { uploadedBy: ctx.memberId };
   }
 
   /** Filtro de clientes visibles (registros relacionados de la línea de tiempo). */

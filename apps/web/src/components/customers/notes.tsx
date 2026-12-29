@@ -19,6 +19,7 @@ import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { api } from '@/lib/client-api';
 import { recordKey, recordPath, type RecordTarget } from '@/lib/records';
+import { useMentionSearch } from '@/lib/mentions';
 import { useErrors } from '@/lib/use-errors';
 import { Member, When } from './bits';
 
@@ -43,6 +44,7 @@ export function NoteComposer({ record, onSaved }: { record: Target; onSaved?: ()
   const [round, setRound] = useState(0);
   const [body, setBody] = useState<RichTextNode | null>(null);
   const [isPrivate, setPrivate] = useState(false);
+  const mentions = useMentionSearch(record.type, record.id);
   const create = useMutation({
     mutationFn: () =>
       api<NoteDto>(`${recordPath(record)}/notes`, {
@@ -68,6 +70,7 @@ export function NoteComposer({ record, onSaved }: { record: Target; onSaved?: ()
         placeholder={t('placeholder')}
         onChange={(doc, isEmpty) => setBody(isEmpty ? null : doc)}
         onSubmit={submit}
+        mentions={isPrivate ? undefined : mentions}
       />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <label className="flex items-center gap-2 text-sm">

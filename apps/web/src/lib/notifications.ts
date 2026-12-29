@@ -46,8 +46,35 @@ export function useMarkNotification() {
   });
 }
 
+/** E13: posponer hasta una fecha; null lo devuelve a la bandeja. */
+export function useSnoozeNotification() {
+  const client = useQueryClient();
+  const { showError } = useErrors();
+  return useMutation({
+    mutationFn: ({ id, until }: { id: string; until: string | null }) =>
+      api(`notifications/${id}/snooze`, { method: 'PUT', body: { until } }),
+    onError: showError,
+    onSettled: () => client.invalidateQueries({ queryKey: ['notifications'] }),
+  });
+}
+
 /** Adónde lleva un aviso. Los que reúnen varios hechos, al listado. */
 export function notificationHref(n: NotificationDto): string | null {
+  // Los correos se agrupan por hilo: siempre llevan al hilo.
+  if (n.subject?.kind === 'email') return `/communication?thread=${n.subject.id}`;
+  if (n.subject?.kind === 'security') {
+    if (n.type === 'webhook_disabled') return '/settings/integrations';
+    if (n.type === 'whatsapp_received') {
+      const id = n.params.conversationId;
+      return typeof id === 'string' && n.count <= 1
+        ? `/communication?tab=whatsapp&wa=${id}`
+        : '/communication?tab=whatsapp';
+    }
+    return n.type === 'mailbox_disconnected' ? '/settings/me' : '/settings/audit';
+  }
+  if (n.subject?.kind === 'automation') {
+    return n.count > 1 ? '/automations' : `/automations/rules/${n.subject.id}`;
+  }
   if (n.count > 1)
     return n.type === 'record_assigned'
       ? '/customers'
@@ -105,10 +132,27 @@ export function useNotificationText() {
                     ? subject.filename
                     : subject.kind === 'service'
                       ? `${subject.name} · ${subject.customer.name}`
-                      : subject.title,
+                      : subject.kind === 'email'
+                        ? subject.subject
+                        : subject.kind === 'automation'
+                          ? subject.name
+                          : subject.kind === 'security'
+                            ? (subject.member?.name ?? t('system'))
+                            : subject.title,
         count: n.count,
+        // Automatizaciones (E11): el texto del aviso y por qué se detuvo una regla.
+        message: typeof n.params.message === 'string' ? n.params.message : '',
+        reason: typeof n.params.reason === 'string' ? n.params.reason : 'other',
+        // Correos (E10): quién respondió.
+        from: typeof n.params.from === 'string' ? n.params.from : '',
         // Renovaciones (E9): vencimiento o fin del nuevo período.
         date: day(n.params.dueDate ?? n.params.endDate),
+        // Alertas de seguridad (E13): ventana del umbral.
+        minutes: typeof n.params.minutes === 'number' ? n.params.minutes : 0,
+        times: typeof n.params.times === 'number' ? n.params.times : 0,
+        // Webhooks (E14): fallas seguidas que lo desactivaron.
+        failures: typeof n.params.failures === 'number' ? n.params.failures : 0,
+        source: typeof n.params.source === 'string' ? n.params.source : 'other',
       });
     },
     [t, day],

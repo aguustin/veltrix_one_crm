@@ -80,7 +80,10 @@ const EnvShape = z.object({
    * Remitente de los correos comerciales (D29): sale con el nombre del usuario y esta dirección. El
    * dominio verificado de cada organización depende del proveedor (D28).
    */
-  MAIL_COMMERCIAL_FROM: z.string().email().default('crm@localhost'),
+  MAIL_COMMERCIAL_FROM: z
+    .string()
+    .regex(/^[^\s@<>]+@[^\s@<>]+$/)
+    .default('crm@localhost'),
   /** Dominio de las direcciones de respuesta y BCC (D30). Lo recibe el proveedor y lo reenvía. */
   MAIL_INBOUND_DOMAIN: z.string().min(3).default('inbound.localhost'),
   /** Secreto que debe enviar quien entrega el correo recibido (cabecera `x-crm-inbound-secret`). */
@@ -96,9 +99,62 @@ const EnvShape = z.object({
    */
   PDF_CHROMIUM_PATH: z.string().min(1).optional(),
 
+  /**
+   * E13 (D09 P2): proveedor de tasas automáticas. `none` = no hay (se cargan a mano). `dev` = tasas
+   * fijas de desarrollo; nunca en producción. El proveedor real queda como dependencia.
+   */
+  RATE_PROVIDER: z.enum(['none', 'dev']).default('none'),
+  /**
+   * E13: Web Push (VAPID). Sin las dos claves, el canal push no está disponible. Se generan con
+   * `npx web-push generate-vapid-keys`. Si la plataforma ofrece push común (DP08), se reemplaza.
+   */
+  VAPID_PUBLIC_KEY: z.string().min(1).optional(),
+  VAPID_PRIVATE_KEY: z.string().min(1).optional(),
+  VAPID_SUBJECT: z.string().min(1).default('mailto:crm@localhost'),
+
+  /**
+   * E14 (D24): endpoint de tokens de la plataforma para los clientes de API (C11). Sólo se muestra en
+   * Configuración y en OpenAPI; el CRM no emite tokens.
+   */
+  PUBLIC_API_TOKEN_URL: z.string().url().optional(),
+  /** E14: cifra los secretos de firma de los webhooks (AES-256-GCM). 32 bytes en base64. */
+  INTEGRATIONS_ENCRYPTION_KEY: z
+    .string()
+    .refine((v) => Buffer.from(v, 'base64').length === 32, { message: '32 bytes en base64' })
+    .default('ZGV2LWludGVncmF0aW9ucy1rZXktMzItYnl0ZXMhISE='),
+  /** E14: permite webhooks a direcciones privadas o locales (sólo desarrollo). */
+  WEBHOOK_ALLOW_PRIVATE_URLS: bool,
+
+  /**
+   * E15: buzones de Gmail y Outlook. `dev` simula los dos proveedores con Mailpit (sin OAuth real);
+   * `live` usa las apps OAuth del CRM. Un proveedor sin credenciales no se ofrece.
+   */
+  MAILBOX_ADAPTER: z.enum(['dev', 'live']).default('dev'),
+  MAILPIT_API_URL: z.string().url().default('http://localhost:8025'),
+  GOOGLE_OAUTH_CLIENT_ID: z.string().min(1).optional(),
+  GOOGLE_OAUTH_CLIENT_SECRET: z.string().min(1).optional(),
+  MICROSOFT_OAUTH_CLIENT_ID: z.string().min(1).optional(),
+  MICROSOFT_OAUTH_CLIENT_SECRET: z.string().min(1).optional(),
+  /** `common` admite cuentas personales y de cualquier organización de Microsoft 365. */
+  MICROSOFT_OAUTH_TENANT: z.string().min(1).default('common'),
+
+  /**
+   * E16 (D35): Cloud API de WhatsApp. En desarrollo apunta al simulador de tools/dev-platform; en
+   * producción, a https://graph.facebook.com/v21.0.
+   */
+  WHATSAPP_GRAPH_URL: z.string().url().default('http://localhost:4000/whatsapp/graph/v21.0'),
+  /** Secreto de la app de Meta: firma de los webhooks (X-Hub-Signature-256). */
+  WHATSAPP_APP_SECRET: z.string().min(16).default('dev-whatsapp-app-secret'),
+  /** Token que Meta envía al verificar la URL del webhook. */
+  WHATSAPP_VERIFY_TOKEN: z.string().min(8).default('dev-whatsapp-verify'),
+  /** Dirección pública de la API: la URL del webhook que se carga en Meta. */
+  API_PUBLIC_URL: z.string().url().default('http://localhost:3001'),
+
   /** Plazo de la papelera y para deshacer fusiones (D13). */
   TRASH_RETENTION_DAYS: z.coerce.number().int().min(1).max(365).default(30),
 });
+
+const DEV_INTEGRATIONS_KEY = 'ZGV2LWludGVncmF0aW9ucy1rZXktMzItYnl0ZXMhISE=';
 
 export const EnvSchema = EnvShape.superRefine((env, ctx) => {
   if (env.NODE_ENV !== 'production') return;
@@ -111,6 +167,18 @@ export const EnvSchema = EnvShape.superRefine((env, ctx) => {
     fail('MAIL_INBOUND_SECRET', 'credencial de desarrollo');
   if (env.MAIL_SIGNING_SECRET.startsWith('dev-'))
     fail('MAIL_SIGNING_SECRET', 'credencial de desarrollo');
+  if (env.RATE_PROVIDER === 'dev') fail('RATE_PROVIDER', 'tasas de desarrollo');
+  if (env.INTEGRATIONS_ENCRYPTION_KEY === DEV_INTEGRATIONS_KEY)
+    fail('INTEGRATIONS_ENCRYPTION_KEY', 'credencial de desarrollo');
+  if (env.WEBHOOK_ALLOW_PRIVATE_URLS)
+    fail('WEBHOOK_ALLOW_PRIVATE_URLS', 'no se permiten webhooks a direcciones privadas');
+  if (env.MAILBOX_ADAPTER === 'dev') fail('MAILBOX_ADAPTER', 'buzones simulados');
+  if (env.WHATSAPP_APP_SECRET.startsWith('dev-'))
+    fail('WHATSAPP_APP_SECRET', 'credencial de desarrollo');
+  if (env.WHATSAPP_VERIFY_TOKEN.startsWith('dev-'))
+    fail('WHATSAPP_VERIFY_TOKEN', 'credencial de desarrollo');
+  if (env.WHATSAPP_GRAPH_URL.includes('localhost'))
+    fail('WHATSAPP_GRAPH_URL', 'simulador de desarrollo');
 });
 
 export type Env = z.infer<typeof EnvSchema>;

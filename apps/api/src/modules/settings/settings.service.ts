@@ -2,6 +2,10 @@ import { Inject, Injectable } from '@nestjs/common';
 import {
   DomainEventType,
   ErrorCode,
+  SECURITY_ALERT_DEFAULTS,
+  SecurityAlertsSchema,
+  type BaseCurrencyChangeDto,
+  type BaseCurrencyPreview,
   type CategoryColor,
   type CreateListValue,
   type DeleteListValue,
@@ -12,6 +16,8 @@ import {
   type OrganizationSettings,
   type ReorderList,
   type UpdateListValue,
+  type SecurityAlerts,
+  type UpdateCurrencyPolicy,
   type UpdateOrganizationSettings,
   type UpsertRate,
 } from '@crm/contracts';
@@ -25,6 +31,7 @@ import { TenantDb } from '../../core/db/tenant-db';
 import { AppError } from '../../core/errors/app-error';
 import { Outbox } from '../../core/outbox/outbox';
 import { AuditService, diff } from '../audit/audit.service';
+import { CurrencyService } from './currency.service';
 
 type Fields = Record<string, unknown>;
 
@@ -51,6 +58,13 @@ const toRate = (r: ExchangeRate): ExchangeRateDto => ({
   source: r.source,
 });
 
+/** Umbrales guardados, completados con los valores iniciales. */
+export const securityAlertsOf = (s: { securityAlerts: unknown }): SecurityAlerts =>
+  SecurityAlertsSchema.safeParse({
+    ...SECURITY_ALERT_DEFAULTS,
+    ...((s.securityAlerts ?? {}) as object),
+  }).data ?? SECURITY_ALERT_DEFAULTS;
+
 /** Configuración de la organización: datos generales, listas, monedas y tasas manuales. */
 @Injectable()
 export class SettingsService {
@@ -59,6 +73,7 @@ export class SettingsService {
     private readonly audit: AuditService,
     private readonly outbox: Outbox,
     @Inject(CLOCK) private readonly clock: Clock,
+    private readonly currency: CurrencyService,
   ) {}
 
   // ── Organización ─────────────────────────────────────────────
@@ -324,6 +339,52 @@ export class SettingsService {
     });
   }
 
+  /** E13 (D09 P2): política de conversión y tasas automáticas. */
+  updateCurrencyPolicy(input: UpdateCurrencyPolicy): Promise<Currencies> {
+    return this.tenantDb.run(async (tx) => {
+      await this.currency.updatePolicy(tx, input);
+      return this.readCurrencies(tx);
+    });
+  }
+
+  /** Trae ahora las tasas del día del proveedor. */
+  async syncRates(): Promise<Currencies> {
+    await this.currency.sync(currentOrganizationId(), true);
+    return this.currencies();
+  }
+
+  baseCurrencyPreview(to: string): Promise<BaseCurrencyPreview> {
+    return this.tenantDb.run((tx) => this.currency.preview(tx, to));
+  }
+
+  startBaseCurrencyChange(to: string): Promise<BaseCurrencyChangeDto> {
+    return this.tenantDb.run((tx) => this.currency.start(tx, to));
+  }
+
+  // ── Alertas de actividad sospechosa (E13) ────────────────────
+  securityAlerts(): Promise<SecurityAlerts> {
+    return this.tenantDb.run(async (tx) =>
+      securityAlertsOf(await tx.orgSettings.findFirstOrThrow()),
+    );
+  }
+
+  updateSecurityAlerts(input: SecurityAlerts): Promise<SecurityAlerts> {
+    return this.tenantDb.run(async (tx) => {
+      const before = securityAlertsOf(await tx.orgSettings.findFirstOrThrow());
+      await tx.orgSettings.update({
+        where: { organizationId: currentOrganizationId() },
+        data: { securityAlerts: input, version: { increment: 1 } },
+      });
+      await this.record(
+        tx,
+        'settings.security_alerts_updated',
+        currentOrganizationId(),
+        diff<Record<string, unknown>>(before, input),
+      );
+      return input;
+    });
+  }
+
   rates(currency: string): Promise<{ items: ExchangeRateDto[] }> {
     return this.tenantDb.run(async (tx) => {
       const rows = await tx.exchangeRate.findMany({
@@ -433,6 +494,7 @@ export class SettingsService {
         const rate = latest.find((r) => r.currency === currency);
         return { currency, latest: rate ? toRate(rate) : null };
       }),
+      ...(await this.currency.state(tx)),
     };
   }
 

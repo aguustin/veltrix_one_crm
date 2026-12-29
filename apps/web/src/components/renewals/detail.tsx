@@ -53,6 +53,7 @@ import {
   NotRenewedDialog,
   ServiceFormDialog,
 } from './dialogs';
+import { Comments } from '@/components/customers/comments';
 
 export function ServiceDetail({ id }: { id: string }) {
   const t = useTranslations('renewals');
@@ -105,6 +106,11 @@ function Detail({ service: s }: { service: ServiceDto }) {
   const tabs: TabItem[] = [
     { value: 'terms', label: t('detailTabs.terms'), content: <TermsTab service={s} /> },
     { value: 'renewals', label: t('detailTabs.renewals'), content: <RenewalsTab service={s} /> },
+    {
+      value: 'comments',
+      label: t('detailTabs.comments'),
+      content: <Comments target="service" id={s.id} />,
+    },
     ...(can('audit.view')
       ? [
           {

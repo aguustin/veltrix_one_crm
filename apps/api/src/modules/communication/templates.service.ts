@@ -37,6 +37,14 @@ const invalid = (path: string, code: string) =>
  * Plantillas de correo (E10): personales o compartidas con un equipo o toda la organización. Las
  * compartidas las administra quien tiene `settings.communication.manage`.
  */
+type Variants = Partial<Record<'es' | 'en', { subject: string; body: unknown }>>;
+
+/** La versión del otro idioma; la del idioma principal se descarta (ya es el cuerpo). */
+const variantsOf = (locale: string, variants: Variants | undefined): Prisma.InputJsonObject =>
+  Object.fromEntries(
+    Object.entries(variants ?? {}).filter(([k, v]) => k !== locale && v),
+  ) as Prisma.InputJsonObject;
+
 @Injectable()
 export class TemplatesService {
   constructor(
@@ -55,7 +63,7 @@ export class TemplatesService {
       OR: [
         { visibility: 'org' },
         { visibility: 'private', ownerId: ctx.memberId },
-        { visibility: 'team', teamId: { in: ctx.teamIds } },
+        { visibility: 'team', teamId: { in: [...ctx.teamIds] } },
         // Quien administra las compartidas ve todas las de equipo.
         ...(this.access.has(ctx, 'settings.communication.manage')
           ? [{ visibility: 'team' as const }]
@@ -119,7 +127,8 @@ export class TemplatesService {
           category: input.category ?? null,
           locale: input.locale,
           subject: input.subject,
-          body: input.body as Prisma.InputJsonValue,
+          body: input.body as unknown as Prisma.InputJsonValue,
+          variants: variantsOf(input.locale, input.variants),
           visibility: input.visibility,
           teamId: input.visibility === 'team' ? (input.teamId ?? null) : null,
           ownerId: ctx.memberId,
@@ -146,11 +155,23 @@ export class TemplatesService {
       const updated = await tx.emailTemplate.update({
         where: { id },
         data: {
-          ...(input.name !== undefined ? { name: input.name, nameKey: normalizeText(input.name).slice(0, 120) } : {}),
+          ...(input.name !== undefined
+            ? { name: input.name, nameKey: normalizeText(input.name).slice(0, 120) }
+            : {}),
           ...(input.category !== undefined ? { category: input.category ?? null } : {}),
           ...(input.locale !== undefined ? { locale: input.locale } : {}),
           ...(input.subject !== undefined ? { subject: input.subject } : {}),
-          ...(input.body !== undefined ? { body: input.body as Prisma.InputJsonValue } : {}),
+          ...(input.body !== undefined
+            ? { body: input.body as unknown as Prisma.InputJsonValue }
+            : {}),
+          ...(input.variants !== undefined || input.locale !== undefined
+            ? {
+                variants: variantsOf(
+                  input.locale ?? t.locale,
+                  input.variants ?? (t.variants as Variants),
+                ),
+              }
+            : {}),
           visibility,
           teamId,
           updatedBy: ctx.memberId,
@@ -178,24 +199,76 @@ export class TemplatesService {
     const ctx = this.access.current();
     return this.tenantDb.run(async (tx) => {
       if (!this.access.has(ctx, 'communication.view')) throw new AppError(ErrorCode.forbidden);
-      let subject = input.subject ?? '';
-      let body = input.body as RichTextNode | null | undefined;
-      let locale = 'es';
-      if (input.templateId) {
-        const t = await this.load(tx, ctx, input.templateId);
-        subject = t.subject;
-        body = t.body as unknown as RichTextNode;
-        locale = t.locale;
-      }
-      const values = await this.values(tx, ctx, input.context, locale);
-      const applied = applyVariables(subject, body ?? { type: 'doc', content: [] }, values);
-      return {
-        subject: applied.value.subject,
-        body: applied.value.body,
-        missing: [...applied.missing].sort(),
-        unknown: [...applied.unknown].sort(),
-      };
+      return this.renderIn(tx, ctx, input);
     });
+  }
+
+  /** También lo usan las automatizaciones y secuencias (E11), con el acceso de quien envía. */
+  async renderIn(
+    tx: Tx,
+    ctx: AccessContext,
+    input: Pick<RenderTemplate, 'templateId' | 'subject' | 'body' | 'context'>,
+  ): Promise<RenderedTemplate> {
+    let subject = input.subject ?? '';
+    let body = input.body as RichTextNode | null | undefined;
+    let locale = 'es';
+    if (input.templateId) {
+      const t = await this.load(tx, ctx, input.templateId);
+      subject = t.subject;
+      body = t.body as unknown as RichTextNode;
+      locale = t.locale;
+      // E13: si el cliente tiene idioma preferido y la plantilla lo incluye, se usa esa versión.
+      const wanted = await this.clientLocale(tx, ctx, input.context);
+      const variant = wanted && wanted !== t.locale ? (t.variants as Variants)[wanted] : undefined;
+      if (variant) {
+        subject = variant.subject;
+        body = variant.body as RichTextNode;
+        locale = wanted as string;
+      }
+    }
+    const values = await this.values(tx, ctx, input.context, locale);
+    const applied = applyVariables(subject, body ?? { type: 'doc', content: [] }, values);
+    return {
+      subject: applied.value.subject,
+      body: applied.value.body,
+      missing: [...applied.missing].sort(),
+      unknown: [...applied.unknown].sort(),
+      locale,
+    };
+  }
+
+  /**
+   * Idioma preferido del cliente del contexto (docs/arquitectura.md §19): la persona, si no la
+   * empresa de la oportunidad o del cliente. Sólo de registros que quien escribe puede ver.
+   */
+  private async clientLocale(
+    tx: Tx,
+    ctx: AccessContext,
+    c: TemplateContext,
+  ): Promise<'es' | 'en' | null> {
+    const ids: string[] = [];
+    if (c.personId) ids.push(c.personId);
+    if (c.customerId) ids.push(c.customerId);
+    if (c.opportunityId) {
+      const o = await this.opportunities.load(tx, ctx, c.opportunityId);
+      if (o.primaryContactId) ids.push(o.primaryContactId);
+      ids.push(o.partyId);
+    }
+    if (c.proposalId) {
+      const p = await this.proposals.load(tx, ctx, c.proposalId);
+      if (p.contactPersonId) ids.push(p.contactPersonId);
+      ids.push(p.partyId);
+    }
+    if (ids.length === 0) return null;
+    const rows = await tx.party.findMany({
+      where: { id: { in: ids }, deletedAt: null },
+      select: { id: true, preferredLocale: true },
+    });
+    for (const id of ids) {
+      const tag = rows.find((r) => r.id === id)?.preferredLocale?.split('-')[0];
+      if (tag === 'es' || tag === 'en') return tag;
+    }
+    return null;
   }
 
   /** Valores de las variables para el contexto. Sólo de registros que quien escribe puede ver. */
@@ -269,7 +342,9 @@ export class TemplatesService {
       if (person && visible && !visible.restricted) {
         v['persona.nombre'] = person.firstName;
         v['persona.apellido'] = person.lastName;
-        v['persona.nombre_completo'] = [person.firstName, person.lastName].filter(Boolean).join(' ');
+        v['persona.nombre_completo'] = [person.firstName, person.lastName]
+          .filter(Boolean)
+          .join(' ');
         v['persona.cargo'] = person.relationships[0]?.jobTitle ?? person.jobTitle;
         // La empresa de la persona, si no la define la oportunidad o la ficha.
         if (!companyId) companyId = person.relationships[0]?.companyId ?? null;
@@ -332,6 +407,7 @@ export class TemplatesService {
       locale: r.locale,
       subject: r.subject,
       body: r.body as unknown as RichTextNode,
+      variants: (r.variants ?? {}) as unknown as EmailTemplateDto['variants'],
       visibility: r.visibility,
       team: r.teamId ? (teams.get(r.teamId) ?? null) : null,
       owner: members.get(r.ownerId) as MemberRef,

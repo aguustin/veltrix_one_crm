@@ -372,7 +372,7 @@ Reglas aplicadas que el plan no detallaba:
 - Ajustar la probabilidad pide `opportunities.edit_probability`; dejarla vacía vuelve a la de la etapa.
 - Enviar un cliente a la papelera envía también sus oportunidades; al recuperarlo vuelven sólo las que se fueron con él. Purgar un lead del que salió una oportunidad no se permite.
 - El tablero y la vista Pipeline muestran sólo abiertas y un pipeline; la tabla puede mostrar cerradas y todos los pipelines.
-- En el pronóstico, las abiertas con cierre estimado vencido no se suman (se cuentan aparte), lo ganado cuenta para quien era responsable al cerrar, y en períodos pasados no se muestran comprometido ni pipeline porque no se guardan fotos del pipeline.
+- En el pronóstico, las abiertas con cierre estimado vencido no se suman (se cuentan aparte), lo ganado cuenta para quien era responsable al cerrar, y en períodos pasados no se muestran comprometido ni pipeline porque no se guardan fotos del pipeline (desde E12 salen de la foto del pronóstico).
 - Una oportunidad estancada avisa una sola vez por episodio; vuelve a avisar sólo si sale de la etapa y se estanca de nuevo.
 
 **Dependencias.** E4 (para la conversión completa), E3.
@@ -653,6 +653,57 @@ Pendientes y deuda que quedan registrados:
 **Riesgos:** entregabilidad y configuración DNS por cliente (`R18`); privacidad del seguimiento (`R19`).
 **Deja preparado:** acción "enviar correo con plantilla" para automatizaciones y secuencias (E11); estructura de hilos para Gmail/Outlook (E15).
 
+**Estado: terminada y aprobada (2026-12-23)**
+
+| Parte | Estado |
+|---|---|
+| Modelo: hilos, vínculos del hilo, mensajes, adjuntos, eventos de seguimiento, plantillas y direcciones de entrada, con RLS | Hecho. Migración `20261222030000_e10_communication`, probada en contenedor. Prueba de aislamiento entre organizaciones |
+| `MailProvider` comercial (`D29`): proveedor e identidad del remitente como interfaces; SMTP en desarrollo. Sale desde la dirección del CRM con el nombre de quien escribe ("Ana · Organización") y responde a la dirección del hilo | Hecho. Prueba de integración de los encabezados |
+| Redactor desde las fichas de cliente, lead, oportunidad y propuesta, y desde Comunicación: contactos sugeridos, CC y CCO, plantilla, firma, documentos de los registros, seguimiento, envío programado y tarea si no responden | Hecho. Sin recorrido en el navegador |
+| Plantillas personales, de equipo y de la organización, con variables de un catálogo cerrado y vista previa con un registro | Hecho. Sin prueba propia |
+| Propuesta por correo: registra el envío de la versión y adjunta su PDF | Hecho. Sin prueba propia; la prueba de propuestas pasa después del cambio en el registro del envío |
+| Envío programado, cancelación y barrido de envíos pendientes cada minuto | Hecho. Sin prueba propia |
+| Registro automático de lo enviado en la línea de tiempo de persona, empresa y oportunidad | Hecho. Prueba de integración |
+| Recibidos por la dirección de respuesta del hilo y por la dirección BCC personal (`D30`), por un endpoint MIME genérico | Hecho. Prueba de integración: la respuesta se asocia al hilo, se descarta repetida, el HTML llega saneado y el responsable recibe el aviso |
+| Asociación automática por direcciones (contactos y leads) y por hilo (dirección del hilo, o `In-Reply-To`/`References` para lo que llega por BCC) | Hecho. Prueba de integración de la respuesta por la dirección del hilo. Sin prueba de lo que llega por BCC |
+| Seguimiento de aperturas y clics (`D15`): habilitación de la organización con aviso de precisión y privacidad, casilla en cada correo, píxel y enlaces firmados | Hecho. Sin prueba propia |
+| Rebotes (aviso DSN) y fallos tras los reintentos: estado del mensaje, actividad retirada y aviso al remitente | Hecho. Prueba de integración del rebote y de direcciones falsas o alteradas |
+| Firma por usuario y dirección BCC en Preferencias; Configuración → Comunicación | Hecho. Sin recorrido en el navegador |
+| Comunicación (`/communication`): correos con filtros (míos, enviados, con respuesta, sin vincular) y búsqueda; panel del hilo con estados, aperturas y clics, adjuntos, cambiar registros, cancelar programado y responder; pestaña Plantillas | Hecho. Sin recorrido en el navegador |
+| Avisos `email_received` (agrupados por hilo) y `email_failed`, en la app y por correo. La actividad del correo enlaza al hilo | Hecho |
+
+Reglas aplicadas que el plan no detallaba:
+- Envío:
+  - Las respuestas llegan a la dirección del CRM, no al buzón de quien escribió. Por eso cada respuesta avisa al responsable del hilo.
+  - Una propuesta por correo sale en el momento: no se puede programar. Queda registrada como enviada aunque el correo falle después; el fallo se avisa.
+  - Hasta 20 destinatarios por campo, 10 adjuntos y 20 MB en total. Sólo se adjuntan documentos de los registros vinculados que pasaron el análisis antivirus. Si un adjunto o el PDF todavía no están listos, el envío espera hasta 15 minutos y después falla.
+  - Programar admite de 1 minuto a 90 días. Sólo quien programó puede cancelar; si era el único mensaje, el hilo desaparece.
+  - No se puede enviar a direcciones del CRM.
+- Registro y vínculos:
+  - El vínculo es del hilo: un mensaje nuevo y un cambio de registros alcanzan a todo el hilo. Una oportunidad suma su cliente, y una persona suma su empresa principal (o la única).
+  - Cada mensaje enviado o recibido de un hilo vinculado es una actividad de tipo correo completada. Un hilo sin registros no crea actividades ni aparece en ninguna línea de tiempo; se ve en Comunicación con el filtro Sin vincular.
+  - Lo que llega por BCC desde la dirección de quien es dueño de la dirección BCC se registra como enviado; lo demás, como recibido.
+  - Se guardan hasta 10 adjuntos recibidos de hasta 10 MB cada uno, de los tipos permitidos, y pasan por el análisis antivirus antes de descargarse.
+- Seguridad y privacidad:
+  - El HTML recibido se sanea en la API y se muestra en un marco aislado, sin scripts y sin cargar imágenes remotas.
+  - Las direcciones de respuesta y BCC son tokens aleatorios; la de rebotes va firmada. Los enlaces seguidos llevan firma: sin firma válida no hay redirección.
+  - El seguimiento sólo cuenta si la organización lo tiene habilitado y el correo lo pidió. Quien abre o hace clic no se identifica más allá del mensaje.
+- Plantillas: las compartidas (equipo u organización) las crea y edita quien tiene el permiso nuevo `settings.communication.manage`. Una variable sin dato queda vacía y se avisa; una que no existe queda como texto. El editor no inserta en el cursor: las variables se copian desde un menú.
+
+Dependencias que quedan registradas:
+- `D28`: proveedor de correo de la plataforma. De él dependen el formato real del correo entrante (hoy un endpoint genérico con el MIME completo y un secreto compartido), el estado "entregado" y los rebotes por webhook, y el identificador del mensaje en el proveedor.
+- `D29`: enviar desde el dominio verificado de la organización depende de la verificación de dominios de la plataforma. Queda detrás de la interfaz de identidad del remitente.
+- El envío es "al menos una vez": si el proceso cae entre la entrega al proveedor y el registro del envío, el reintento puede duplicar el correo. El bloqueo temporal por mensaje evita los dobles entre el barrido y los reintentos, no ese caso.
+
+Deja preparado:
+- E11: el envío acepta una plantilla y el servicio de plantillas resuelve sus variables para un registro. La acción de automatización se arma sobre ambos; hoy el envío necesita un usuario que lo firme.
+- E15: los hilos guardan `Message-ID`, `In-Reply-To` y los vínculos a nivel de hilo; el origen `gmail` y `outlook` queda para esa etapa.
+
+Pendientes y deuda que quedan registrados:
+- La migración de E10 no se aplicó en la base de desarrollo, que no estaba levantada. Sólo se probó en contenedor.
+- No hubo recorrido en el navegador ni E2E. Sin prueba propia: plantillas, envío programado, seguimiento y propuesta por correo.
+- Los adjuntos recibidos se suben al almacenamiento dentro de la transacción: si esta se revierte, el objeto queda huérfano.
+
 ### E11 — Automatizaciones comerciales
 
 **Objetivo.** Automatizar tareas repetitivas del proceso comercial dentro del CRM.
@@ -663,6 +714,53 @@ Pendientes y deuda que quedan registrados:
 **Riesgos:** efectos masivos no deseados (`R20`); solapamiento con Flow (`R05`).
 **Deja preparado:** catálogo de disparadores/acciones exponible a Flow (E17) y base para automatizaciones inteligentes (E18).
 
+**Estado: terminada y aprobada (2026-12-23)**
+
+| Parte | Estado |
+|---|---|
+| Modelo: reglas, versiones, ejecuciones, pasos de ejecución, secuencias, pasos, inscripciones y grupos de reparto, con RLS | Hecho. Migración `20261223010000_e11_automations`, probada en contenedor |
+| Disparadores por evento (alta, cambio, cambio de responsable, de estado o de etapa, actividad vencida, propuesta enviada, aceptada o rechazada), por cambio de campo, por fecha relativa y por programación diaria o semanal. Entidades: leads, clientes, oportunidades y servicios | Hecho. Prueba de integración de los disparadores por evento y por cambio de campo. Sin prueba de fecha relativa ni de programación |
+| Condiciones Y/O con el mismo filtro de los listados | Hecho. Sin prueba propia |
+| Catálogo cerrado de acciones: crear tarea, asignar responsable (persona, grupo o responsable del cliente), cambiar un campo, agregar o quitar etiqueta, avisar, enviar correo con plantilla, inscribir o retirar de una secuencia, iniciar renovación. Cada acción puede tener demora | Hecho. Prueba de integración de crear tarea, asignar por grupo y etiquetas. Sin prueba de cambiar campo, avisar, correo y renovación por el motor |
+| Versionado: cada cambio de contenido guarda una versión nueva; cada ejecución queda atada a su versión | Hecho |
+| Prueba con un registro: qué condiciones cumple y qué haría cada acción, sin ejecutar nada | Hecho. Sin prueba propia |
+| Salvaguardas: profundidad 3, 10 ejecuciones por registro, regla y día, 500 acciones por minuto por organización, "con errores" tras 5 fallos seguidos, ciclos directos rechazados al guardar, hasta 5000 registros al aplicar a existentes | Hecho. Prueba de integración del ciclo entre dos reglas: se corta por profundidad y la regla queda con errores y avisa. Sin prueba de los demás límites |
+| Idempotencia: una ejecución por versión, disparo y registro; los pasos se toman con bloqueo | Hecho. Prueba de integración: evento entregado dos veces y ejecución y paso repetidos en paralelo dan una sola tarea |
+| Historial de ejecuciones con sus pasos y errores, y reintento de los pasos fallidos | Hecho. Sin prueba del reintento |
+| Activar (con impacto y opción de aplicar a los existentes), pausar, editar y eliminar | Hecho. Sin recorrido en el navegador |
+| Plantillas de reglas: seguimiento tras enviar propuesta, reparto de leads nuevos, aviso de actividad vencida, recordatorio de cierre, inicio de renovación | Hecho |
+| Secuencias para leads, personas y oportunidades: pasos de tarea, correo o aviso con espera en días corridos o hábiles, ventana de envío, salida por respuesta, cambio de etapa o conversión, y salida manual. Inscripción desde la ficha o por regla | Hecho. Sin prueba propia del avance ni de las salidas |
+| Asignación automática de leads por grupos round-robin o ponderados, con condiciones de la regla (`D20`: sólo reciben quienes están activos en el grupo) | Hecho. Prueba de integración: 100 leads en paralelo se reparten 25 por persona entre 4 activas, y la inactiva no recibe |
+| Seguimientos automáticos por vencimiento (amplía E3): disparador "actividad vencida" y plantilla de aviso | Hecho. Sin prueba propia |
+| Automatizaciones (`/automations`): pestañas Reglas, Secuencias, Grupos e Historial; editor de reglas y de secuencias; secuencias del registro en las fichas; pestaña Secuencias en Comunicación; la línea de tiempo muestra qué automatización hizo cada cambio | Hecho. Sin recorrido en el navegador |
+| Avisos `automation_errored` (regla con errores o pausada por el sistema) y `automation_notice` (acción "avisar") | Hecho. Prueba de integración del aviso por profundidad |
+
+Reglas aplicadas que el plan no detallaba:
+- Autoridad:
+  - La regla actúa con los permisos de su responsable, que es quien la guardó o la activó por última vez. Se validan al guardar y antes de cada ejecución: si los perdió, la regla se pausa y se le avisa. Los registros fuera de su alcance se saltean.
+  - Las secuencias actúan con los permisos de su responsable. Los correos automáticos, de reglas y de secuencias, salen en nombre del responsable del registro y no se envían a direcciones dadas de baja; sin dirección válida el paso se saltea.
+  - Inscribir a mano pide poder editar el registro.
+- Ejecución:
+  - Las acciones pasan por los mismos servicios que usa la interfaz: validaciones, auditoría, eventos y línea de tiempo son los de siempre.
+  - Pausar una regla saltea los pasos con demora que tenía pendientes. Si el límite de 500 acciones por minuto se alcanza, el paso se posterga un minuto.
+  - Un error en un paso de una secuencia retira la inscripción con motivo "error".
+  - Los campos sensibles no se pueden usar en disparadores, condiciones ni acciones.
+  - Cambiar etiquetas de leads y oportunidades ahora publica el evento de cambio, como ya hacían los clientes; sin eso el disparador por etiquetas no funcionaba.
+- La prueba de 100 leads crea y procesa los leads con 10 en paralelo, no 100 a la vez: el límite es el pool de conexiones de la prueba, no el reparto, que bloquea el grupo en cada asignación.
+
+Dependencias que quedan registradas:
+- `DP11` / Flow (E17): el catálogo de disparadores y acciones está en los contratos (`TRIGGERS_BY_ENTITY`, `ACTIONS_BY_ENTITY`). Cómo lo consume Flow depende de un contrato de la plataforma que no existe todavía.
+- Días hábiles: son de lunes a viernes. No hay calendario de feriados en la plataforma ni en el CRM.
+
+Deja preparado:
+- E17: catálogo cerrado de disparadores y acciones por entidad, con esquemas zod.
+- E18: el motor, la prueba con registro y el historial sirven de base para automatizaciones inteligentes.
+
+Pendientes y deuda que quedan registrados:
+- La migración de E11 no se aplicó en la base de desarrollo, que no estaba levantada. Sólo se probó en contenedor.
+- No hubo recorrido en el navegador ni E2E de F11. Sin prueba propia: secuencias, disparadores por fecha y programación, reintento, y las acciones de correo, cambio de campo, aviso y renovación por el motor.
+- `automation_run` no está particionada; el modelo lo preveía. Queda para cuando el volumen lo pida.
+
 ### E12 — Objetivos, pronóstico y reportes avanzados
 
 **Objetivo.** Gestión del rendimiento: metas, proyecciones y análisis comparativo.
@@ -671,6 +769,58 @@ Pendientes y deuda que quedan registrados:
 **Dependencias:** E7, E9 (métricas de renovación). `D10`, `D11`.
 **Criterios:** avance de objetivo coincide con el listado de oportunidades que lo componen; snapshots permiten ver el pipeline de cualquier día pasado desde E7.
 **Riesgos:** expectativas de BI general (`R21`; el constructor es acotado por diseño).
+
+**Estado: terminada (2026-12-23) y aprobada (2026-12-28)**
+
+| Parte | Estado |
+|---|---|
+| Modelo: `Goal`, `GoalProgressSnapshot`, `ForecastSnapshot`, `ForecastAdjustment` y `SavedReport`; `DashboardLayout` admite disposición por rol. Todo con RLS | Hecho. Migración `20261223020000_e12_goals_reports`, probada en contenedor |
+| Objetivos individuales y de equipo por mes, trimestre fiscal, año calendario o período propio (hasta 366 días), sobre K04, K05, K10, K22, K26 y K43, con filtros por pipeline, tipo de oportunidad o tipo de actividad según la métrica. Recurrentes: al terminar el período se crea el siguiente | Hecho. Sin prueba de la recurrencia |
+| Avance (K36), esperado lineal (K37), estado "en camino" desde el 90 % de lo esperado y proyección (K38: K17 para importe ganado, ritmo lineal para cantidades) (`V09`) | Hecho |
+| Atribución de los objetivos de equipo configurable por objetivo: por equipo del registro o sumando a los miembros actuales (`V08`) | Hecho. Prueba de integración (criterio de E12): en las tres atribuciones, el avance es la suma de las oportunidades que lo componen, y el listado al que lleva la cifra trae las mismas |
+| Pantalla de Objetivos (`/reports/goals`) con detalle: evolución diaria, aporte de cada miembro, oportunidades que suman. Widget de Objetivos en Inicio | Hecho. Sin recorrido en el navegador |
+| Pronóstico completo: foto diaria por mes y trimestre (ganado, comprometido, ponderado y pipeline), períodos pasados desde esa foto, columna de meta y brecha, evolución del período en curso | Hecho. Prueba de integración: la foto del día guarda lo mismo que el cálculo en vivo (ganado del mes, y avance de los tres objetivos) |
+| Ajuste del supervisor (`D10`): columna aparte por período y persona o equipo, con comentario obligatorio e historial; nunca reemplaza lo calculado. Permiso especial `forecast.adjust` | Hecho. Sin prueba propia |
+| Evolución histórica y comparativas por período | Hecho con lo de E7 (comparación con el período anterior o el mismo del año anterior, y stock en fechas pasadas desde la foto de pipeline). El constructor agrega series por semana o mes |
+| Tiempos de conversión detallados: sección "Tiempos de conversión" con K09, K23 y K24 por responsable, equipo, fuente y pipeline (según admita cada uno), con mediana, promedio, cantidad y evolución mensual; K14 por etapa con promedio | Hecho. Sin prueba propia |
+| Constructor acotado y biblioteca (`/reports/library`): indicador del catálogo K, hasta 2 agrupaciones que el indicador admita, filtros y gráfico de barras, líneas o tabla. Privado, de un equipo o de toda la organización | Hecho. Sin prueba propia |
+| Inicio configurable: widgets de Objetivos y de reportes fijados (hasta 6), volver al tablero predeterminado, y tablero por defecto por rol definido por quien administra vistas | Hecho. Sin prueba propia ni recorrido en el navegador |
+
+Reglas aplicadas que el plan no detallaba:
+- Objetivos:
+  - Se asignan a un responsable o a un equipo, como cualquier registro, así que `goals.view` se aplica con el mismo alcance que el resto. Crear para varias personas a la vez genera un objetivo por persona, con meta común o propia.
+  - Una meta en otra moneda se convierte con la tasa del primer día del período. Sin tasa, el objetivo muestra "sin dato".
+  - La métrica, el período y la asignación no se editan: se crea otro objetivo. Eliminar un objetivo recurrente corta la serie.
+  - Una serie recurrente no crea el período siguiente si la persona o el equipo ya no están activos.
+  - Con atribución por miembros no hay enlace "Ver en el listado": el listado filtra por un solo responsable. El detalle muestra igual las oportunidades que suman.
+- Pronóstico:
+  - Las metas del pronóstico salen de los objetivos de importe ganado con el mismo tipo de período, el mismo inicio y los mismos filtros de pipeline y tipo.
+  - El ajuste se permite sólo en períodos en curso o futuros, y se oculta cuando se filtra por pipeline o tipo de oportunidad, porque se hace sobre el total.
+  - Comprometido y Pipeline de un período pasado salen de la foto del último día del período. Antes de la primera foto, no hay dato.
+- Reportes guardados:
+  - No guardan período: se ven con el período de la página o de Inicio.
+  - Compartir no muestra datos de más: cada persona ve las cifras de su propio alcance. Compartir con toda la organización pide `reports.view` de organización o `settings.views.manage`.
+  - Quedan fuera del constructor los indicadores sin agrupación ni filtro posibles: K14, K15, K28, K34, K42, K44 y K45.
+  - Hasta 100 reportes por persona.
+- Inicio: se usa la disposición propia; si no hay, la del rol; si no hay, la del perfil. Un tablero de rol sólo fija reportes compartidos con toda la organización, y se le quitan los widgets que el perfil del rol no muestra.
+- Las plantillas de rol suman los permisos de objetivos y `forecast.adjust` a Supervisor y Gerencia. Los roles de las organizaciones que ya existen no se actualizan solos.
+
+Dependencias que quedan registradas:
+- No hay dependencias nuevas con la plataforma central.
+
+Deja preparado:
+- E13: los objetivos y el pronóstico ya convierten a la moneda base con la tasa del día. La multimoneda completa amplía eso.
+- E14: los reportes guardados y los objetivos tienen contratos zod y rutas en OpenAPI.
+
+Pendientes y deuda que quedan registrados:
+- La migración de E12 sólo se aplicó en contenedor, no en la base de desarrollo.
+- No hubo recorrido en el navegador. Sin prueba propia: recurrencia, ajustes, tiempos de conversión, constructor, biblioteca, tableros por rol.
+- La foto de pipeline no tiene prueba de punta a punta (viene de E7). La de E12 se probó llamándola directamente, sin pasar por la tarea programada.
+- Algunos indicadores del constructor tienen el tipo (flujo, stock o en vivo) asignado sin ficha que lo confirme: K39 como flujo, y K13, K18, K20, K27, K30, K32 y K40 como en vivo. Revisarlo con [indicadores.md](indicadores.md) antes de ampliar el constructor.
+- La foto de objetivos se calcula sobre toda la organización y el valor en vivo con el alcance de quien mira. Para un objetivo de equipo, quien sólo ve lo propio puede ver una evolución distinta del valor de hoy.
+- En la agrupación del constructor, los registros sin valor (por ejemplo, sin fuente) cuentan en el total pero no tienen fila.
+- Un reporte fijado en Inicio puede tardar hasta 60 segundos en actualizarse (caché).
+- La pantalla de equipos no muestra sus objetivos.
 
 ### E13 — Colaboración, multimoneda, i18n completa y notificaciones avanzadas
 
@@ -686,6 +836,67 @@ Pendientes y deuda que quedan registrados:
 **Dependencias:** E11, E12. **Hito: lanzamiento P2.**
 **Criterios:** mención notifica sólo si el mencionado tiene acceso; resúmenes llegan a la hora local configurada; reportes multi-moneda consistentes con la política elegida.
 
+**Estado: terminada y aprobada (2026-12-28)**
+
+| Parte | Estado |
+|---|---|
+| Modelo: `Comment`, `Mention`, `PushSubscription` y `BaseCurrencyChange`, con RLS; columnas nuevas en `OrgSettings`, `UserPreference`, `Notification`, `NotificationDelivery`, `ActivityTemplate` y `EmailTemplate` ([modelo-datos.md](modelo-datos.md)) | Hecho. Migraciones `20261228010000_e13_collaboration_notifications_currency`, `20261228020000_e13_stage_history_rebase` y `20261228030000_e13_system_notification_read`, aplicadas en la base de desarrollo |
+| Comentarios con hilo de un nivel en clientes, leads, oportunidades, propuestas, actividades y servicios. Edita quien escribió; borra quien escribió o quien puede editar el registro | Hecho. Prueba de integración |
+| Menciones en comentarios, notas y actividades, con sugerencias mientras se escribe. Sólo notifican a quien tiene acceso al registro; a quien no lo tiene se le avisa al autor. Una nota privada no notifica. Editar el texto no vuelve a notificar | Hecho. Prueba de integración (criterio de E13): la mención no notifica a quien no ve el registro; sí lo hace después de que el registro pasa a ser suyo |
+| Documentos restringidos con el permiso especial `files.restricted` (Admin y Gerencia en las plantillas de rol) | Hecho. Sin prueba propia |
+| Pestaña Documentos en clientes, leads y oportunidades: archivos propios; en el cliente, también los de sus oportunidades visibles, los PDF de sus propuestas y los adjuntos de sus correos visibles (hasta 500) | Hecho. Sin prueba con datos reales |
+| Tasas automáticas (`D09` P2): interfaz `RateProvider`, adaptadores `none` y `dev`, tarea cada hora que trae las del día una vez por organización. Una tasa manual nunca se pisa | Hecho. El proveedor real queda como dependencia |
+| Política de conversión: ganadas o perdidas a la tasa del cierre o a la de hoy; sin tasa del día, la anterior o "sin dato". Por defecto, lo de P1. Se aplica en reportes, pronóstico y objetivos | Hecho. Sin prueba propia de los reportes con cada política (criterio de E13 sin verificar con datos) |
+| Cambio de moneda base con asistente: muestra las fechas sin tasa y no avanza hasta que se cargan; corre en segundo plano, se audita y se permite una vez cada 30 días | Hecho. Prueba de integración: importes cerrados, historial de etapas y tasas reexpresados con la tasa de su fecha; el segundo cambio se rechaza |
+| i18n: plantillas de actividad con traducción, plantillas de correo con variante por idioma (se elige por el idioma del destinatario), formato regional propio en Preferencias | Hecho. Las propuestas ya eran bilingües por versión desde E6 |
+| Push web (PWA): manifiesto, service worker, suscripción por dispositivo, Web Push con VAPID detrás de `PushSender` (`DP08`) | Hecho. Sin prueba en el navegador ni envío real |
+| Resúmenes diario y semanal por correo a la hora local elegida (por defecto 08:00; el semanal, los lunes), frecuencia por tipo y canal, horario silencioso, posponer desde la bandeja | Hecho. Sin prueba propia de la hora local (criterio de E13 sin verificar) |
+| Alertas de actividad sospechosa a quienes tienen `audit.view`: exportaciones (5 en 60 min), borrados (50 en 10 min) y accesos denegados (10 en 10 min), umbrales configurables. Cada alerta queda en auditoría y se informa como evento de seguridad | Hecho. Sin prueba propia |
+| Recorridos de ayuda de renovaciones, comunicación, automatizaciones, catálogo y notificaciones; artículo de ayuda de notificaciones | Hecho. Sin recorrido en el navegador |
+
+Reglas aplicadas que el plan no detallaba:
+- Comentarios:
+  - El permiso para comentar es el de ver el registro.
+  - Un comentario borrado que tiene respuestas queda como "eliminado" para no romper el hilo.
+  - Se audita crear, editar y borrar.
+- Menciones:
+  - Hasta 20 por texto, sólo de miembros activos.
+  - Quien no tiene acceso queda registrado sin notificación. Si después gana acceso, no se le avisa retroactivamente.
+  - En una actividad sólo se menciona al editarla: al crearla todavía no tiene id.
+- Documentos: las restricciones no se heredan. Un archivo restringido de una oportunidad sigue restringido en la pestaña del cliente.
+- Monedas:
+  - El cambio de moneda base borra las tasas anteriores a la primera tasa de la nueva moneda: no se pueden reexpresar.
+  - Las oportunidades abiertas no se tocan: se valúan en vivo.
+- Notificaciones:
+  - Push sólo se ofrece si están las claves VAPID y la persona tiene al menos un dispositivo suscripto.
+  - El horario silencioso posterga el correo y el push, no la bandeja.
+  - Posponer admite hasta 30 días. Al vencer, la notificación vuelve a la bandeja como no leída.
+  - Un resumen junta hasta 50 notificaciones no leídas que la persona todavía puede ver. Si el envío falla, se reintenta en la siguiente vuelta.
+- Seguridad: los umbrales se leen con caché de 60 segundos. Quien dispara la alerta no la recibe.
+- `D14` no pide aprobación de exportaciones ni marca de agua, así que no se implementaron.
+
+Dependencias que quedan registradas:
+- Proveedor real de tasas (`D09`): los gratuitos sin clave (BCE/Frankfurter) no publican ARS. Se agrega como otro adaptador de `RateProvider`.
+- Push y correo comunes de la plataforma (`DP08`): mientras no existan, el CRM usa sus propias claves VAPID.
+
+Deja preparado:
+- E14: comentarios, documentos, posponer, horarios, push, política de monedas y cambio de moneda base tienen contratos zod y rutas en OpenAPI.
+
+Pendientes y deuda que quedan registrados:
+- No hubo recorrido en el navegador: editor con menciones, pestañas de comentarios y documentos, asistente de moneda base, push y recorridos.
+- Sin prueba propia:
+  - hora local de los resúmenes;
+  - frecuencia y horario silencioso;
+  - posponer;
+  - envío push;
+  - alertas de seguridad;
+  - reportes con cada política;
+  - formatos regionales.
+- Si una oportunidad se cierra mientras corre un cambio de moneda base, puede quedar con la base anterior.
+- En la línea de tiempo, los archivos restringidos de registros relacionados siguen ocultos aunque se tenga el permiso.
+- Las traducciones de plantillas se editan para el otro idioma de la interfaz (es/en); no hay más idiomas.
+- No hay plantillas de términos bilingües: `TermsTemplate` no tiene idioma.
+
 ---
 
 ## 5. Etapas de Prioridad 3 (expansión)
@@ -698,6 +909,167 @@ Pendientes y deuda que quedan registrados:
 | **E17 Integraciones del ecosistema** | Vinculación por identidad global (`IdentityLink`) y políticas de compartición; Commerce (creación dirigida, resumen de compras), Projects (ganada → proyecto), Desk (tickets en ficha, señales de salud), Flow (eventos y acciones). **Clinic: sin integración por defecto.** Ver [integracion-plataforma.md §5](integracion-plataforma.md#5-identidad-global-y-propiedad-de-clientes-entre-productos-d06dp11). | `D06`/`DP11` (aprobado), `DP15`–`DP18`, `D41` | Adaptadores `Null*` reemplazables, `ExternalReference`, eventos de dominio, webhooks. |
 | **E18 Automatizaciones inteligentes** | Sugerencias de próxima acción, priorización de leads, detección de riesgo, redacción asistida. Alcance a definir. | E11, datos históricos suficientes, `D36` | Historial de etapas, actividades, snapshots. |
 | **E19 Evaluación de app nativa** | Decidir con métricas de uso móvil de la PWA si se justifica una app nativa. | Métricas de uso P1–P2 | PWA y API completas. |
+
+### E14 — API pública y webhooks
+
+**Objetivo.** Exponer `/api/v1` documentado con autenticación de clientes, límites por plan y webhooks firmados.
+**Dependencias:** `D24` (aprobada el 2026-12-28), `DP04`; contrato C11 de la plataforma ([integracion-plataforma.md](integracion-plataforma.md#c11--clientes-de-api-del-crm-d24)).
+
+**Estado: terminada y aprobada (2026-12-29)**
+
+| Parte | Estado |
+|---|---|
+| Modelo: `ApiClient`, `WebhookSubscription` y `WebhookDelivery` con RLS; estado `integration` en `Member` ([modelo-datos.md](modelo-datos.md)) | Hecho. Migración `20261228040000_e14_public_api_webhooks`, aplicada en la base de desarrollo |
+| Autenticación: la plataforma emite tokens Client Credentials (C11) y el CRM los valida con el mismo JWKS. Cada cliente es una cuenta técnica de la organización, con un rol del CRM y alcances de lectura o escritura por módulo. En auditoría figura como integración | Hecho. Prueba de integración: un cliente no entra a otra organización, ni revocado, ni sin `crm.api` en el plan. Prueba manual con un token de dev-platform |
+| Alcances: clientes, leads, oportunidades, propuestas, actividades, servicios y catálogo. Una consulta por `POST …/query` cuenta como lectura. Nada de configuración, administración, perfil, exportación ni importación | Hecho. Prueba de integración de la matriz |
+| Límites por plan: `crm.api` y `crm.webhooks` habilitan cada parte; cuota diaria `crm.api_requests_day` por organización; ráfaga fija de 120 pedidos por minuto por cliente. Al pasarse: `429` con `RateLimit-*` y `Retry-After` | Hecho. Prueba de integración de la cuota y la ráfaga |
+| `Idempotency-Key` en todo `POST` (regla de [arquitectura.md §10](arquitectura.md#10-api-y-contratos)), guardada 24 h | Hecho. Sin prueba propia |
+| Webhooks firmados (`Veltrix-Signature: t=…,v1=HMAC-SHA256`): el cuerpo lleva tipo, id del registro, fecha, versión y nombres de campos cambiados, sin valores. Sólo llegan eventos de registros que el rol del cliente ve | Hecho. Prueba de integración: visibilidad por rol y por alcance, sin duplicados, nada sin `crm.webhooks` |
+| Entregas: reintentos, registro de entregas, reenvío manual, ping y rotación del secreto. Se desactiva tras 20 fallas seguidas y avisa a quien lo creó | Hecho. Sin prueba propia de los reintentos ni de la desactivación |
+| Protección de las URL: sólo `https`, sin credenciales ni direcciones internas. La IP se valida al conectar, sin redirecciones | Hecho. Prueba de integración de las direcciones y las URL |
+| Pantalla Configuración → Integraciones (permiso `settings.integrations.manage`, sólo Admin): clientes, webhooks, entregas | Hecho. Sin recorrido en el navegador |
+| OpenAPI 3.1 en `/api/v1/openapi.json`: esquema `apiClient` (Client Credentials), `Idempotency-Key`, `429` y el webhook `crmEvent` | Hecho. Verificado al levantar la API |
+| dev-platform: endpoint de tokens, alta y baja de clientes en la consola; el plan `scale` incluye `crm.api`, `crm.webhooks` y 10 000 pedidos por día | Hecho |
+
+Reglas aplicadas que el plan no detallaba:
+- Clientes:
+  - Hasta 25 clientes activos y 25 webhooks por organización.
+  - El rol del cliente no puede tener más permisos que el de quien lo crea.
+  - El cliente puede ser dueño de los registros que crea.
+  - Revocar un cliente pausa sus webhooks. Un cambio o una revocación tarda hasta 30 s en verse en todos los procesos.
+  - Los `scope` del token se ignoran hasta que C11 los defina.
+- Rutas para cualquier miembro: sólo se abren a clientes las de lectura de listas, directorio y formularios. Los comentarios no se abren.
+- Webhooks:
+  - Hasta 8 intentos (1 min, 5 min, 30 min, 2 h, 6 h, 12 h y 24 h). El ping no se reintenta.
+  - Tiempo de espera de 10 s. Se leen hasta 1 KB de la respuesta.
+  - Las entregas se guardan 30 días.
+  - La eliminación de un registro sólo llega a clientes cuyo rol ve todo el módulo: el registro ya no se puede consultar para comprobar el acceso.
+  - El secreto se muestra una sola vez y se guarda cifrado (`INTEGRATIONS_ENCRYPTION_KEY`).
+- En producción, el arranque falla con la clave de cifrado de desarrollo o con `WEBHOOK_ALLOW_PRIVATE_URLS`.
+
+Dependencias que quedan registradas:
+- C11 (registro de clientes, significado de `scope`, evento de revocación, rotación de secretos y URL de tokens). Mientras no exista, se usa dev-platform.
+
+Deja preparado:
+- E15–E17: los webhooks y la cuenta técnica sirven para conectores. La idempotencia ya cubre los reintentos de sistemas externos.
+
+Pendientes y deuda que quedan registrados:
+- No hubo recorrido en el navegador de la pantalla de Integraciones.
+- No se probó punta a punta: dar de alta un cliente en el CRM, pedirle un token a dev-platform y llamar a la API con ese cliente. Sí se probó que el token se verifica y se reconoce como cliente.
+- Sin prueba propia:
+  - idempotencia;
+  - reintentos;
+  - desactivación por fallas y aviso;
+  - entrega real a una URL;
+  - encabezados de límite.
+- La cuota diaria se cuenta por día UTC, no en la zona de la organización.
+- No hay pantalla de uso histórico de la API: sólo los pedidos de hoy.
+
+### E15 — Gmail y Outlook
+
+**Objetivo.** Sincronizar los correos del buzón de cada persona con el CRM y enviar desde su cuenta.
+**Dependencias:** E10, E14; verificación de las apps OAuth con Google (CASA anual, porque `gmail.readonly` es un alcance restringido) y con Microsoft. `D19` (calendario) sigue en pausa: no entra en esta etapa.
+
+Decisiones (2026-12-29):
+- **Apps OAuth:** son del CRM, y el CRM guarda los tokens cifrados. Todo queda detrás de la interfaz `MailboxAdapter`, con un adaptador de desarrollo. La verificación con Google y Microsoft es una dependencia externa, no de la plataforma.
+- **Qué se registra:** sólo los mensajes con algún contacto conocido de la organización o que siguen un hilo del CRM.
+  - No se registran los internos.
+  - Cada persona puede excluir direcciones o dominios.
+  - Al conectar se traen los últimos 30 días.
+- **Envío:** con el buzón conectado, lo que se envía desde el CRM sale desde esa cuenta. Si la conexión está rota, falla y se avisa: nunca cambia de remitente sin que la persona lo sepa. Sin buzón conectado sigue el remitente del CRM (`D29`).
+
+**Estado: terminada y aprobada (2026-12-29)**
+
+| Parte | Estado |
+|---|---|
+| Modelo: `MailboxConnection` con RLS; `EmailMessage.mailbox_connection_id`; orígenes `gmail` y `outlook` ([modelo-datos.md](modelo-datos.md)) | Hecho. Migración `20261229010000_e15_mailbox`, aplicada en la base de desarrollo |
+| Conexión con OAuth y PKCE desde Preferencias. El pedido sólo lo completa quien lo inició, una vez, en 10 minutos. Los tokens se guardan cifrados y nunca salen del servidor. Conectar y desconectar quedan en auditoría como seguridad | Hecho. Prueba de integración |
+| Adaptadores: Gmail API (`messages.list` al conectar y `history.list` después), Microsoft Graph (`delta` de Recibidos y Enviados) y Mailpit en desarrollo | Hecho. Gmail y Graph no se probaron contra los servicios reales (no hay apps registradas). El de Mailpit se probó contra Mailpit |
+| Sincronización cada 2 minutos por buzón. La decisión se toma con las cabeceras: del correo que no se registra, el cuerpo no se baja | Hecho. Prueba de integración: contactos conocidos, internos, desconocidos, excluidos y respuestas a un hilo del CRM |
+| Envío desde la cuenta (MIME completo): queda en los Enviados de la persona. Al volver en la sincronización se reconoce y no se duplica, aunque el proveedor le cambie el `Message-ID` | Hecho. Prueba de integración |
+| Sin buzón disponible al enviar, el mensaje falla y se avisa. Con el buzón para reconectar, el redactor lo advierte y no deja enviar. Si el proveedor rechaza los tokens, el buzón queda para reconectar y se avisa una vez (`mailbox_disconnected`) | Hecho. Prueba de integración |
+| Quien deja la organización deja de sincronizar: se borra la conexión y se revocan sus tokens | Hecho. Prueba de integración |
+| Plan: funcionalidad `crm.integrations.mailbox` (`DP04`, dentro de `crm.integrations.*`). Sin ella no se ofrece, no se sincroniza y se envía con el remitente del CRM | Hecho. dev-platform la incluye en los planes growth y scale |
+| Web: tarjeta en Preferencias (conectar, estado, exclusiones, desconectar), página de vuelta del proveedor, remitente y aviso en el redactor, motivo de falla legible en el hilo | Hecho. Sin recorrido en el navegador |
+| OpenAPI: rutas de `/communication/me/mailbox` | Hecho. Verificado al levantar la API |
+
+Reglas aplicadas que el plan no detallaba:
+- Registro:
+  - Un mensaje que incluye una dirección excluida no se registra, aunque también tenga contactos conocidos.
+  - Si el mismo correo llega a dos buzones de la organización, se registra una vez (por `Message-ID`).
+  - Lo sincronizado no genera el aviso "correo recibido": ya está en el buzón de la persona.
+  - El hilo nuevo es de la dueña del buzón; una respuesta a un hilo existente se suma a ese hilo. El alcance de `communication.view` se aplica igual que en E10.
+- Hasta 5 páginas por vuelta. Si quedan más, sigue otra vuelta enseguida. Si la posición incremental vence, se recorre de nuevo desde la última sincronización.
+- Se omiten los mensajes de más de 30 MB, los borradores, el spam y la papelera.
+- Con el buzón conectado no se usa la dirección de respuesta rastreable: las respuestas llegan al buzón y se sincronizan.
+- Reconectar la misma cuenta conserva la posición. Otra cuenta empieza de nuevo y revoca la anterior.
+- Permiso: conectar requiere `communication.send`.
+
+Dependencias que quedan registradas:
+- Registrar las apps OAuth del CRM en Google Cloud y en Microsoft Entra, y pasar la verificación de Google (CASA) y la de editor de Microsoft. Hasta entonces, sólo funciona en desarrollo (Mailpit) o con cuentas de prueba.
+
+Deja preparado:
+- E16: el patrón de buzón por persona (adaptador, tokens cifrados, sincronización por cabeceras) sirve para otros canales.
+
+Pendientes y deuda que quedan registrados:
+- No hubo recorrido en el navegador ni prueba con cuentas reales de Google o Microsoft.
+- Graph no informa `In-Reply-To` en la consulta incremental: una respuesta de alguien desconocido a un hilo del CRM no se registra en Outlook. En Gmail sí.
+- Los rebotes de lo enviado desde la cuenta llegan al buzón de la persona y no se registran como rebote.
+- Si Graph cambia el `Message-ID` de un envío a un destinatario que no es contacto, las respuestas abren un hilo nuevo.
+- No hay sincronización por notificaciones (Pub/Sub de Gmail, suscripciones de Graph): se consulta cada 2 minutos.
+- No hay pantalla para que un administrador vea o desconecte los buzones de otros.
+
+### E16 — WhatsApp Business
+
+**Objetivo.** Recibir y enviar mensajes de WhatsApp con la API oficial, asociados a clientes, leads y oportunidades.
+**Dependencias:** E10, E14; cuenta de WhatsApp Business en Meta, verificación del negocio, registro de cada número y aprobación de las plantillas en Meta. `D35` decide el proveedor.
+
+Decisiones (2026-12-29, `D35`):
+- **Proveedor:** Cloud API de Meta, sin BSP. Queda detrás de un cliente propio (`WhatsAppCloudApi`), y dev-platform simula la API en desarrollo.
+- **Números:** son de la organización y los configura un administrador. Cada conversación queda a cargo del responsable del contacto o de quien la inició.
+- **Desconocidos:** un teléfono que no coincide con nadie queda "Sin vincular", sin responsable. Sólo lo ve quien tiene `communication.view` con alcance de organización, y desde ahí se vincula o se crea un lead.
+- **Consentimiento:** dentro de las 24 h desde el último mensaje del contacto se escribe libre. Fuera de ese plazo sólo se puede usar una plantilla aprobada, y antes hay que registrar el consentimiento (cómo se dio, cuándo y quién, auditado). "BAJA" (o una baja manual) lo impide.
+
+**Estado: terminada, pendiente de aprobación (2026-12-29)**
+
+| Parte | Estado |
+|---|---|
+| Modelo: `WhatsAppNumber`, `WhatsAppTemplate`, `WhatsAppConversation`, `WhatsAppConversationLink`, `WhatsAppMessage` y `WhatsAppConsent`, con RLS ([modelo-datos.md](modelo-datos.md)) | Hecho. Migración `20261229020000_e16_whatsapp`, aplicada en la base de desarrollo |
+| Webhook público `integrations/whatsapp/webhook`: verificación de la URL (GET) y mensajes y estados firmados con el secreto de la app (`X-Hub-Signature-256` sobre el cuerpo crudo). Se encola una vez por cuerpo | Hecho. Prueba de integración (firma) y prueba con el simulador |
+| La organización se resuelve por el `phone_number_id`, con una función `SECURITY DEFINER`. Todo lo demás corre dentro de esa organización (RLS) | Hecho. Prueba de integración: el mismo teléfono a dos organizaciones queda en cada una |
+| Recepción: texto, botones, ubicación; imágenes y documentos se guardan como archivos y pasan por el antivirus (`D23`). No se duplica un mensaje repetido por Meta | Hecho. Prueba de integración (texto y duplicados). La bajada de archivos no tiene prueba |
+| Vinculación por teléfono exacto (E.164) con clientes y leads, ampliada como en correo (persona → empresa) | Hecho. Prueba de integración: un número parecido no se vincula |
+| Envío de texto dentro de las 24 h y de plantillas aprobadas, con la cantidad de datos que pide cada una. Sale por la cola `whatsapp` con reintentos. Los rechazos de Meta no se reintentan | Hecho. Prueba de integración |
+| Estados enviado → entregado → leído, que no retroceden; las fallas guardan el motivo | Hecho. Prueba de integración |
+| Consentimiento: registrar y dar de baja desde la conversación; "BAJA" y equivalentes lo revocan solos. Todo queda en auditoría | Hecho. Prueba de integración |
+| Aviso `whatsapp_received` a quien tiene la conversación (agrupado por conversación) | Hecho. Prueba de integración |
+| Configuración → Comunicación: números (alta verificada con Meta, token cifrado, activar o desactivar), URL del webhook y sincronización de plantillas | Hecho. Sin recorrido en el navegador |
+| Web: pestaña WhatsApp en Comunicación (filtros, "Sin vincular", búsqueda), conversación con burbujas, redactor según la ventana, plantillas con vista previa, consentimiento, vínculos y "Crear lead"; pestaña WhatsApp en las fichas de cliente, lead y oportunidad, con "Escribir por WhatsApp" | Hecho. Sin recorrido en el navegador |
+| Plan: funcionalidad `crm.integrations.whatsapp` (`DP04`, dentro de `crm.integrations.*`) | Hecho. dev-platform la incluye en los planes growth y scale |
+| dev-platform: Graph simulado (número, envío con estados que llegan solos, plantillas, archivos) y formulario para simular un mensaje entrante | Hecho. Probado contra la API y el worker |
+| OpenAPI: rutas de `/whatsapp` y `/settings/whatsapp` | Hecho. Verificado al levantar la API |
+
+Reglas aplicadas que el plan no detallaba:
+- Hasta 10 números por organización. Archivos recibidos de hasta 16 MB, de los tipos que ya admite el CRM; audio y video se registran como mensaje sin guardar el archivo.
+- Palabras de baja: "baja", "stop", "unsubscribe" y "cancelar suscripcion", como mensaje completo, sin distinguir mayúsculas, acentos ni signos.
+- Quien se dio de baja vuelve a poder recibir respuestas sólo si escribe después de la baja.
+- Las plantillas se crean y aprueban en Meta. El CRM las copia (sólo lectura) al agregar el número y con "Sincronizar plantillas".
+- Lo recibido "Sin vincular" no avisa a nadie. Quien escribe en una conversación sin responsable, o la vincula, se hace cargo (o el responsable del registro vinculado).
+- Por ahora no se envían archivos: sólo texto y plantillas con datos en el cuerpo.
+- Los mensajes no generan actividades en la bitácora ni eventos de dominio. Se ven en la pestaña WhatsApp de cada ficha.
+- Permisos: ver requiere `communication.view`; escribir, vincular y registrar el consentimiento requieren `communication.send`; los números, `settings.communication.manage`.
+
+Dependencias que quedan registradas:
+- Crear la app y la cuenta de WhatsApp Business en Meta, verificar el negocio y registrar cada número. Cargar la URL del webhook y suscribirla a `messages`.
+- Configurar en producción `WHATSAPP_GRAPH_URL`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN` y `API_PUBLIC_URL`. Con los valores de desarrollo, la API no arranca en producción.
+- Para que cada organización conecte su número sola hace falta el registro como proveedor de tecnología de Meta (Embedded Signup). Hasta entonces, los datos y el token se cargan a mano.
+- Hacer aprobar las plantillas en Meta.
+
+Pendientes y deuda que quedan registrados:
+- No hubo recorrido en el navegador ni prueba con la Cloud API real.
+- La conversación abierta se actualiza consultando cada 10 segundos. No hay tiempo real.
+- Se muestran los últimos 200 mensajes de cada conversación.
+- Un token vencido o revocado hace fallar los envíos con el motivo de Meta, pero no avisa al administrador.
 
 ---
 

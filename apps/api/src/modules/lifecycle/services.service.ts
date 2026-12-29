@@ -282,106 +282,118 @@ export class ServicesService {
   update(id: string, input: UpdateService): Promise<ServiceDto> {
     const ctx = this.access.current();
     return this.tenantDb.run(async (tx) => {
-      const s = await this.access.load(tx, ctx, id, 'services.edit', { lock: true });
-      if (s.version !== input.version) throw new AppError(ErrorCode.versionConflict);
-      if (s.status === 'cancelled') throw new AppError(ErrorCode.conflict);
-      const changes: Record<string, { from: unknown; to: unknown }> = {};
-      const data: Prisma.ContractedServiceUncheckedUpdateInput = {};
-      const set = <K extends keyof ContractedService>(key: K, value: ContractedService[K]) => {
-        const before = s[key];
-        const same =
-          before instanceof Prisma.Decimal
-            ? before.equals(value as Prisma.Decimal)
-            : before === value;
-        if (same) return;
-        changes[key] = {
-          from: before instanceof Prisma.Decimal ? before.toFixed(2) : before,
-          to: value instanceof Prisma.Decimal ? value.toFixed(2) : value,
-        };
-        (data as Record<string, unknown>)[key] = value;
-      };
-      if (input.name !== undefined) {
-        set('name', input.name);
-        set('nameKey', normalizeText(input.name).slice(0, 300));
-        delete changes.nameKey;
-      }
-      if (input.description !== undefined) set('description', input.description ?? null);
-      if (input.productId !== undefined) {
-        if (input.productId) {
-          const n = await tx.product.count({ where: { id: input.productId } });
-          if (n === 0) throw invalid('productId', 'not_found');
-        }
-        set('productId', input.productId ?? null);
-      }
-      if (input.renewalMode !== undefined) set('renewalMode', input.renewalMode);
-      if (input.renewalNoticeDays !== undefined) set('renewalNoticeDays', input.renewalNoticeDays);
-      if (input.termMonths !== undefined) set('termMonths', input.termMonths ?? null);
-      if (input.recurrence !== undefined) set('recurrence', input.recurrence);
-      if ((data.renewalMode ?? s.renewalMode) !== 'manual' && !(data.termMonths ?? s.termMonths)) {
-        throw invalid('termMonths', 'required_for_automatic');
-      }
-      if (input.ownerId !== undefined || input.teamId !== undefined) {
-        const ownerId = input.ownerId ?? s.ownerId;
-        const teamId = input.teamId === undefined ? s.teamId : (input.teamId ?? null);
-        if (ownerId !== s.ownerId || teamId !== s.teamId) {
-          this.permissions.assert(ctx, 'services.assign', s);
-          await this.assignees.assertAssignees(tx, { ownerId, teamId });
-          set('ownerId', ownerId);
-          set('teamId', teamId);
-        }
-      }
-      // Correcciones del período en curso, mientras su renovación no esté decidida.
-      const termEdit =
-        input.recurringAmount !== undefined ||
-        input.currency !== undefined ||
-        input.endDate !== undefined ||
-        input.recurrence !== undefined ||
-        input.termMonths !== undefined;
-      if (input.currency !== undefined) await this.assertCurrency(tx, input.currency);
-      if (input.recurringAmount !== undefined) {
-        set('recurringAmount', new Prisma.Decimal(input.recurringAmount));
-      }
-      if (input.currency !== undefined) set('currency', input.currency);
-      if (Object.keys(data).length > 0) {
-        await tx.contractedService.update({
-          where: { id },
-          data: { ...data, updatedBy: ctx.memberId, version: { increment: 1 } },
-        });
-      }
-      if (termEdit && s.currentTermId) {
-        const renewal = await tx.renewal.findFirst({ where: { termId: s.currentTermId } });
-        const open = !renewal || renewal.status === 'upcoming' || renewal.status === 'in_progress';
-        if (open) await this.correctTerm(tx, id, input, changes);
-      }
-      if (data.ownerId) {
-        await tx.renewal.updateMany({
-          where: { contractedServiceId: id, status: { in: ['upcoming', 'in_progress'] } },
-          data: { ownerId: data.ownerId as string },
-        });
-      }
-      await this.writer.refreshStatus(tx, id);
-      if (Object.keys(changes).length > 0) {
-        await this.audit.record(tx, {
-          category: data.ownerId || data.teamId !== undefined ? 'assignment' : 'data',
-          action: 'service.updated',
-          entityType: 'service',
-          entityId: id,
-          changes: changes as Prisma.InputJsonObject,
-        });
-        await this.writer.emit(tx, DomainEventType.serviceUpdated, id, {
-          partyId: s.partyId,
-          fields: Object.keys(changes),
-        });
-      }
-      await this.health.recompute(tx, [s.partyId]);
+      await this.updateIn(tx, ctx, id, input);
       return this.reader.detail(tx, ctx, await this.access.load(tx, ctx, id));
     });
+  }
+
+  /** Dentro de una transacción ajena (automatizaciones, E11). Sin `version`, sobre la actual. */
+  async updateIn(
+    tx: Tx,
+    ctx: AccessContext,
+    id: string,
+    input: Omit<UpdateService, 'version'> & { version?: number },
+  ): Promise<void> {
+    const s = await this.access.load(tx, ctx, id, 'services.edit', { lock: true });
+    if (input.version !== undefined && s.version !== input.version) {
+      throw new AppError(ErrorCode.versionConflict);
+    }
+    if (s.status === 'cancelled') throw new AppError(ErrorCode.conflict);
+    const changes: Record<string, { from: unknown; to: unknown }> = {};
+    const data: Prisma.ContractedServiceUncheckedUpdateInput = {};
+    const set = <K extends keyof ContractedService>(key: K, value: ContractedService[K]) => {
+      const before = s[key];
+      const same =
+        before instanceof Prisma.Decimal
+          ? before.equals(value as Prisma.Decimal)
+          : before === value;
+      if (same) return;
+      changes[key] = {
+        from: before instanceof Prisma.Decimal ? before.toFixed(2) : before,
+        to: value instanceof Prisma.Decimal ? value.toFixed(2) : value,
+      };
+      (data as Record<string, unknown>)[key] = value;
+    };
+    if (input.name !== undefined) {
+      set('name', input.name);
+      set('nameKey', normalizeText(input.name).slice(0, 300));
+      delete changes.nameKey;
+    }
+    if (input.description !== undefined) set('description', input.description ?? null);
+    if (input.productId !== undefined) {
+      if (input.productId) {
+        const n = await tx.product.count({ where: { id: input.productId } });
+        if (n === 0) throw invalid('productId', 'not_found');
+      }
+      set('productId', input.productId ?? null);
+    }
+    if (input.renewalMode !== undefined) set('renewalMode', input.renewalMode);
+    if (input.renewalNoticeDays !== undefined) set('renewalNoticeDays', input.renewalNoticeDays);
+    if (input.termMonths !== undefined) set('termMonths', input.termMonths ?? null);
+    if (input.recurrence !== undefined) set('recurrence', input.recurrence);
+    if ((data.renewalMode ?? s.renewalMode) !== 'manual' && !(data.termMonths ?? s.termMonths)) {
+      throw invalid('termMonths', 'required_for_automatic');
+    }
+    if (input.ownerId !== undefined || input.teamId !== undefined) {
+      const ownerId = input.ownerId ?? s.ownerId;
+      const teamId = input.teamId === undefined ? s.teamId : (input.teamId ?? null);
+      if (ownerId !== s.ownerId || teamId !== s.teamId) {
+        this.permissions.assert(ctx, 'services.assign', s);
+        await this.assignees.assertAssignees(tx, { ownerId, teamId });
+        set('ownerId', ownerId);
+        set('teamId', teamId);
+      }
+    }
+    // Correcciones del período en curso, mientras su renovación no esté decidida.
+    const termEdit =
+      input.recurringAmount !== undefined ||
+      input.currency !== undefined ||
+      input.endDate !== undefined ||
+      input.recurrence !== undefined ||
+      input.termMonths !== undefined;
+    if (input.currency !== undefined) await this.assertCurrency(tx, input.currency);
+    if (input.recurringAmount !== undefined) {
+      set('recurringAmount', new Prisma.Decimal(input.recurringAmount));
+    }
+    if (input.currency !== undefined) set('currency', input.currency);
+    if (Object.keys(data).length > 0) {
+      await tx.contractedService.update({
+        where: { id },
+        data: { ...data, updatedBy: ctx.memberId, version: { increment: 1 } },
+      });
+    }
+    if (termEdit && s.currentTermId) {
+      const renewal = await tx.renewal.findFirst({ where: { termId: s.currentTermId } });
+      const open = !renewal || renewal.status === 'upcoming' || renewal.status === 'in_progress';
+      if (open) await this.correctTerm(tx, id, input, changes);
+    }
+    if (data.ownerId) {
+      await tx.renewal.updateMany({
+        where: { contractedServiceId: id, status: { in: ['upcoming', 'in_progress'] } },
+        data: { ownerId: data.ownerId as string },
+      });
+    }
+    await this.writer.refreshStatus(tx, id);
+    if (Object.keys(changes).length > 0) {
+      await this.audit.record(tx, {
+        category: data.ownerId || data.teamId !== undefined ? 'assignment' : 'data',
+        action: 'service.updated',
+        entityType: 'service',
+        entityId: id,
+        changes: changes as Prisma.InputJsonObject,
+      });
+      await this.writer.emit(tx, DomainEventType.serviceUpdated, id, {
+        partyId: s.partyId,
+        fields: Object.keys(changes),
+      });
+    }
+    await this.health.recompute(tx, [s.partyId]);
   }
 
   private async correctTerm(
     tx: Tx,
     serviceId: string,
-    input: UpdateService,
+    input: Omit<UpdateService, 'version'>,
     changes: Record<string, { from: unknown; to: unknown }>,
   ): Promise<void> {
     const s = await tx.contractedService.findFirstOrThrow({ where: { id: serviceId } });

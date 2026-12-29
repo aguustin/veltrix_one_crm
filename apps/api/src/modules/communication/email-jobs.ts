@@ -27,6 +27,7 @@ import { EmailQueue, FOLLOW_UP_JOB, SEND_JOB, type MessageJob } from './email-qu
 import { addresses, EmailReader } from './email-reader';
 import { EmailRecords } from './email-records';
 import { EmailsService } from './emails.service';
+import { MailboxSender, MailboxUnavailable } from './mailbox/mailbox-sender';
 
 const SWEEP_JOB = 'communication.sweep';
 /** Espera de adjuntos (PDF de la propuesta, análisis antivirus) antes de dar el envío por fallido. */
@@ -70,6 +71,7 @@ export class EmailJobs implements OnModuleInit {
     private readonly preferences: PreferencesService,
     private readonly notifier: Notifier,
     private readonly outbox: Outbox,
+    private readonly mailbox: MailboxSender,
     @Inject(COMMERCIAL_MAIL) private readonly mail: CommercialMailProvider,
     @Inject(OBJECT_STORAGE) private readonly storage: ObjectStorage,
     @Inject(ENV) private readonly env: Env,
@@ -126,24 +128,34 @@ export class EmailJobs implements OnModuleInit {
               content: await this.buffer(f.storageKey),
             })),
           );
-          ({ providerMessageId } = await this.mail.send({
+          const content = {
             from: { address: m.fromAddress, name: m.fromName },
-            replyTo: this.reader.tokens.replyAddress(prepared.replyToken),
-            envelopeFrom: this.reader.tokens.bounceAddress(m.id),
             to: addresses(m.to),
             cc: addresses(m.cc),
             bcc: addresses(m.bcc),
             subject: m.subject,
             text: m.bodyText,
             html: this.html(m, prepared.tracking),
-            messageId: m.messageIdHeader,
-            inReplyTo: m.inReplyTo,
             references: prepared.references,
             attachments,
-          }));
+          };
+          // E15: desde el buzón conectado; las respuestas llegan a ese buzón y se sincronizan.
+          ({ providerMessageId } = m.mailboxConnectionId
+            ? await this.mailbox.send(organizationId, m, content)
+            : await this.mail.send({
+                ...content,
+                replyTo: this.reader.tokens.replyAddress(prepared.replyToken),
+                envelopeFrom: this.reader.tokens.bounceAddress(m.id),
+                messageId: m.messageIdHeader,
+                inReplyTo: m.inReplyTo,
+              }));
         } catch (error) {
-          // Se reintenta con espera creciente; agotados los intentos, queda fallido y se avisa.
-          if (job.attemptsMade + 1 < (job.opts.attempts ?? 1)) {
+          // Sin buzón disponible no tiene sentido reintentar: falla y se avisa para reconectar.
+          // Si no, se reintenta con espera creciente; agotados los intentos, falla y se avisa.
+          if (
+            !(error instanceof MailboxUnavailable) &&
+            job.attemptsMade + 1 < (job.opts.attempts ?? 1)
+          ) {
             await run((tx) =>
               tx.emailMessage.update({ where: { id: messageId }, data: { sendLeaseUntil: null } }),
             );

@@ -19,7 +19,7 @@ import {
 import { useDebounced } from '@/lib/use-debounced';
 import { linksOf, type NamedRecord, type ParticipantDraft } from './draft';
 
-function Chips({
+export function Chips({
   items,
   onRemove,
 }: {
@@ -196,7 +196,7 @@ function LeadSelect({
   );
 }
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+export const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** Personas del equipo, contactos o un correo suelto. */
 export function ParticipantsField({

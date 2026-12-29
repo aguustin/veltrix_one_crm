@@ -9,6 +9,10 @@ import {
   CreateStageSchema,
   DeleteStageSchema,
   ForecastQuerySchema,
+  ForecastAdjustSchema,
+  ForecastCellQuerySchema,
+  type ForecastAdjust,
+  type ForecastCellQuery,
   LoseOpportunitySchema,
   MoveStageSchema,
   OpportunityBoardQuerySchema,
@@ -48,7 +52,7 @@ import {
   type WinOpportunity,
 } from '@crm/contracts';
 import { z } from 'zod';
-import { RequirePermission } from '../../core/auth/access.decorators';
+import { RequirePermission, ReadOnlyAction } from '../../core/auth/access.decorators';
 import { ZodPipe } from '../../core/validation/zod.pipe';
 import { OpportunitiesService } from './opportunities.service';
 import { PipelinesService } from './pipelines.service';
@@ -67,6 +71,7 @@ export class OpportunitiesController {
   ) {}
 
   @Post('query')
+  @ReadOnlyAction()
   @HttpCode(200)
   @RequirePermission('opportunities.view')
   query(@Body(new ZodPipe(OpportunityQuerySchema)) body: OpportunityQuery) {
@@ -99,6 +104,24 @@ export class OpportunitiesController {
   @RequirePermission('opportunities.view')
   forecast(@Query(new ZodPipe(ForecastQuerySchema)) query: ForecastQuery) {
     return this.analytics.forecast(query);
+  }
+
+  @Post('forecast/adjustments')
+  @RequirePermission('forecast.adjust')
+  adjustForecast(@Body(new ZodPipe(ForecastAdjustSchema)) body: ForecastAdjust) {
+    return this.analytics.adjust(body);
+  }
+
+  @Get('forecast/adjustments')
+  @RequirePermission('opportunities.view')
+  forecastAdjustments(@Query(new ZodPipe(ForecastCellQuerySchema)) query: ForecastCellQuery) {
+    return this.analytics.adjustments(query).then((items) => ({ items }));
+  }
+
+  @Get('forecast/history')
+  @RequirePermission('opportunities.view')
+  forecastHistory(@Query(new ZodPipe(ForecastCellQuerySchema)) query: ForecastCellQuery) {
+    return this.analytics.history(query);
   }
 
   @Post()

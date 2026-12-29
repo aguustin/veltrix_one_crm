@@ -7,9 +7,11 @@ import {
   FileText,
   Handshake,
   House,
+  Mail,
   Package,
   Settings,
   Target,
+  Workflow,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -21,6 +23,8 @@ export type ModuleId =
   | 'proposals'
   | 'renewals'
   | 'activities'
+  | 'communication'
+  | 'automations'
   | 'reports'
   | 'catalog'
   | 'settings';
@@ -40,8 +44,8 @@ export interface AppModule {
 }
 
 /**
- * Módulos en el orden de docs/ux-ui.md §2.2. Los de P2 (comunicación, automatizaciones) se agregan
- * con su etapa: no se muestran ítems "próximamente".
+ * Módulos en el orden de docs/ux-ui.md §2.2. Los de P2 que faltan (automatizaciones) se agregan con
+ * su etapa: no se muestran ítems "próximamente".
  */
 export const MODULES: AppModule[] = [
   { id: 'home', href: '/home', icon: House, group: 'top', key: 'h', mobile: true },
@@ -96,6 +100,23 @@ export const MODULES: AppModule[] = [
     permission: 'activities.view',
     key: 'a',
     mobile: true,
+  },
+  {
+    id: 'communication',
+    href: '/communication',
+    icon: Mail,
+    group: 'work',
+    permission: 'communication.view',
+    feature: 'crm.communication',
+    key: 'm',
+  },
+  {
+    id: 'automations',
+    href: '/automations',
+    icon: Workflow,
+    group: 'work',
+    permission: 'automations.view',
+    feature: 'crm.automations',
   },
   {
     id: 'reports',
@@ -196,13 +217,15 @@ export type SettingsPage =
   | 'currencies'
   | 'proposals'
   | 'renewals'
+  | 'communication'
   | 'trash'
   | 'imports'
   | 'audit'
   | 'requirements'
   | 'forms'
   | 'sharedViews'
-  | 'sectorPackages';
+  | 'sectorPackages'
+  | 'integrations';
 
 export interface SettingsEntry {
   id: SettingsPage;
@@ -277,6 +300,11 @@ export const SETTINGS_GROUPS: { id: string; entries: SettingsEntry[] }[] = [
       { id: 'proposals', href: '/settings/proposals', anyOf: ['settings.proposals.manage'] },
       { id: 'renewals', href: '/settings/renewals', anyOf: ['settings.renewals.manage'] },
       {
+        id: 'communication',
+        href: '/settings/communication',
+        anyOf: ['settings.communication.manage'],
+      },
+      {
         id: 'trash',
         href: '/settings/trash',
         anyOf: [
@@ -298,6 +326,11 @@ export const SETTINGS_GROUPS: { id: string; entries: SettingsEntry[] }[] = [
         anyOf: ['customers.import', 'leads.import', 'opportunities.import', 'activities.import'],
       },
       { id: 'audit', href: '/settings/audit', anyOf: ['audit.view'] },
+      {
+        id: 'integrations',
+        href: '/settings/integrations',
+        anyOf: ['settings.integrations.manage'],
+      },
     ],
   },
 ];

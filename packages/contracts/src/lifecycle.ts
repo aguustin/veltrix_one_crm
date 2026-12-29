@@ -108,9 +108,7 @@ export type HealthDto = z.infer<typeof HealthSchema>;
 
 /** Fijar a mano (con motivo) o volver al cálculo (`status: null`). */
 export const SetHealthSchema = z.discriminatedUnion('mode', [
-  z
-    .object({ mode: z.literal('manual'), status: HealthStatus, reason: text(500).min(1) })
-    .strict(),
+  z.object({ mode: z.literal('manual'), status: HealthStatus, reason: text(500).min(1) }).strict(),
   z.object({ mode: z.literal('auto') }).strict(),
 ]);
 export type SetHealth = z.infer<typeof SetHealthSchema>;

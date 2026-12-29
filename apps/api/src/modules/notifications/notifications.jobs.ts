@@ -17,8 +17,12 @@ import { QueueName } from '../../core/queue/queues';
 import { Scheduler } from '../../core/queue/scheduler';
 import { LookupsService } from '../customization/lookups.service';
 import { PreferencesService } from '../settings/preferences.service';
-import { notificationEmail } from './email-template';
-import { EMAIL_JOB, Notifier, type EmailJob } from './notifier';
+import { Realtime } from '../../core/realtime/realtime';
+import { localDate, localTime } from '@crm/shared';
+import { digestEmail, notificationEmail } from './email-template';
+import { EMAIL_JOB, Notifier, PUSH_JOB, type EmailJob } from './notifier';
+import { PushSender, type PushTarget } from './push';
+import { isoWeekday, quietUntil } from './schedule';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** Retención de la bandeja (D12). */
@@ -31,6 +35,9 @@ const PENDING_MS = 2 * 60 * 1000;
 const PENDING_JOB = 'notifications.pending';
 const RETENTION_JOB = 'notifications.retention';
 const RETENTION_ORG_JOB = 'notifications.retention-org';
+const DIGEST_JOB = 'notifications.digest';
+/** Avisos por resumen; el resto se cuenta al final. */
+const DIGEST_ITEMS = 50;
 
 /** Avisos de asignación de registros, correos y retención de la bandeja. */
 @Injectable()
@@ -47,6 +54,8 @@ export class NotificationsJobs implements OnModuleInit {
     private readonly jobs: JobRegistry,
     private readonly queues: QueueService,
     private readonly scheduler: Scheduler,
+    private readonly push: PushSender,
+    private readonly realtime: Realtime,
     @Inject(MAIL) private readonly mail: MailProvider,
     @Inject(CLOCK) private readonly clock: Clock,
     @Inject(ENV) private readonly env: Env,
@@ -177,13 +186,25 @@ export class NotificationsJobs implements OnModuleInit {
     });
 
     this.jobs.register(QueueName.email, EMAIL_JOB, (job) => this.deliver(job));
+    this.jobs.register(QueueName.email, PUSH_JOB, (job) => this.deliverPush(job));
+    // E13: cada 15 minutos se envían los resúmenes de quienes llegaron a su hora local.
+    this.scheduler.register({
+      id: 'notifications-digest',
+      queue: QueueName.scheduled,
+      jobName: DIGEST_JOB,
+      everyMs: 15 * 60_000,
+    });
+    this.jobs.register(QueueName.scheduled, DIGEST_JOB, () => this.digests());
     this.scheduler.register({
       id: 'notifications-pending',
       queue: QueueName.scheduled,
       jobName: PENDING_JOB,
       everyMs: 60_000,
     });
-    this.jobs.register(QueueName.scheduled, PENDING_JOB, () => this.resumePending());
+    this.jobs.register(QueueName.scheduled, PENDING_JOB, async () => {
+      await this.resumePending();
+      await this.wakeSnoozed();
+    });
 
     this.scheduler.register({
       id: 'notifications-retention',
@@ -237,9 +258,78 @@ export class NotificationsJobs implements OnModuleInit {
     return this.tenantDb.run((tx) => tx.notificationDelivery.update({ where: { id }, data }));
   }
 
-  private async claim(tx: Tx, id: string) {
+  /** E13: Web Push a cada navegador suscrito. No se reintenta: el aviso sigue en la bandeja. */
+  private deliverPush(job: Job): Promise<string> {
+    const { organizationId, deliveryId: id } = job.data as EmailJob;
+    return requestContext.run(
+      { requestId: `job:${job.id}`, actorType: 'system', organizationId },
+      async () => {
+        const claimed = await this.tenantDb.run(async (tx) => {
+          const message = await this.claim(tx, id, 'push');
+          if (!message) return null;
+          const subscriptions = await tx.pushSubscription.findMany({
+            where: { memberId: message.recipientId },
+            select: { id: true, endpoint: true, keys: true },
+          });
+          return { message, subscriptions };
+        });
+        if (!claimed) return 'skipped';
+        const { message, subscriptions } = claimed;
+        const gone: string[] = [];
+        const used: string[] = [];
+        for (const sub of subscriptions) {
+          const result = await this.push.send(
+            { endpoint: sub.endpoint, keys: sub.keys as PushTarget['keys'] },
+            {
+              title: message.title,
+              body: message.details.join(' · '),
+              url: message.url,
+              tag: message.tag,
+            },
+          );
+          if (result === 'gone') gone.push(sub.id);
+          if (result === 'sent') used.push(sub.id);
+        }
+        await this.tenantDb.run(async (tx) => {
+          if (gone.length > 0)
+            await tx.pushSubscription.deleteMany({ where: { id: { in: gone } } });
+          if (used.length > 0) {
+            await tx.pushSubscription.updateMany({
+              where: { id: { in: used } },
+              data: { lastUsedAt: this.clock.now() },
+            });
+          }
+          await tx.notificationDelivery.update({
+            where: { id },
+            data:
+              used.length > 0
+                ? { status: 'sent', sentAt: this.clock.now(), error: null }
+                : { status: 'failed', error: gone.length > 0 ? 'unsubscribed' : 'rejected' },
+          });
+        });
+        return used.length > 0 ? 'sent' : 'failed';
+      },
+    );
+  }
+
+  private async claim(
+    tx: Tx,
+    id: string,
+  ): Promise<{ to: string; subject: string; text: string; html: string } | null>;
+  private async claim(
+    tx: Tx,
+    id: string,
+    channel: 'push',
+  ): Promise<{
+    recipientId: string;
+    title: string;
+    details: string[];
+    url: string;
+    tag: string;
+  } | null>;
+  private async claim(tx: Tx, id: string, channel: 'email' | 'push' = 'email') {
     const { count } = await tx.notificationDelivery.updateMany({
-      where: { id, status: 'pending' },
+      where: { id, status: 'pending', channel },
       data: { status: 'sending' },
     });
     if (count === 0) return null;
@@ -255,18 +345,26 @@ export class NotificationsJobs implements OnModuleInit {
       return null;
     }
     const { locale, timezone } = await this.preferences.effective(tx, n.recipientId);
-    return {
-      to: n.recipient.email,
-      ...notificationEmail({
-        titleKey: n.titleKey,
-        count: n.groupCount,
-        params: n.params as Record<string, string | null>,
-        subject,
-        locale,
-        timeZone: timezone,
-        baseUrl: this.env.WEB_BASE_URL,
-      }),
-    };
+    const {
+      title,
+      details,
+      url,
+      subject: emailSubject,
+      text,
+      html,
+    } = notificationEmail({
+      titleKey: n.titleKey,
+      count: n.groupCount,
+      params: n.params as Record<string, string | null>,
+      subject,
+      locale,
+      timeZone: timezone,
+      baseUrl: this.env.WEB_BASE_URL,
+    });
+    if (channel === 'push') {
+      return { recipientId: n.recipientId, title, details, url, tag: n.id };
+    }
+    return { to: n.recipient.email, subject: emailSubject, text, html };
   }
 
   /** Retoma los envíos que no llegaron a la cola y cierra los que quedaron a medias. */
@@ -281,16 +379,177 @@ export class NotificationsJobs implements OnModuleInit {
             data: { status: 'failed', error: 'interrupted' },
           });
           return tx.notificationDelivery.findMany({
-            where: { status: 'pending', createdAt: before(PENDING_MS) },
-            select: { id: true },
+            where: {
+              status: 'pending',
+              createdAt: before(PENDING_MS),
+              // Lo que espera al fin del horario silencioso ya tiene su envío demorado en la cola.
+              OR: [{ notBefore: null }, { notBefore: before(PENDING_MS) }],
+            },
+            select: { id: true, channel: true },
             take: 500,
           });
         },
         { organizationId },
       );
-      for (const { id } of pending) {
-        await this.notifier.enqueueEmail({ organizationId, deliveryId: id });
+      for (const { id, channel } of pending) {
+        await this.notifier.enqueueDelivery(channel, { organizationId, deliveryId: id });
       }
+    }
+  }
+
+  /** E13: los avisos pospuestos vuelven arriba de la bandeja, como nuevos. */
+  private async wakeSnoozed(): Promise<void> {
+    const now = this.clock.now();
+    for (const organizationId of await this.systemDb.organizationsWithDueWork('snoozes', now)) {
+      const recipients = await this.tenantDb.run(
+        async (tx) => {
+          const due = await tx.notification.findMany({
+            where: { snoozedUntil: { lte: now } },
+            select: { id: true, recipientId: true },
+            take: 1000,
+          });
+          await tx.notification.updateMany({
+            where: { id: { in: due.map((n) => n.id) } },
+            data: { snoozedUntil: null, readAt: null, createdAt: now },
+          });
+          return [...new Set(due.map((n) => n.recipientId))];
+        },
+        { organizationId },
+      );
+      for (const memberId of recipients) {
+        await this.realtime.publish({ organizationId, memberId, signal: 'notifications' });
+      }
+    }
+  }
+
+  // ── Resúmenes (E13) ──────────────────────────────────────────
+  /**
+   * Cada persona recibe su resumen cuando su hora local llega a la elegida (fuera del horario
+   * silencioso); el semanal, además, el día elegido. La fecha local del último envío evita repetirlo:
+   * se marca antes de enviar y se revierte si el servidor lo rechaza.
+   */
+  async digests(): Promise<void> {
+    const now = this.clock.now();
+    for (const organizationId of await this.systemDb.organizationsWithDueWork('digests', now)) {
+      await requestContext.run(
+        { requestId: `digest:${organizationId}`, actorType: 'system', organizationId },
+        async () => {
+          const pending = await this.tenantDb.run(
+            (tx) =>
+              tx.notification.groupBy({
+                by: ['recipientId', 'digest'],
+                where: { digest: { not: null }, digestedAt: null, createdAt: { lte: now } },
+              }),
+            { organizationId },
+          );
+          for (const { recipientId, digest } of pending) {
+            if (digest !== 'daily' && digest !== 'weekly') continue;
+            try {
+              await this.sendDigest(organizationId, recipientId, digest, now);
+            } catch (error) {
+              this.logger.warn(
+                { organizationId, recipientId, error: String(error) },
+                'resumen no enviado',
+              );
+            }
+          }
+        },
+      );
+    }
+  }
+
+  private async sendDigest(
+    organizationId: string,
+    recipientId: string,
+    period: 'daily' | 'weekly',
+    now: Date,
+  ): Promise<void> {
+    const field = period === 'daily' ? 'dailyDigestOn' : 'weeklyDigestOn';
+    const claimed = await this.tenantDb.run(
+      async (tx) => {
+        const { locale, timezone } = await this.preferences.effective(tx, recipientId);
+        const pref = await tx.userPreference.findUnique({ where: { memberId: recipientId } });
+        const day = localDate(now, timezone);
+        const hour = Number(localTime(now, timezone).slice(0, 2));
+        if (hour < (pref?.digestHour ?? 8)) return null;
+        if (period === 'weekly' && isoWeekday(day) !== (pref?.digestWeekday ?? 1)) return null;
+        if (quietUntil(now, timezone, pref?.quietStart ?? null, pref?.quietEnd ?? null))
+          return null;
+        const last = pref?.[field];
+        if (last && last.toISOString().slice(0, 10) === day) return null;
+        const previous = last ?? null;
+        const date = new Date(`${day}T00:00:00Z`);
+        await tx.userPreference.upsert({
+          where: { memberId: recipientId },
+          create: { memberId: recipientId, organizationId, [field]: date },
+          update: { [field]: date },
+        });
+
+        const rows = await tx.notification.findMany({
+          where: { recipientId, digest: period, digestedAt: null, createdAt: { lte: now } },
+          orderBy: { createdAt: 'desc' },
+          include: { recipient: true },
+        });
+        await tx.notification.updateMany({
+          where: { id: { in: rows.map((r) => r.id) } },
+          data: { digestedAt: now },
+        });
+        const ctx = await this.notifier.contextOf(tx, recipientId);
+        // Lo leído o lo que ya no puede ver no se repite en el resumen.
+        const unread = rows.filter((r) => !r.readAt);
+        const subjects = ctx ? await this.notifier.subjects(tx, ctx, unread) : new Map();
+        const visible = unread.filter((r) => subjects.has(r.id));
+        if (visible.length === 0 || !rows[0]) return { ids: [], previous, to: '', message: null };
+        const items = visible.slice(0, DIGEST_ITEMS).map((n) => {
+          const { title, details, url } = notificationEmail({
+            titleKey: n.titleKey,
+            count: n.groupCount,
+            params: n.params as Record<string, string | null>,
+            subject: subjects.get(n.id),
+            locale,
+            timeZone: timezone,
+            baseUrl: this.env.WEB_BASE_URL,
+          });
+          return { title, details, url };
+        });
+        return {
+          ids: rows.map((r) => r.id),
+          previous,
+          to: rows[0].recipient.email,
+          message: digestEmail({
+            period,
+            items,
+            more: visible.length - items.length,
+            locale,
+            baseUrl: this.env.WEB_BASE_URL,
+          }),
+        };
+      },
+      { organizationId },
+    );
+    if (!claimed?.message) return;
+    const { ids, previous, to, message } = claimed;
+    try {
+      await this.mail.send({
+        id: `digest:${period}:${recipientId}:${now.toISOString()}`,
+        to,
+        ...message,
+      });
+    } catch (error) {
+      await this.tenantDb.run(
+        async (tx) => {
+          await tx.notification.updateMany({
+            where: { id: { in: ids } },
+            data: { digestedAt: null },
+          });
+          await tx.userPreference.update({
+            where: { memberId: recipientId },
+            data: { [field]: previous },
+          });
+        },
+        { organizationId },
+      );
+      throw error;
     }
   }
 

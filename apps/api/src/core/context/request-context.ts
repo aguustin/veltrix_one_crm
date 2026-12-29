@@ -15,6 +15,13 @@ export interface RequestContext {
   actorId?: string;
   ip?: string;
   userAgent?: string;
+  /**
+   * E11: lo hace una regla de automatización. Los eventos que produce llevan la profundidad, para
+   * cortar las cadenas de reglas que se disparan entre sí.
+   */
+  automation?: { ruleId: string; depth: number };
+  /** E14 (D24): el pedido lo hace un cliente de API, con estos alcances. */
+  apiClient?: { id: string; scopes: readonly string[] };
 }
 
 const storage = new AsyncLocalStorage<RequestContext>();

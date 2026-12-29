@@ -35,7 +35,7 @@ import {
   type UpdateTag,
 } from '@crm/contracts';
 import { z } from 'zod';
-import { AnyMember, RequirePermission } from '../../core/auth/access.decorators';
+import { AnyMember, RequirePermission, ForApiClients } from '../../core/auth/access.decorators';
 import { ZodPipe } from '../../core/validation/zod.pipe';
 import { CustomFieldsService } from './custom-fields.service';
 import { FormLayoutsService } from './form-layouts.service';
@@ -63,6 +63,7 @@ export class CustomizationController {
   /** El servicio exige un rol del CRM. */
   @Get('lookups')
   @AnyMember()
+  @ForApiClients()
   all() {
     return this.lookups.lookups();
   }
@@ -70,6 +71,7 @@ export class CustomizationController {
   /** El servicio exige un rol del CRM. */
   @Get('directory/members')
   @AnyMember()
+  @ForApiClients()
   members(@Query(new ZodPipe(MembersQuery)) query: z.infer<typeof MembersQuery>) {
     return this.lookups.members(query.q);
   }
@@ -146,6 +148,7 @@ export class CustomizationController {
   /** Los formularios marcan y piden los campos exigidos. */
   @Get('requirements')
   @AnyMember()
+  @ForApiClients()
   requirements() {
     return this.requirementRules.list();
   }
@@ -159,6 +162,7 @@ export class CustomizationController {
   // ── Formularios configurables ────────────────────────────────
   @Get('forms/:entity')
   @AnyMember()
+  @ForApiClients()
   form(
     @Param('entity', Entity) entity: FieldEntity,
     @Query(new ZodPipe(VariantQuery)) query: z.infer<typeof VariantQuery>,

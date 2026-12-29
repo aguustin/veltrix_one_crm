@@ -45,7 +45,7 @@ import { TagsService } from '../customization/tags.service';
 import { SearchService } from '../search/search.service';
 import { PreferencesService } from '../settings/preferences.service';
 import { CloseHooks } from './close-hooks';
-import { dayDate, rateTable, totals, type RateTable } from './money';
+import { closedBase, dayDate, rateTable, totals, type RateTable } from './money';
 import { OpportunityAccess } from './opportunity-access';
 import {
   opportunitySort,
@@ -161,7 +161,8 @@ export class OpportunitiesService {
         const key = o[field] === null ? null : String(o[field]);
         const sum = sums.get(key) ?? { amount: zero, weighted: zero, noAmount: 0, noRate: 0 };
         sums.set(key, sum);
-        const value = o.status === 'open' ? rates.value(o.amount, o.currency).value : o.amountBase;
+        const value =
+          o.status === 'open' ? rates.value(o.amount, o.currency).value : closedBase(o, rates);
         if (o.amount === null) sum.noAmount += 1;
         else if (value === null) sum.noRate += 1;
         if (value === null) continue;
@@ -1237,7 +1238,7 @@ export class OpportunitiesService {
     });
   }
 
-  private async setTags(
+  async setTags(
     tx: Tx,
     ctx: AccessContext,
     id: string,
@@ -1256,6 +1257,8 @@ export class OpportunitiesService {
       entityId: id,
       changes,
     });
+    // Las automatizaciones (E11) pueden dispararse con el cambio de etiquetas.
+    await this.emit(tx, DomainEventType.opportunityUpdated, id, { fields: ['tagIds'] });
   }
 
   async trash(tx: Tx, ctx: AccessContext, id: string): Promise<void> {

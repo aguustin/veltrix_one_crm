@@ -2,7 +2,9 @@
 
 import type { ActivityDto } from '@crm/contracts';
 import { Badge, RichText } from '@crm/ui';
+import Link from 'next/link';
 import { useTranslations } from 'next-intl';
+import { threadHref } from '@/lib/communication';
 import { ActivityLink, useOutcome } from './bits';
 
 /** Lo registrado, en la línea de tiempo. */
@@ -25,6 +27,14 @@ export function ActivityCard({ activity: a }: { activity: ActivityDto }) {
       </div>
       {facts.length > 0 ? <p className="text-ink-3 text-xs">{facts.join(' · ')}</p> : null}
       {a.description ? <RichText doc={a.description} className="mt-1.5" /> : null}
+      {a.emailThreadId ? (
+        <Link
+          href={threadHref(a.emailThreadId)}
+          className="text-accent-ink mt-1.5 inline-block text-xs hover:underline"
+        >
+          {t('viewEmail')}
+        </Link>
+      ) : null}
     </article>
   );
 }

@@ -1,8 +1,19 @@
 'use client';
 
 import type { NotificationDto } from '@crm/contracts';
-import { localDate } from '@crm/shared/time';
-import { Button, buttonClass, cn, EmptyState, IconButton, Segmented, Skeleton } from '@crm/ui';
+import { addDays, localDate } from '@crm/shared/time';
+import {
+  Button,
+  buttonClass,
+  cn,
+  EmptyState,
+  IconButton,
+  Menu,
+  MenuItem,
+  MenuSeparator,
+  Segmented,
+  Skeleton,
+} from '@crm/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   AlarmClock,
@@ -16,7 +27,16 @@ import {
   Hourglass,
   Mail,
   MailOpen,
+  MailWarning,
+  MessageCircle,
   Settings,
+  Workflow,
+  OctagonAlert,
+  AtSign,
+  BellOff,
+  BellRing,
+  ShieldAlert,
+  Webhook,
   UserRoundPen,
   type LucideIcon,
   FileCheck,
@@ -27,20 +47,21 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { LoadError } from '@/components/load-error';
-import { useTimezone } from '@/lib/activities';
+import { toInstant, useTimezone } from '@/lib/activities';
 import { api } from '@/lib/client-api';
 import {
   notificationHref,
   useMarkNotification,
   useNotifications,
   useNotificationText,
+  useSnoozeNotification,
   useUnread,
   type NotificationFilter,
 } from '@/lib/notifications';
 import { useErrors } from '@/lib/use-errors';
 import { useFormat } from '@/lib/use-format';
 
-const FILTERS: NotificationFilter[] = ['all', 'unread', 'assignments'];
+const FILTERS: NotificationFilter[] = ['all', 'unread', 'assignments', 'snoozed'];
 const ICON: Record<NotificationDto['type'], LucideIcon> = {
   record_assigned: UserRoundPen,
   activity_assigned: CalendarPlus,
@@ -54,6 +75,15 @@ const ICON: Record<NotificationDto['type'], LucideIcon> = {
   import_finished: FileDown,
   renewal_due: CalendarClock,
   renewal_auto_renewed: RefreshCw,
+  email_received: MailOpen,
+  email_failed: MailWarning,
+  automation_errored: OctagonAlert,
+  automation_notice: Workflow,
+  mention: AtSign,
+  security_alert: ShieldAlert,
+  webhook_disabled: Webhook,
+  mailbox_disconnected: MailWarning,
+  whatsapp_received: MessageCircle,
 };
 
 /** Avisos por día. Se usa en el panel del encabezado y en la página completa. */
@@ -119,7 +149,13 @@ export function Inbox({ onNavigate }: { onNavigate?: () => void }) {
       ) : days.length === 0 ? (
         <EmptyState
           icon={Bell}
-          title={t(filter === 'unread' ? 'notifications.allRead' : 'header.notificationsEmpty')}
+          title={t(
+            filter === 'unread'
+              ? 'notifications.allRead'
+              : filter === 'snoozed'
+                ? 'notifications.snoozedEmpty'
+                : 'header.notificationsEmpty',
+          )}
           description={t('header.notificationsEmptyBody')}
         />
       ) : (
@@ -218,6 +254,52 @@ function Item({
         label={t(isRead ? 'markUnread' : 'markRead')}
         onClick={() => mark.mutate({ id: n.id, read: !isRead })}
       />
+      <SnoozeMenu notification={n} />
     </li>
+  );
+}
+
+/** E13: posponer un aviso; vuelve arriba de la bandeja a la hora elegida. */
+function SnoozeMenu({ notification: n }: { notification: NotificationDto }) {
+  const t = useTranslations('notifications');
+  const format = useFormat();
+  const timezone = useTimezone();
+  const snooze = useSnoozeNotification();
+  const today = localDate(format.now, timezone);
+  const weekday = new Date(`${today}T12:00:00Z`).getUTCDay();
+  const nextMonday = addDays(today, (8 - weekday) % 7 || 7);
+  const options = [
+    { key: 'hour', until: new Date(format.now.getTime() + 60 * 60_000).toISOString() },
+    { key: 'tomorrow', until: toInstant(addDays(today, 1), '09:00', timezone) },
+    { key: 'nextWeek', until: toInstant(nextMonday, '09:00', timezone) },
+  ] as const;
+  return (
+    <Menu
+      trigger={
+        <IconButton
+          icon={n.snoozedUntil ? BellRing : BellOff}
+          size="sm"
+          label={
+            n.snoozedUntil
+              ? t('snoozedUntil', { date: format.dateTime(n.snoozedUntil) })
+              : t('snooze')
+          }
+        />
+      }
+    >
+      {options.map((o) => (
+        <MenuItem key={o.key} onSelect={() => snooze.mutate({ id: n.id, until: o.until })}>
+          {t(`snoozeOptions.${o.key}`)}
+        </MenuItem>
+      ))}
+      {n.snoozedUntil ? (
+        <>
+          <MenuSeparator />
+          <MenuItem icon={BellRing} onSelect={() => snooze.mutate({ id: n.id, until: null })}>
+            {t('unsnooze')}
+          </MenuItem>
+        </>
+      ) : null}
+    </Menu>
   );
 }

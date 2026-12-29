@@ -65,12 +65,6 @@ export function emailDocument(body: string, pixelUrl?: string | null): string {
   );
 }
 
-/** Agrega la firma al final del documento, separada por una línea en blanco. */
-export function withSignature(doc: RichTextNode, signature: RichTextNode | null): RichTextNode {
-  if (!signature?.content?.length) return doc;
-  return { ...doc, content: [...(doc.content ?? []), { type: 'paragraph' }, ...signature.content] };
-}
-
 // ── Variables ──────────────────────────────────────────────────
 const VARIABLE = /\{\{\s*([a-z_]+\.[a-z_]+)\s*\}\}/g;
 const KNOWN = new Set<string>(TEMPLATE_VARIABLES);

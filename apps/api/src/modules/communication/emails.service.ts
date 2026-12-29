@@ -37,6 +37,7 @@ import { richTextToHtml } from './email-html';
 import { EmailQueue } from './email-queue';
 import { EmailReader } from './email-reader';
 import { EmailRecords, emptyLinks, fromInput, mergeLinks, type LinkSet } from './email-records';
+import { MailboxService } from './mailbox/mailbox.service';
 import { newInboundToken } from './mail-tokens';
 
 const DAY_MS = 86_400_000;
@@ -60,6 +61,7 @@ export class EmailsService {
     private readonly proposalAccess: ProposalAccess,
     private readonly proposals: ProposalsService,
     private readonly audit: AuditService,
+    private readonly mailbox: MailboxService,
     @Inject(OBJECT_STORAGE) private readonly storage: ObjectStorage,
     @Inject(SENDER_IDENTITY) private readonly sender: SenderIdentity,
     @Inject(ENV) private readonly env: Env,
@@ -244,7 +246,11 @@ export class EmailsService {
         proposal,
         signature: (pref?.emailSignature as RichTextNode | null) ?? null,
         trackingAvailable: settings.emailTrackingEnabled,
-        sender: await this.from(tx, ctx.memberId),
+        ...(await this.from(tx, ctx.memberId).then(({ mailbox, ...sender }) => ({
+          sender,
+          senderVia: mailbox?.provider ?? ('crm' as const),
+          mailboxReconnect: mailbox !== null && mailbox.status !== 'active',
+        }))),
       };
     });
   }
@@ -254,157 +260,170 @@ export class EmailsService {
     const ctx = this.access.current();
     return this.tenantDb.run(
       async (tx) => {
-        if (!this.access.has(ctx, 'communication.send')) throw new AppError(ErrorCode.forbidden);
-        const now = this.clock.now();
-        const settings = await tx.orgSettings.findFirstOrThrow({
-          select: { emailTrackingEnabled: true },
-        });
-        if (input.tracking && !settings.emailTrackingEnabled) {
-          throw invalid('tracking', 'not_enabled');
-        }
-        const scheduledAt = input.scheduledAt ? new Date(input.scheduledAt) : null;
-        if (scheduledAt) {
-          if (scheduledAt.getTime() < now.getTime() + 60_000) throw invalid('scheduledAt', 'past');
-          if (scheduledAt.getTime() > now.getTime() + EMAIL_LIMITS.scheduleDays * DAY_MS) {
-            throw invalid('scheduledAt', 'too_far');
-          }
-        }
-
-        // Hilo: el de la respuesta o uno nuevo.
-        let thread: EmailThread | null = input.threadId
-          ? await this.access.load(tx, ctx, input.threadId, { lock: true })
-          : null;
-        const chosen = fromInput(input.links);
-        await this.records.assertVisible(tx, ctx, chosen);
-
-        let proposalLinks = emptyLinks();
-        let proposalVersionId: string | null = null;
-        if (input.proposal) {
-          const p = await this.proposalAccess.load(tx, ctx, input.proposal.id, 'proposals.edit');
-          const sent = await this.proposals.registerSent(
-            tx,
-            ctx,
-            p.id,
-            { version: input.proposal.version, followUpDays: null },
-            { viaEmail: true },
-          );
-          proposalVersionId = sent.versionId;
-          proposalLinks = {
-            partyIds: [p.partyId],
-            leadIds: [],
-            opportunityIds: [p.opportunityId],
-          };
-        }
-
-        const recipients = [...input.to, ...input.cc, ...input.bcc];
-        const own = recipients.filter((a) => this.reader.isOwn(a));
-        if (own.length) throw invalid('to', 'crm_address');
-        const matched = await this.records.matchAddresses(tx, recipients);
-        const existing = thread ? await this.records.linksOf(tx, thread.id) : emptyLinks();
-        const links = mergeLinks(existing, chosen, proposalLinks, matched);
-
-        const files = await this.checkAttachments(tx, ctx, input.attachmentFileIds, links);
-
-        const organizationId = currentOrganizationId();
-        if (!thread) {
-          thread = await tx.emailThread.create({
-            data: {
-              id: newId(),
-              organizationId,
-              subject: input.subject,
-              ownerId: ctx.memberId,
-              teamId: await this.records.teamOf(tx, links),
-              lastMessageAt: scheduledAt ?? now,
-            },
-          });
-        }
-        await this.replyToken(tx, thread.id);
-
-        const previous = await tx.emailMessage.findMany({
-          where: { threadId: thread.id },
-          orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-          select: { messageIdHeader: true },
-        });
-        const id = newId();
-        const sender = await this.from(tx, ctx.memberId);
-        const at = scheduledAt ?? now;
-        const message = await tx.emailMessage.create({
-          data: {
-            id,
-            organizationId,
-            threadId: thread.id,
-            direction: 'outbound',
-            messageIdHeader: `${id}@${this.env.MAIL_INBOUND_DOMAIN}`,
-            inReplyTo: previous.at(-1)?.messageIdHeader ?? null,
-            fromAddress: sender.address,
-            fromName: sender.name,
-            to: input.to.map((address) => ({ address })),
-            cc: input.cc.map((address) => ({ address })),
-            bcc: input.bcc.map((address) => ({ address })),
-            subject: input.subject,
-            bodyDoc: input.body as Prisma.InputJsonValue,
-            bodyHtml: richTextToHtml(input.body as RichTextNode),
-            bodyText: richTextToPlain(input.body as RichTextNode).trim(),
-            status: scheduledAt ? 'scheduled' : 'queued',
-            scheduledAt,
-            sentBy: ctx.memberId,
-            templateId: input.templateId ?? null,
-            proposalId: input.proposal?.id ?? null,
-            proposalVersionId,
-            trackingEnabled: input.tracking,
-            followUpAt: input.followUpDays
-              ? new Date(at.getTime() + input.followUpDays * DAY_MS)
-              : null,
-            source: 'crm',
-          },
-        });
-        if (files.length) {
-          await tx.emailAttachment.createMany({
-            data: files.map((f) => ({
-              id: newId(),
-              organizationId,
-              messageId: id,
-              fileId: f.id,
-            })),
-          });
-        }
-        await tx.emailThread.update({
-          where: { id: thread.id },
-          data: {
-            messageCount: { increment: 1 },
-            hasOutbound: true,
-            lastMessageAt: at > thread.lastMessageAt ? at : thread.lastMessageAt,
-          },
-        });
-        await this.records.updateLinks(tx, thread, links);
-        await this.audit.record(tx, {
-          category: 'data',
-          action: scheduledAt ? 'email.scheduled' : 'email.queued',
-          entityType: 'email_thread',
-          entityId: thread.id,
-          context: {
-            messageId: id,
-            recipients: recipients.length,
-            attachments: files.length + (proposalVersionId ? 1 : 0),
-            tracking: input.tracking,
-            ...(input.proposal ? { proposalId: input.proposal.id } : {}),
-          },
-        });
-        const job = { organizationId, messageId: message.id };
-        onCommit(() => {
-          // Si la cola no responde, el rescate periódico lo retoma.
-          this.queue
-            .send(job, scheduledAt ? scheduledAt.getTime() - now.getTime() : 0)
-            .catch(() => undefined);
-        });
-        return this.reader.detail(
-          tx,
-          ctx,
-          await tx.emailThread.findUniqueOrThrow({ where: { id: thread.id } }),
-        );
+        const thread = await this.composeIn(tx, ctx, input);
+        return this.reader.detail(tx, ctx, thread);
       },
       { timeoutMs: 20_000 },
     );
+  }
+
+  /**
+   * Dentro de una transacción ajena. Quien envía es `ctx.memberId`: las automatizaciones (E11) pasan
+   * el responsable del registro con un contexto de organización.
+   */
+  async composeIn(tx: Tx, ctx: AccessContext, input: ComposeEmail): Promise<EmailThread> {
+    if (!this.access.has(ctx, 'communication.send')) throw new AppError(ErrorCode.forbidden);
+    const now = this.clock.now();
+    const settings = await tx.orgSettings.findFirstOrThrow({
+      select: { emailTrackingEnabled: true },
+    });
+    if (input.tracking && !settings.emailTrackingEnabled) {
+      throw invalid('tracking', 'not_enabled');
+    }
+    const scheduledAt = input.scheduledAt ? new Date(input.scheduledAt) : null;
+    if (scheduledAt) {
+      if (scheduledAt.getTime() < now.getTime() + 60_000) throw invalid('scheduledAt', 'past');
+      if (scheduledAt.getTime() > now.getTime() + EMAIL_LIMITS.scheduleDays * DAY_MS) {
+        throw invalid('scheduledAt', 'too_far');
+      }
+    }
+
+    // Hilo: el de la respuesta o uno nuevo.
+    let thread: EmailThread | null = input.threadId
+      ? await this.access.load(tx, ctx, input.threadId, { lock: true })
+      : null;
+    const chosen = fromInput(input.links);
+    await this.records.assertVisible(tx, ctx, chosen);
+
+    let proposalLinks = emptyLinks();
+    let proposalVersionId: string | null = null;
+    if (input.proposal) {
+      const p = await this.proposalAccess.load(tx, ctx, input.proposal.id, 'proposals.edit');
+      const sent = await this.proposals.registerSent(
+        tx,
+        ctx,
+        p.id,
+        { version: input.proposal.version, followUpDays: null },
+        { viaEmail: true },
+      );
+      proposalVersionId = sent.versionId;
+      proposalLinks = {
+        partyIds: [p.partyId],
+        leadIds: [],
+        opportunityIds: [p.opportunityId],
+      };
+    }
+
+    const recipients = [...input.to, ...input.cc, ...input.bcc];
+    const own = recipients.filter((a) => this.reader.isOwn(a));
+    if (own.length) throw invalid('to', 'crm_address');
+    const matched = await this.records.matchAddresses(tx, recipients);
+    const existing = thread ? await this.records.linksOf(tx, thread.id) : emptyLinks();
+    const links = await this.records.expand(
+      tx,
+      mergeLinks(existing, chosen, proposalLinks, matched),
+    );
+
+    const files = await this.checkAttachments(tx, ctx, input.attachmentFileIds, links);
+
+    const organizationId = currentOrganizationId();
+    if (!thread) {
+      thread = await tx.emailThread.create({
+        data: {
+          id: newId(),
+          organizationId,
+          subject: input.subject,
+          ownerId: ctx.memberId,
+          teamId: await this.records.teamOf(tx, links),
+          lastMessageAt: scheduledAt ?? now,
+        },
+      });
+    }
+    await this.replyToken(tx, thread.id);
+
+    const previous = await tx.emailMessage.findMany({
+      where: { threadId: thread.id },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      select: { messageIdHeader: true },
+    });
+    const id = newId();
+    const sender = await this.from(tx, ctx.memberId);
+    // E15: con el buzón conectado sale desde esa cuenta; si hay que reconectarlo, no se envía.
+    if (sender.mailbox && sender.mailbox.status !== 'active') {
+      throw new AppError(ErrorCode.mailboxReconnectRequired);
+    }
+    const at = scheduledAt ?? now;
+    const message = await tx.emailMessage.create({
+      data: {
+        id,
+        organizationId,
+        threadId: thread.id,
+        direction: 'outbound',
+        messageIdHeader: `${id}@${this.env.MAIL_INBOUND_DOMAIN}`,
+        inReplyTo: previous.at(-1)?.messageIdHeader ?? null,
+        fromAddress: sender.address,
+        fromName: sender.name,
+        to: input.to.map((address) => ({ address })),
+        cc: input.cc.map((address) => ({ address })),
+        bcc: input.bcc.map((address) => ({ address })),
+        subject: input.subject,
+        bodyDoc: input.body as unknown as Prisma.InputJsonValue,
+        bodyHtml: richTextToHtml(input.body as RichTextNode),
+        bodyText: richTextToPlain(input.body as RichTextNode).trim(),
+        status: scheduledAt ? 'scheduled' : 'queued',
+        scheduledAt,
+        sentBy: ctx.memberId,
+        templateId: input.templateId ?? null,
+        proposalId: input.proposal?.id ?? null,
+        proposalVersionId,
+        trackingEnabled: input.tracking,
+        followUpAt: input.followUpDays
+          ? new Date(at.getTime() + input.followUpDays * DAY_MS)
+          : null,
+        source: 'crm',
+        mailboxConnectionId: sender.mailbox?.id ?? null,
+      },
+    });
+    if (files.length) {
+      await tx.emailAttachment.createMany({
+        data: files.map((f) => ({
+          id: newId(),
+          organizationId,
+          messageId: id,
+          fileId: f.id,
+        })),
+      });
+    }
+    await tx.emailThread.update({
+      where: { id: thread.id },
+      data: {
+        messageCount: { increment: 1 },
+        hasOutbound: true,
+        lastMessageAt: at > thread.lastMessageAt ? at : thread.lastMessageAt,
+      },
+    });
+    await this.records.updateLinks(tx, thread, links);
+    await this.audit.record(tx, {
+      category: 'data',
+      action: scheduledAt ? 'email.scheduled' : 'email.queued',
+      entityType: 'email_thread',
+      entityId: thread.id,
+      context: {
+        messageId: id,
+        recipients: recipients.length,
+        attachments: files.length + (proposalVersionId ? 1 : 0),
+        tracking: input.tracking,
+        ...(input.proposal ? { proposalId: input.proposal.id } : {}),
+      },
+    });
+    const job = { organizationId, messageId: message.id };
+    onCommit(() => {
+      // Si la cola no responde, el rescate periódico lo retoma.
+      this.queue
+        .send(job, scheduledAt ? scheduledAt.getTime() - now.getTime() : 0)
+        .catch(() => undefined);
+    });
+    return tx.emailThread.findUniqueOrThrow({ where: { id: thread.id } });
   }
 
   /** Cancela un envío programado propio: el mensaje se descarta. */
@@ -527,7 +546,7 @@ export class EmailsService {
       if (!this.access.has(ctx, 'communication.view')) throw new AppError(ErrorCode.forbidden);
       const signature =
         input.signature && (input.signature.content?.length ?? 0) > 0
-          ? (input.signature as Prisma.InputJsonValue)
+          ? (input.signature as unknown as Prisma.InputJsonValue)
           : null;
       await tx.userPreference.upsert({
         where: { memberId: ctx.memberId },
@@ -564,18 +583,22 @@ export class EmailsService {
   }
 
   // ── Apoyo ────────────────────────────────────────────────────
-  /** Remitente del mensaje (D29). */
+  /** Remitente del mensaje: el buzón conectado (E15) o el del CRM (D29). */
   async from(tx: Tx, memberId: string) {
     const member = await tx.member.findFirstOrThrow({
       where: { id: memberId },
       select: { displayName: true },
     });
+    const mailbox = await this.mailbox.activeFor(tx, memberId);
+    if (mailbox) {
+      return { address: mailbox.address, name: member.displayName.slice(0, 200), mailbox };
+    }
     const org = await tx.organizationRef.findFirst({ select: { name: true } });
     const a = this.sender.resolve({
       organizationName: org?.name ?? '',
       memberName: member.displayName,
     });
-    return { address: a.address, name: a.name ?? null };
+    return { address: a.address, name: a.name ?? null, mailbox: null };
   }
 
   /** Dirección de respuesta del hilo (D30); se crea con el primer envío. */

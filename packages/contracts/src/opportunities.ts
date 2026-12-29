@@ -471,6 +471,17 @@ const ForecastCell = z.object({
   weighted: z.string(),
   /** Abiertas con cierre estimado en el período, sin ponderar. null: período pasado, sin snapshot. */
   pipeline: z.string().nullable(),
+  /** E12: meta de los objetivos de importe ganado de ese período (individuales o de equipo). */
+  target: z.string().nullable(),
+  /** E12 (D10): ajuste de supervisión vigente; nunca reemplaza lo calculado. */
+  adjusted: z
+    .object({
+      amount: z.string(),
+      comment: z.string(),
+      by: z.object({ id: Id, name: z.string() }),
+      at: z.string(),
+    })
+    .nullable(),
 });
 
 export const ForecastSchema = z.object({
@@ -481,6 +492,8 @@ export const ForecastSchema = z.object({
       /** Responsable o equipo; null: sin equipo. */
       group: z.object({ id: Id, name: z.string(), active: z.boolean() }).nullable(),
       cells: z.array(ForecastCell),
+      /** Quien consulta puede ajustar esta fila (períodos en curso o futuros). */
+      canAdjust: z.boolean(),
     }),
   ),
   totals: z.array(ForecastCell),
@@ -492,8 +505,61 @@ export const ForecastSchema = z.object({
     overdue: z.number().int(),
   }),
   staleRate: z.boolean(),
+  /** Los períodos pasados toman comprometido y pipeline del snapshot de su último día. */
+  snapshotDays: z.array(Day.nullable()),
 });
 
+/** D10: ajuste de supervisión de una celda (período × responsable o equipo). */
+export const ForecastAdjustSchema = z
+  .object({
+    periodType: z.enum(['month', 'quarter']),
+    periodStart: Day,
+    groupBy: z.enum(['owner', 'team']),
+    groupId: Id,
+    /** null: quita el ajuste. */
+    amount: Amount.nullable(),
+    comment: z.string().trim().min(1).max(500),
+  })
+  .strict();
+
+export const ForecastCellQuerySchema = z
+  .object({
+    periodType: z.enum(['month', 'quarter']),
+    periodStart: Day,
+    groupBy: z.enum(['owner', 'team']).optional(),
+    groupId: Id.optional(),
+    pipelineId: Id.optional(),
+    dealType: DealType.optional(),
+  })
+  .strict();
+
+export const ForecastAdjustmentSchema = z.object({
+  id: Id,
+  amount: z.string().nullable(),
+  comment: z.string(),
+  by: z.object({ id: Id, name: z.string() }),
+  at: z.string(),
+});
+
+/** Evolución diaria del pronóstico del período (ForecastSnapshot) y la meta. */
+export const ForecastHistorySchema = z.object({
+  baseCurrency: z.string().nullable(),
+  target: z.string().nullable(),
+  days: z.array(
+    z.object({
+      day: Day,
+      won: z.string(),
+      commit: z.string(),
+      weighted: z.string(),
+      pipeline: z.string(),
+    }),
+  ),
+});
+
+export type ForecastAdjust = z.input<typeof ForecastAdjustSchema>;
+export type ForecastCellQuery = z.infer<typeof ForecastCellQuerySchema>;
+export type ForecastAdjustment = z.infer<typeof ForecastAdjustmentSchema>;
+export type ForecastHistory = z.infer<typeof ForecastHistorySchema>;
 export type CreatePipeline = z.infer<typeof CreatePipelineSchema>;
 export type UpdatePipeline = z.infer<typeof UpdatePipelineSchema>;
 export type ArchivePipeline = z.infer<typeof ArchivePipelineSchema>;

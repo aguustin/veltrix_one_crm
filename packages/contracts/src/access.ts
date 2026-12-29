@@ -101,6 +101,8 @@ const special = {
   'goals.view': { resource: 'goals', kind: 'scoped', feature: 'crm.goals' },
   'reports.view': { resource: 'reports', kind: 'scoped' },
   'reports.view_team_performance': flag('reports', 'reports.view'),
+  /** D10: ajuste de supervisión del pronóstico (E12), dentro del alcance de las oportunidades. */
+  'forecast.adjust': flag('opportunities', 'opportunities.view'),
   'communication.view': {
     resource: 'communication',
     kind: 'scoped',
@@ -110,6 +112,8 @@ const special = {
   'automations.view': flag('automations', undefined, 'crm.automations'),
   'automations.manage': flag('automations', 'automations.view', 'crm.automations'),
   'fields.sensitive.view': flag('fields'),
+  /** E13: documentos restringidos de los registros que ve (además de los que subió). */
+  'files.restricted': flag('files'),
   'exports.large': flag('exports'),
   'audit.view': flag('audit'),
   'users_teams.manage': flag('users_teams'),
@@ -126,6 +130,8 @@ const special = {
   'settings.renewals.manage': flag('settings', undefined, 'crm.renewals'),
   /** Seguimiento de aperturas y clics (D15) y plantillas de correo compartidas (E10). */
   'settings.communication.manage': flag('settings', undefined, 'crm.communication'),
+  /** E14: clientes de API y webhooks. Sin el plan, se pueden ver y revocar, no crear (D40). */
+  'settings.integrations.manage': flag('settings'),
 } satisfies Record<string, PermissionDefinition>;
 
 export type PermissionKey =
@@ -195,6 +201,11 @@ export const ROLE_TEMPLATES: RoleTemplate[] = [
       'proposals.approve': 'org',
       'catalog.view': 'org',
       'goals.view': 'team',
+      // Crean objetivos para su equipo: el alcance lo limita `goals.view`.
+      'goals.create': 'org',
+      'goals.edit': 'org',
+      'goals.delete': 'org',
+      'forecast.adjust': 'org',
       'reports.view': 'team',
       'reports.view_team_performance': 'org',
       'communication.view': 'team',
@@ -217,11 +228,13 @@ export const ROLE_TEMPLATES: RoleTemplate[] = [
       'goals.create': 'org',
       'goals.edit': 'org',
       'goals.delete': 'org',
+      'forecast.adjust': 'org',
       'reports.view': 'org',
       'reports.view_team_performance': 'org',
       'communication.view': 'org',
       'communication.send': 'org',
       'automations.view': 'org',
+      'files.restricted': 'org',
     },
   },
   {

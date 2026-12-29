@@ -40,7 +40,8 @@
     "linkUrl": "Link address",
     "more": "More actions",
     "or": "or",
-    "addAlternative": "Add alternative to {filter}"
+    "addAlternative": "Add alternative to {filter}",
+    "mention": "People to mention"
   },
   "common": {
     "save": "Save changes",
@@ -65,7 +66,8 @@
     "languages": {
       "es": "Spanish",
       "en": "English"
-    }
+    },
+    "cancel": "Cancel"
   },
   "nav": {
     "main": "Main",
@@ -93,7 +95,9 @@
     },
     "overdue": "{count, plural, other {# overdue}}",
     "pinnedViews": "Pinned views",
-    "renewals": "Services and renewals"
+    "renewals": "Services and renewals",
+    "communication": "Communication",
+    "automations": "Automations"
   },
   "header": {
     "search": "Search or run…",
@@ -146,7 +150,9 @@
       "proposals": "Pending proposals",
       "leads": "Leads",
       "health": "Setup health",
-      "renewals": "Renewals"
+      "renewals": "Renewals",
+      "goals": "Goals",
+      "report": "Report"
     },
     "customize": "Customize",
     "customizeTitle": "Customize Home",
@@ -156,7 +162,26 @@
     "reset": "Reset",
     "saved": "Home updated",
     "owner": "View sales rep",
-    "noReports": "Your role doesn’t include reports: your agenda shows here."
+    "noReports": "Your role doesn’t include reports: your agenda shows here.",
+    "openReport": "Open report",
+    "openGoals": "View goals",
+    "noGoals": "No current goals.",
+    "resetDone": "Back to the default dashboard",
+    "resetSame": "Use the default dashboard",
+    "layoutSource": {
+      "member": "You are using your own dashboard.",
+      "role": "You are using your role default dashboard.",
+      "profile": "You are using your profile dashboard."
+    },
+    "unpin": "Remove {name}",
+    "pin": "Pin a saved report…",
+    "roleLayout": "Role default dashboard",
+    "roleLayoutHint": "Save this order as a role dashboard. Anyone without their own will see it. Only reports shared with the whole organization can be pinned.",
+    "role": "Role",
+    "saveForRole": "Save for role",
+    "resetRole": "Remove role dashboard",
+    "roleSaved": "Role dashboard saved",
+    "roleReset": "The role goes back to its profile dashboard"
   },
   "module": {
     "emptyTitle": "This module is not available yet",
@@ -178,7 +203,10 @@
     "languageEn": "English",
     "default": "Default ({value})",
     "timezone": "Time zone",
-    "saved": "Preferences saved"
+    "saved": "Preferences saved",
+    "formatLocale": "Date and number format",
+    "formatLocaleHint": "How dates, times, numbers and amounts look. It does not change the language.",
+    "formatLocaleDefault": "Same as the language"
   },
   "user": {
     "menu": "User menu",
@@ -228,7 +256,17 @@
     "last_admin": "This is the only active CRM administrator. Assign that role to someone else first.",
     "role_locked": "The administrator role can't be changed.",
     "role_in_use": "Some users have this role. Assign them another one before deleting it.",
-    "network": "Can't reach the server. Check your connection and try again."
+    "network": "Can't reach the server. Check your connection and try again.",
+    "api_scope_required": "The API client has no scope for this operation.",
+    "idempotency_key_reused": "That idempotency key was already used with a different request.",
+    "idempotency_in_progress": "An identical request is in progress. Wait a moment.",
+    "webhook_url_not_allowed": "The webhook URL must be public https.",
+    "mailbox_connect_failed": "The mailbox could not be connected. Try again and accept all permissions.",
+    "mailbox_reconnect_required": "Your mailbox needs to be reconnected before sending.",
+    "whatsapp_window_closed": "More than 24 hours have passed since the contact's last message: only a template can be sent.",
+    "whatsapp_consent_required": "Sending a template after the 24-hour window requires the contact's recorded consent.",
+    "whatsapp_opted_out": "The contact opted out of WhatsApp.",
+    "whatsapp_number_invalid": "Meta did not accept the number or the token. Check the IDs and that the token has access to the number."
   },
   "validation": {
     "required": "Fill in this field",
@@ -239,7 +277,7 @@
     "rate": "Enter a number greater than zero, with up to 10 decimals",
     "in_use": "It is in use by one or more records",
     "incompatible_type": "It can’t be changed to that type without losing data",
-    "unknown_field": "That field no longer exists",
+    "unknown_field": "That field is not available for this rule.",
     "not_allowed": "You don’t have permission to use this value",
     "not_found": "It no longer exists. Choose another one",
     "invalid_option": "Choose one of the options",
@@ -318,7 +356,28 @@
     "in_progress": "The renewal is in progress: it’s decided from its opportunity.",
     "renewed": "The renewal was already decided.",
     "not_renewed": "The renewal was already decided.",
-    "upcoming": "The renewal hasn’t been decided yet."
+    "upcoming": "The renewal hasn’t been decided yet.",
+    "crm_address": "Can't send to a CRM address",
+    "too_far": "The date is too far ahead",
+    "too_large": "Exceeds the maximum size",
+    "automation_cycle": "The action changes what triggers the rule: it would run in a loop.",
+    "sensitive_field": "Sensitive fields cannot be used in automations.",
+    "unsupported": "Not available for this kind of record.",
+    "immutable": "It cannot change once saved.",
+    "wrong_entity": "The sequence is for another kind of record.",
+    "already_enrolled": "Already in that sequence.",
+    "sequence_inactive": "The sequence is not active.",
+    "in_progress_beyond": "There are enrollments in progress on steps you removed. Pause the sequence or wait for them to finish.",
+    "none_failed": "There are no failed steps to retry.",
+    "rule_inactive": "The rule is not active.",
+    "too_many_records": "It reaches too many records to apply to existing ones.",
+    "past_period": "The period has already ended.",
+    "after_to": "The start date is after the end date.",
+    "too_long": "The period is too long.",
+    "https_required": "Use an https URL.",
+    "private_address": "The URL cannot be local or private.",
+    "credentials_in_url": "Do not include a user or password in the URL.",
+    "out_of_scope": "The client has no scope for some of the events."
   },
   "scopes": {
     "none": "None",
@@ -411,7 +470,13 @@
         },
         "renewals": {
           "manage": "Configure renewals and customer health"
+        },
+        "communication": {
+          "manage": "Configure communication and shared templates"
         }
+      },
+      "forecast": {
+        "adjust": "Adjust the forecast"
       }
     }
   },
@@ -611,7 +676,16 @@
         "activity_template": "Activity template",
         "export": "Export",
         "import": "Import",
-        "service": "Contracted service"
+        "service": "Contracted service",
+        "email_thread": "Email thread",
+        "email_message": "Email",
+        "email_template": "Email template",
+        "api_client": "API client",
+        "webhook": "Webhook",
+        "mailbox": "Mailbox",
+        "whatsapp_number": "WhatsApp number",
+        "whatsapp_consent": "WhatsApp consent",
+        "whatsapp_conversation": "WhatsApp conversation"
       },
       "detail": {
         "action": "Action code",
@@ -652,6 +726,232 @@
         "activeWonMonths": "Also marks as former customer anyone who had services, has none live and won no sale in that time."
       },
       "saved": "Renewal settings saved"
+    },
+    "communication": "Communication",
+    "communicationPage": {
+      "title": "Communication",
+      "description": "Email sender and open and click tracking.",
+      "senderSection": "Sender",
+      "sender": "Sending address",
+      "senderHint": "Emails go out from this address with the writer's name. Replies come back to the CRM and stay in their thread.",
+      "domainPending": "Sending from the organization's own domain depends on the platform's domain verification; it isn't available yet.",
+      "trackingSection": "Open and click tracking",
+      "tracking": "Let senders turn on tracking for each email",
+      "trackingNotice": "Opens are approximate: many email apps block or preload images, so an email may show as unopened even if it was read, or the other way around. Tracking also records when each recipient opens an email or clicks a link: tell your customers if your privacy policy requires it.",
+      "saved": "Changes saved"
+    },
+    "myMail": {
+      "title": "Email",
+      "signature": "Signature",
+      "signatureHint": "Added at the end of every new email. You can edit it before sending.",
+      "saved": "Signature saved",
+      "bcc": "Logging address",
+      "bccHint": "Add it as BCC when you write from your email app: the message is logged in the CRM and linked by the recipients’ addresses.",
+      "copy": "Copy address",
+      "copied": "Address copied"
+    },
+    "securityAlerts": {
+      "title": "Suspicious activity alerts",
+      "description": "When one person reaches the threshold within the window, a security event is recorded and people who can view the audit log are notified.",
+      "save": "Save thresholds",
+      "saved": "Thresholds saved",
+      "count": "Count",
+      "minutes": "Within minutes",
+      "kinds": {
+        "exports": "Exports",
+        "deletions": "Deleted records",
+        "denials": "Denied access"
+      }
+    },
+    "integrations": "Integrations",
+    "integrationsPage": {
+      "title": "Integrations",
+      "description": "Public API clients and webhooks to other systems.",
+      "planApi": "Your plan does not include the public API. You can view and revoke registered clients, but not add new ones.",
+      "copy": "Copy",
+      "copied": "Copied",
+      "access": {
+        "title": "API access",
+        "tokenUrl": "Token endpoint",
+        "tokenUrlPending": "Provided by the Veltrix platform (pending).",
+        "docs": "Documentation",
+        "limits": "Limits",
+        "daily": "{daily} requests per day for the whole organization and {burst} per minute per client.",
+        "noDaily": "No daily quota in your plan; {burst} requests per minute per client.",
+        "how": "Create the client in the Veltrix platform to get its client_id and secret, then register it here with a role and scopes. The client requests its token from the platform and sends it with each request. The CRM never sees the secret.",
+        "none": "No access",
+        "read": "Read",
+        "write": "Read and write",
+        "openapi": "OpenAPI specification"
+      },
+      "resources": {
+        "customers": "Customers",
+        "leads": "Leads",
+        "opportunities": "Opportunities",
+        "proposals": "Proposals",
+        "activities": "Activities",
+        "services": "Services",
+        "catalog": "Catalog"
+      },
+      "clients": {
+        "tab": "API clients",
+        "new": "Register client",
+        "empty": "No API clients",
+        "emptyHint": "Register a client so another system can use the API with its own role and scopes.",
+        "name": "Name",
+        "role": "Role",
+        "scopes": "Scopes",
+        "lastUsed": "Last used",
+        "status": "Status",
+        "never": "Never",
+        "actions": "Actions",
+        "edit": "Edit",
+        "revoke": "Revoke",
+        "statuses": {
+          "active": "Active",
+          "revoked": "Revoked"
+        },
+        "usage": "Requests today in the organization: {today} of {limit}.",
+        "revokeTitle": "Revoke “{name}”?",
+        "revokeBody": "Its tokens stop being accepted within a minute and its webhooks are paused. This cannot be undone: to reconnect it, register the client again.",
+        "newTitle": "Register API client",
+        "editTitle": "Edit API client",
+        "dialogHint": "It acts as a technical account with the chosen role: it sees and changes only what that role allows, within its scopes.",
+        "clientId": "Platform client_id",
+        "clientIdHint": "The identifier the platform gave you when creating the client.",
+        "roleHint": "You cannot assign a role with more permissions than yours.",
+        "chooseRole": "Choose a role",
+        "scopesHint": "Write includes read. Settings, administration, exports and imports are not available through the API.",
+        "cancel": "Cancel",
+        "create": "Register",
+        "save": "Save",
+        "created": "Client registered",
+        "saved": "Changes saved"
+      },
+      "webhooks": {
+        "tab": "Webhooks",
+        "new": "New webhook",
+        "empty": "No webhooks",
+        "emptyHint": "A webhook notifies another system when a record changes. It sends only the event type and id; the data is fetched through the API.",
+        "plan": "Your plan does not include webhooks. Existing ones do not send notifications; you can pause or delete them.",
+        "needsClient": "Register an API client first: each webhook only receives what its client can see.",
+        "statuses": {
+          "active": "Active",
+          "paused": "Paused",
+          "disabled": "Disabled after failures"
+        },
+        "summary": "{client} · {events, plural, one {# event} other {# events}} · secret …{hint}",
+        "lastDelivery": "last sent {when}",
+        "failures": "{n, plural, one {# consecutive failure} other {# consecutive failures}}",
+        "deliveries": "Deliveries",
+        "actions": "Actions",
+        "edit": "Edit",
+        "ping": "Send test",
+        "pingSent": "Test sent. Check the result in Deliveries.",
+        "pause": "Pause",
+        "resume": "Reactivate",
+        "rotate": "Rotate secret",
+        "delete": "Delete",
+        "secretTitle": "Signing secret",
+        "secretBody": "Copy it now: it will not be shown again. The receiving system uses it to verify the Veltrix-Signature header.",
+        "secretDone": "I copied it",
+        "copy": "Copy",
+        "copied": "Copied",
+        "deleteTitle": "Delete the webhook?",
+        "deleteBody": "Notifications to {url} stop and its delivery log is deleted.",
+        "newTitle": "New webhook",
+        "editTitle": "Edit webhook",
+        "dialogHint": "Only records the client role can see are notified.",
+        "url": "URL",
+        "urlHint": "Public https. It must answer 2xx within 10 seconds.",
+        "client": "API client",
+        "clientHint": "Defines which records are notified.",
+        "descriptionLabel": "Description",
+        "events": "Events",
+        "noScope": "(the client has no scope)",
+        "cancel": "Cancel",
+        "create": "Create",
+        "save": "Save",
+        "saved": "Changes saved",
+        "noDeliveries": "No deliveries yet.",
+        "redeliver": "Redeliver",
+        "more": "Show more",
+        "deliveryStatuses": {
+          "pending": "Pending",
+          "succeeded": "Delivered",
+          "failed": "Failed"
+        },
+        "attempt": "{attempts, plural, one {# attempt} other {# attempts}} · response {status} · {ms} ms",
+        "nextAttempt": "next attempt {when}"
+      }
+    },
+    "mailbox": {
+      "title": "Mailbox",
+      "intro": "Connect your Gmail or Outlook to log your emails with customers and leads in the CRM, and to send from your own account. The last {days} days are imported when you connect.",
+      "ruleKnown": "Only messages with a known contact of the organization, or that continue a CRM thread, are logged.",
+      "ruleInternal": "Internal emails and those that include an excluded address are never logged.",
+      "ruleSend": "What you send from the CRM goes out from your account and stays in your Sent folder.",
+      "connect": {
+        "google": "Connect Gmail",
+        "microsoft": "Connect Outlook"
+      },
+      "provider": {
+        "google": "Gmail",
+        "microsoft": "Outlook"
+      },
+      "status": {
+        "active": "Connected",
+        "reauth_required": "Needs reconnecting"
+      },
+      "account": "Account",
+      "lastSync": "Last sync",
+      "pending": "Pending",
+      "since": "Logging since",
+      "reauth": "The provider stopped accepting the connection. Until you reconnect, nothing is synced and sending from the CRM fails.",
+      "reconnect": "Reconnect",
+      "syncError": "The last sync failed. It will retry on its own in a few minutes.",
+      "notInPlan": "Your plan no longer includes the connected mailbox: nothing is synced and emails go out with the CRM sender.",
+      "exclusions": "Excluded addresses",
+      "exclusionsHint": "Messages that include one of these addresses or domains are not logged. Enter an address or a domain starting with @ (for example, @example.com).",
+      "exclusionPlaceholder": "name@example.com or @example.com",
+      "add": "Add",
+      "saved": "Changes saved",
+      "disconnect": "Disconnect",
+      "disconnectTitle": "Disconnect the mailbox?",
+      "disconnectBody": "Syncing stops and the stored permissions are deleted. Emails already logged stay in the CRM. Scheduled emails from this account will fail.",
+      "disconnected": "Mailbox disconnected",
+      "connected": "Mailbox connected",
+      "denied": "Permission to connect the mailbox was not granted.",
+      "failed": "The mailbox could not be connected. Try again.",
+      "back": "Back to Preferences"
+    },
+    "whatsapp": {
+      "title": "WhatsApp",
+      "description": "The organization's WhatsApp Business numbers (Meta Cloud API). The account, business verification and template approval are handled in Meta.",
+      "notInPlan": "Your plan does not include WhatsApp.",
+      "add": "Add number",
+      "edit": "Edit",
+      "webhookUrl": "Webhook URL",
+      "webhookHint": "Set it in the Meta app, with the verify token configured by your technical team, and subscribe it to \"messages\".",
+      "copy": "Copy",
+      "copied": "Copied",
+      "empty": "No numbers yet.",
+      "disabled": "Disabled",
+      "templates": "{count, plural, one {# template} other {# templates}} · synced {when}",
+      "templatesNever": "Templates not synced",
+      "sync": "Sync templates",
+      "synced": "{count, plural, one {# template synced} other {# templates synced}}",
+      "addTitle": "Add number",
+      "editTitle": "Edit number",
+      "addHint": "Copy the details from WhatsApp Manager. The CRM checks the number with Meta before saving it.",
+      "name": "Name",
+      "phoneNumberId": "Phone number ID (phone_number_id)",
+      "wabaId": "Account ID (WABA)",
+      "accessToken": "Access token",
+      "accessTokenHint": "Permanent token of a system user with access to the number. It is stored encrypted and never shown again.",
+      "accessTokenKeep": "Leave it empty to keep the current one.",
+      "active": "Active (can send and receive)",
+      "saved": "Number saved"
     }
   },
   "organization": {
@@ -849,7 +1149,75 @@
     "disable": "Disable",
     "disableTitle": "Disable {currency}?",
     "disableBody": "It stops being offered in forms. Its rates and existing amounts are kept.",
-    "disabled": "Currency disabled"
+    "disabled": "Currency disabled",
+    "policy": {
+      "title": "Conversion in reports",
+      "saved": "Policy saved",
+      "synced": "Rates updated",
+      "closed": "Won and lost opportunities",
+      "closedOptions": {
+        "close": "At the close rate",
+        "current": "At the current rate"
+      },
+      "closedHint": {
+        "close": "The base-currency amount is fixed at close (as before).",
+        "current": "Recalculated with the latest rate; figures may change with each new rate."
+      },
+      "missing": "When the day’s rate is missing",
+      "missingOptions": {
+        "previous": "Use the most recent earlier rate",
+        "none": "Leave the amount without a rate"
+      },
+      "missingHint": {
+        "previous": "The last rate entered before that date is used (as before).",
+        "none": "The amount is left out of totals and reported as “no rate”."
+      },
+      "autoRates": "Automatic rates ({provider})",
+      "syncNow": "Update now",
+      "syncedAt": "Last updated: {date}",
+      "neverSynced": "Not updated yet",
+      "noProvider": "This environment has no rate provider configured: rates are entered by hand.",
+      "manualWins": "A rate entered by hand is never replaced by the provider’s."
+    },
+    "baseChange": {
+      "title": "Change the base currency",
+      "description": "Reconverts every amount using the new currency’s rate on each date. It runs in the background, is audited and is allowed once every {days} days.",
+      "status": {
+        "pending": "Queued",
+        "running": "Running",
+        "done": "Done",
+        "failed": "Failed"
+      },
+      "last": "From {from} to {to} · {date}",
+      "start": "Change the base currency",
+      "nextAllowed": "It can be changed again from {date}",
+      "wizardTitle": "Change the base currency",
+      "newBase": "New base currency",
+      "confirm": "Change the base currency",
+      "started": "Change in progress: this page shows when it finishes",
+      "counts": "To be reconverted",
+      "warning": "While the change runs, reports may show figures in the previous currency. Rates earlier than the new currency’s first rate are deleted.",
+      "understand": "I understand that all amounts move from {from} to {to}",
+      "blockers": {
+        "no_base": "The organization has no base currency yet.",
+        "same": "{currency} is already the base currency.",
+        "not_enabled": "Enable {currency} first.",
+        "no_rate": "{currency} has no rates.",
+        "missing_rates": "{currency} rates are missing between {earliest} and {first}. Add them to continue.",
+        "recent_change": "The base currency changed recently. It can be changed again from {date}.",
+        "in_progress": "A base currency change is already running."
+      },
+      "tables": {
+        "opportunity": "{count, plural, one {# opportunity} other {# opportunities}}",
+        "opportunity_stage_history": "{count, plural, one {# stage change} other {# stage changes}}",
+        "proposal_version": "{count, plural, one {# proposal version} other {# proposal versions}}",
+        "service_term": "{count, plural, one {# service term} other {# service terms}}",
+        "pipeline_snapshot": "{count, plural, one {# pipeline snapshot} other {# pipeline snapshots}}",
+        "forecast_snapshot": "{count, plural, one {# forecast snapshot} other {# forecast snapshots}}",
+        "goal_progress_snapshot": "{count, plural, one {# goal progress record} other {# goal progress records}}",
+        "forecast_adjustment": "{count, plural, one {# forecast adjustment} other {# forecast adjustments}}"
+      }
+    }
   },
   "filters": {
     "field": "Field",
@@ -924,7 +1292,9 @@
       "data": "Details",
       "opportunities": "Opportunities",
       "proposals": "Proposals",
-      "services": "Services"
+      "services": "Services",
+      "comments": "Comments",
+      "whatsapp": "WhatsApp"
     },
     "search": "Search this view",
     "searchPlaceholder": "Search by name, email or phone",
@@ -1202,7 +1572,8 @@
       "service_renewed_auto": "{name} renewed automatically until {date}",
       "service_not_renewed": "{actor} marked {name} as not renewed ({reason})",
       "service_cancelled": "{actor} cancelled {name} ({reason})"
-    }
+    },
+    "automation": "Automation: {name}"
   },
   "files": {
     "drop": "Drag files here or click to choose them",
@@ -1310,7 +1681,21 @@
       "allDay": "All day",
       "timezone": "Time zone",
       "type": "Type",
-      "descriptionLength": "Description"
+      "descriptionLength": "Description",
+      "clientId": "client_id",
+      "scopes": "Scopes",
+      "roleId": "Role",
+      "url": "URL",
+      "events": "Events",
+      "apiClientId": "API client",
+      "provider": "Provider",
+      "address": "Account",
+      "reason": "Reason",
+      "displayPhone": "Phone",
+      "accessToken": "Access token",
+      "added": "Added",
+      "removed": "Removed",
+      "source": "Source"
     },
     "actions": {
       "party_created": "created the record",
@@ -1380,7 +1765,39 @@
       "renewal_started": "started the renewal",
       "party_health_set": "adjusted the customer health",
       "health_rules_updated": "changed the health rules",
-      "renewal_settings_updated": "changed the renewal settings"
+      "renewal_settings_updated": "changed the renewal settings",
+      "email_queued": "sent an email",
+      "email_scheduled": "scheduled an email",
+      "email_cancelled": "cancelled a scheduled email",
+      "email_links_changed": "changed an email's records",
+      "email_template_created": "created an email template",
+      "email_template_updated": "edited an email template",
+      "email_template_deleted": "deleted an email template",
+      "communication_settings_updated": "changed the communication settings",
+      "comment_created": "Comment added",
+      "comment_updated": "Comment edited",
+      "comment_deleted": "Comment deleted",
+      "security_exports_repeated": "Repeated exports",
+      "security_deletions_repeated": "Repeated deletions",
+      "settings_currency_policy_updated": "Conversion policy changed",
+      "settings_base_currency_change_requested": "Base currency change requested",
+      "settings_base_currency_changed": "Base currency changed",
+      "exchange_rate_synced": "Rates updated from provider",
+      "api_client_created": "API client registered",
+      "api_client_updated": "API client edited",
+      "api_client_revoked": "API client revoked",
+      "webhook_created": "Webhook created",
+      "webhook_updated": "Webhook edited",
+      "webhook_deleted": "Webhook deleted",
+      "webhook_secret_rotated": "Webhook secret rotated",
+      "webhook_disabled": "Webhook disabled after failures",
+      "mailbox_connected": "Mailbox connected",
+      "mailbox_disconnected": "Mailbox disconnected",
+      "whatsapp_number_created": "WhatsApp number added",
+      "whatsapp_number_updated": "WhatsApp number edited",
+      "whatsapp_consent_granted": "WhatsApp consent recorded",
+      "whatsapp_consent_revoked": "WhatsApp opt-out",
+      "whatsapp_conversation_links_updated": "WhatsApp conversation links"
     }
   },
   "sharing": {
@@ -1546,7 +1963,8 @@
     "tabs": {
       "details": "Details",
       "context": "Customer context",
-      "history": "History"
+      "history": "History",
+      "comments": "Comments"
     },
     "types": {
       "call": "Call",
@@ -1774,7 +2192,9 @@
     "searchOpportunity": "Search an opportunity",
     "recontactSubject": "Follow up: {name}",
     "proposalSentSubject": "Proposal sent: {number} (version {version})",
-    "proposalFollowUpSubject": "Follow up on proposal {number}"
+    "proposalFollowUpSubject": "Follow up on proposal {number}",
+    "emailFollowUpSubject": "Follow up: {subject}",
+    "viewEmail": "View email"
   },
   "notifications": {
     "title": "Notifications",
@@ -1788,7 +2208,8 @@
     "filters": {
       "all": "All",
       "unread": "Unread",
-      "assignments": "Assignments"
+      "assignments": "Assignments",
+      "snoozed": "Snoozed"
     },
     "markAll": "Mark all as read",
     "markRead": "Mark as read",
@@ -1813,7 +2234,20 @@
       "import_failed": "The import of “{name}” could not finish",
       "import_reverted": "The import of “{name}” was undone",
       "renewal_due": "{count, plural, one {Expires on {date}: {name}} other {# services are expiring}}",
-      "renewal_auto_renewed": "Renewed automatically until {date}: {name}"
+      "renewal_auto_renewed": "Renewed automatically until {date}: {name}",
+      "email_received": "{count, plural, one {{from} replied: {name}} other {# new replies: {name}}}",
+      "email_failed": "The email couldn't be sent: {name}",
+      "email_bounced": "The email bounced: {name}",
+      "automation_notice": "{count, plural, one {{name}: {message}} other {# automation notices}}",
+      "automation_errored": "{count, plural, one {The rule “{name}” stopped with errors} other {# rules stopped with errors}}",
+      "automation_paused": "{count, plural, one {The rule “{name}” was paused{reason, select, owner_without_permission {: its owner lost permissions} too_many_records {: it reaches too many records} other {}}} other {# rules were paused}}",
+      "mention": "{actor} mentioned you in {name}",
+      "security_exports": "{name} ran {times} exports in {minutes} minutes",
+      "security_deletions": "{name} deleted {times} records in {minutes} minutes",
+      "security_denials": "{name} was denied access {times} times in {minutes} minutes",
+      "webhook_disabled": "The {name} webhook was disabled after {failures} consecutive failures",
+      "mailbox_disconnected": "Your mailbox {address} needs to be reconnected",
+      "whatsapp_received": "{count, plural, one {WhatsApp from {from}} other {# WhatsApp messages from {from}}}"
     },
     "email": {
       "open": "Open in the CRM",
@@ -1821,7 +2255,8 @@
     },
     "channels": {
       "in_app": "In the app",
-      "email": "Email"
+      "email": "Email",
+      "push": "Push"
     },
     "types": {
       "record_assigned": "I am assigned a record",
@@ -1835,20 +2270,87 @@
       "proposal_approval_decided": "A proposal of mine is approved or sent back",
       "import_finished": "One of my imports finishes",
       "renewal_due": "A service of mine is about to expire",
-      "renewal_auto_renewed": "A service of mine renews automatically"
+      "renewal_auto_renewed": "A service of mine renews automatically",
+      "email_received": "Someone replies to my email",
+      "email_failed": "My email isn't delivered",
+      "automation_errored": "A rule of mine stops or is paused",
+      "automation_notice": "Notices from my automations",
+      "mention": "I am mentioned",
+      "security_alert": "Suspicious activity in the CRM",
+      "webhook_disabled": "Webhook disabled",
+      "mailbox_disconnected": "Mailbox disconnected",
+      "whatsapp_received": "WhatsApp message"
     },
     "typeHints": {
       "record_assigned": "A company or person is now yours.",
       "activity_assigned": "Also when you are added as a participant.",
       "activity_reminder": "The ones you choose for each activity.",
       "activity_overdue": "The date has passed and it is still pending.",
-      "team_activity_overdue": "Only for people who supervise a team."
+      "team_activity_overdue": "Only for people who supervise a team.",
+      "mention": "In notes, comments and activities you can see.",
+      "security_alert": "Only for people who can view the audit log.",
+      "webhook_disabled": "Only for people who manage integrations.",
+      "mailbox_disconnected": "Until you reconnect it, nothing is synced or sent from your account.",
+      "whatsapp_received": "Someone writes in a conversation you own."
     },
     "settings": {
       "me": "Choose which notifications you get and where.",
       "organization": "Starting values for the whole CRM. Each person can change their own.",
       "type": "Notification",
       "reset": "Restore starting values"
+    },
+    "snoozedEmpty": "You have no snoozed notifications",
+    "snooze": "Snooze",
+    "snoozedUntil": "Snoozed until {date}",
+    "unsnooze": "Show now",
+    "snoozeOptions": {
+      "hour": "One hour",
+      "tomorrow": "Tomorrow at 9:00",
+      "nextWeek": "Monday at 9:00"
+    },
+    "digest": {
+      "daily": "Your daily digest: {count, plural, one {# notification} other {# notifications}}",
+      "weekly": "Your weekly digest: {count, plural, one {# notification} other {# notifications}}",
+      "more": "{count, plural, one {# more notification in the CRM} other {# more notifications in the CRM}}"
+    },
+    "frequencies": {
+      "immediate": "Right away",
+      "daily": "Daily digest",
+      "weekly": "Weekly digest",
+      "off": "No"
+    },
+    "push": {
+      "title": "Push notifications in this browser",
+      "description": "Get notifications even when the CRM is closed. It is turned on per browser and follows your quiet hours.",
+      "enable": "Turn on in this browser",
+      "disable": "Turn off in this browser",
+      "state": {
+        "unsupported": "This browser does not support push notifications.",
+        "unavailable": "Push notifications are not available in this environment yet.",
+        "denied": "The browser blocked notifications from the CRM. Allow them in the site settings."
+      }
+    },
+    "schedule": {
+      "title": "Digests and quiet hours",
+      "saved": "Schedule saved",
+      "save": "Save schedule",
+      "digestHour": "Digest time",
+      "digestHourHint": "In your time zone. Choose “Daily digest” or “Weekly digest” in the Email column.",
+      "digestWeekday": "Weekly digest day",
+      "weekdays": {
+        "1": "Monday",
+        "2": "Tuesday",
+        "3": "Wednesday",
+        "4": "Thursday",
+        "5": "Friday",
+        "6": "Saturday",
+        "7": "Sunday"
+      },
+      "quiet": "Use quiet hours",
+      "quietHint": "During quiet hours, immediate emails and push notifications wait until they end. Your inbox still updates.",
+      "quietStart": "From",
+      "quietEnd": "To",
+      "quietSame": "Must be different from the start time"
     }
   },
   "templates": {
@@ -1864,7 +2366,14 @@
     "dueIn": "{count, plural, =0 {Same day} one {# day} other {# days}}",
     "deleteTitle": "Delete the template {name}?",
     "deleteBody": "Activities already created from it stay the same.",
-    "deleteAction": "Delete template"
+    "deleteAction": "Delete template",
+    "translatedName": "Name in {language}",
+    "translatedSubject": "Subject in {language}",
+    "translationHint": "Optional: people using the CRM in that language see it translated.",
+    "languages": {
+      "es": "Spanish",
+      "en": "English"
+    }
   },
   "leadStatuses": {
     "description": "Statuses a lead goes through. Converted and disqualified are reached through their action.",
@@ -1908,7 +2417,10 @@
       "origin": "Origin details",
       "duplicates": "Possible duplicates",
       "history": "History",
-      "data": "Details"
+      "data": "Details",
+      "comments": "Comments",
+      "files": "Documents",
+      "whatsapp": "WhatsApp"
     },
     "search": "Search leads",
     "total": "{count, plural, one {# lead} other {{value} leads}}",
@@ -2086,7 +2598,9 @@
       "files": "Documents",
       "history": "History",
       "data": "Details",
-      "proposals": "Proposals"
+      "proposals": "Proposals",
+      "comments": "Comments",
+      "whatsapp": "WhatsApp"
     },
     "search": "Search opportunities",
     "total": "{count, plural, one {# opportunity} other {{value} opportunities}}",
@@ -2309,8 +2823,22 @@
       "noTeam": "No team",
       "inactive": "(inactive)",
       "total": "Total",
-      "pastNote": "Commit and Pipeline aren't shown for past periods: pipeline snapshots aren't stored.",
-      "quarterLabel": "Q{quarter} {year} (fiscal)"
+      "pastNote": "For past periods, Commit and Pipeline come from the snapshot of the last day of the period. Before the first snapshot there is no data.",
+      "quarterLabel": "Q{quarter} {year} (fiscal)",
+      "adjustCell": "Adjust the forecast of {name}",
+      "adjusted": "Adjusted: {amount}",
+      "targetGap": "Target {target} · gap {gap}",
+      "adjustNote": "Supervisors can adjust the forecast of a current or future period. The adjustment is shown separately and does not change the calculation. The gap uses the adjustment if there is one; otherwise, the weighted value.",
+      "adjustSaved": "Adjustment saved",
+      "adjustTitle": "Adjust the forecast of {name}",
+      "adjustHint": "Calculated weighted: {weighted}. The adjustment is kept with your comment in the history.",
+      "removeAdjust": "Remove adjustment",
+      "adjustAmount": "Adjusted amount",
+      "adjustComment": "Comment",
+      "adjustHistory": "History",
+      "removed": "Adjustment removed",
+      "historyTitle": "Current period evolution",
+      "historyTarget": "Period target: {target}"
     },
     "renewalOf": "Renewal of the term ending on {date}:"
   },
@@ -2543,7 +3071,8 @@
       "versions": "Versions",
       "approvals": "Approvals",
       "activity": "Activity",
-      "history": "History"
+      "history": "History",
+      "comments": "Comments"
     },
     "onlyMine": "Only those waiting for me",
     "search": "Search by number, title or customer",
@@ -2805,7 +3334,8 @@
       "signatureCustomer": "Customer signature and name",
       "signatureDate": "Date",
       "draft": "Draft"
-    }
+    },
+    "sendByEmail": "Send by email"
   },
   "exchange": {
     "export": "Export",
@@ -3073,7 +3603,8 @@
       "performance": "Performance",
       "activity": "Activity",
       "losses": "Losses and disqualifications",
-      "renewals": "Renewals and health"
+      "renewals": "Renewals and health",
+      "times": "Conversion times"
     },
     "section": "Section",
     "blocks": {
@@ -3105,7 +3636,19 @@
       "overdueBy": "Overdue",
       "stalledTop": "Largest stalled deals",
       "health": "Customers by health",
-      "renewalsUpcoming": "Upcoming expiries"
+      "renewalsUpcoming": "Upcoming expiries",
+      "K09:owner": "Sales cycle by owner",
+      "K09:team": "Sales cycle by team",
+      "K09:source": "Sales cycle by source",
+      "K09:pipeline": "Sales cycle by pipeline",
+      "K23:owner": "First contact by owner",
+      "K23:team": "First contact by team",
+      "K23:source": "First contact by source",
+      "K23:pipeline": "First contact by pipeline",
+      "K24:owner": "Lead conversion by owner",
+      "K24:team": "Lead conversion by team",
+      "K24:source": "Lead conversion by source",
+      "K24:pipeline": "Lead conversion by pipeline"
     },
     "columns": {
       "count": "Count",
@@ -3114,14 +3657,25 @@
       "K04_previous": "Won (previous period)",
       "daysToDue": "Days to expiry",
       "current": "Now",
-      "previous": "Previous period"
+      "previous": "Previous period",
+      "K09_avg": "Average",
+      "K09_n": "Cases",
+      "K23_avg": "Average",
+      "K23_n": "Cases",
+      "K24_avg": "Average",
+      "K24_n": "Cases",
+      "K14_avg": "Average time in stage"
     },
     "series": {
       "won": "Won",
       "created": "Created",
       "current": "This period",
       "previousYear": "Previous year",
-      "other": "Others"
+      "other": "Others",
+      "K09": "Sales cycle (median)",
+      "K23": "First contact (median)",
+      "K24": "Lead conversion (median)",
+      "total": "Total"
     },
     "activityTypes": {
       "call": "Calls",
@@ -3418,6 +3972,75 @@
       "active": "Active",
       "inactive": "Inactive",
       "at_risk": "At risk"
+    },
+    "links": {
+      "goals": "Goals",
+      "forecast": "Forecast",
+      "library": "My reports and library"
+    },
+    "times": {
+      "indicator": "Indicator",
+      "dimension": "Group by",
+      "dimensions": {
+        "owner": "Owner",
+        "team": "Team",
+        "source": "Source",
+        "pipeline": "Pipeline"
+      }
+    },
+    "viewTable": "View as table",
+    "library": {
+      "title": "My reports and library",
+      "subtitle": "Reports with one catalog indicator, grouped by up to two criteria. Everyone sees the figures of their own scope.",
+      "new": "New report",
+      "back": "Back to the library",
+      "saved": "Report saved",
+      "deleted": "Report deleted",
+      "deleteTitle": "Delete the report?",
+      "deleteHint": "It leaves the library and the dashboards where it was pinned.",
+      "empty": "No reports yet",
+      "emptyHint": "Build one and save it to see it again or pin it on Home.",
+      "builderHint": "Pick an indicator, how to group it and its filters. You choose the period when viewing it.",
+      "indicatorHint": "Only indicators with a catalog definition: each figure means the same as everywhere else in the CRM.",
+      "noDimension": "No grouping",
+      "truncated": "Showing the first 60 rows; the total includes everything.",
+      "visibilityHint": "Sharing does not reveal more data: everyone sees the figures of what they can see.",
+      "fields": {
+        "name": "Name",
+        "indicator": "Indicator",
+        "dimension": "Grouping {n}",
+        "chart": "Chart",
+        "visibility": "Share with",
+        "team": "Team"
+      },
+      "dimensions": {
+        "owner": "Owner",
+        "team": "Team",
+        "pipeline": "Pipeline",
+        "dealType": "Deal type",
+        "source": "Source",
+        "stage": "Stage",
+        "time": "Time (week or month)"
+      },
+      "families": {
+        "opportunities": "Opportunities",
+        "created": "Created opportunities",
+        "leads": "Leads",
+        "activities": "Activities",
+        "customers": "Customers",
+        "proposals": "Proposals",
+        "services": "Renewals"
+      },
+      "charts": {
+        "bar": "Bars",
+        "line": "Lines",
+        "table": "Table"
+      },
+      "visibility": {
+        "private": "Only me",
+        "team": "A team",
+        "org": "The whole organization"
+      }
     }
   },
   "onboarding": {
@@ -3592,6 +4215,56 @@
         {
           "title": "Export",
           "body": "Download report data as CSV or XLSX; exports are audited."
+        },
+        {
+          "title": "Goals and library",
+          "body": "Track each target in Goals; save your own reports in the Library."
+        }
+      ],
+      "renewals": [
+        {
+          "title": "What is contracted",
+          "body": "Each service shows its current term and when it ends."
+        },
+        {
+          "title": "On time",
+          "body": "You get a notice before it ends; renew directly or with an opportunity."
+        }
+      ],
+      "communication": [
+        {
+          "title": "Email in context",
+          "body": "Threads stay linked to customers, leads and opportunities."
+        },
+        {
+          "title": "Templates",
+          "body": "Use templates with variables; they can have Spanish and English versions."
+        }
+      ],
+      "automations": [
+        {
+          "title": "Rules",
+          "body": "A rule reacts to an event and runs actions; test it before turning it on."
+        },
+        {
+          "title": "Sequences",
+          "body": "They schedule follow-up steps and stop on their own when the customer replies."
+        }
+      ],
+      "catalog": [
+        {
+          "title": "Products and prices",
+          "body": "Price lists and discount rules apply when you build proposals."
+        }
+      ],
+      "notifications": [
+        {
+          "title": "Your inbox",
+          "body": "Snooze a notification so it comes back when you choose."
+        },
+        {
+          "title": "At your pace",
+          "body": "In Preferences, choose email digests, push notifications and quiet hours."
         }
       ]
     }
@@ -3684,7 +4357,7 @@
         "points": [
           "Each figure follows its indicator sheet: the same rule on Home and in Reports.",
           "Records missing required data (for example, no amount) are excluded and can be listed separately.",
-          "Base-currency figures use the rate in force on the relevant date.",
+          "Base-currency figures follow the organization’s conversion policy (Settings > Currencies).",
           "Export report data; exports are audited."
         ]
       },
@@ -3722,6 +4395,36 @@
           "Services are registered when a sale is won or a proposal accepted, or by hand.",
           "A notice arrives before expiry; the renewal can be negotiated with an opportunity or done directly.",
           "Customer health shows which rules match and can be set by hand with a reason."
+        ]
+      },
+      "communication": {
+        "title": "Communication",
+        "intro": "Emails with customers, logged on their records.",
+        "points": [
+          "Write from a record or from here: the email is logged on the person, company and opportunity.",
+          "Replies come back to the CRM and join the thread. To log what you send from your email app, add your logging address as BCC.",
+          "Templates accept variables like '{{persona.nombre}}'; the preview shows the result with a real record."
+        ]
+      },
+      "automations": {
+        "title": "Automations",
+        "intro": "Rules that do repetitive work for you, follow-up sequences and lead assignment.",
+        "points": [
+          "A rule has a trigger (when), conditions (if) and actions (then). Test it with a record before activating it: nothing runs.",
+          "Each saved change creates a new version; whatever was running finishes with the previous one. A rule that fails 5 times in a row or enters a loop stops and lets you know.",
+          "Sequences send emails and create tasks on business days, inside the sending window, and stop by themselves when the person replies.",
+          "Assignment groups share leads in turns or by weight; only people active in the group receive leads."
+        ]
+      },
+      "notifications": {
+        "title": "Notifications",
+        "intro": "CRM notifications in one place, with your current access.",
+        "points": [
+          "You only see notifications about records you can access; if you lose access, the notification stops showing it.",
+          "Snooze a notification so it comes back to the top at the time you choose.",
+          "For each type, choose in-app, email (right away or as a daily or weekly digest) and push.",
+          "Quiet hours hold immediate emails and push notifications until they end.",
+          "When someone mentions you with @, you are notified if you can see the record."
         ]
       }
     }
@@ -3849,7 +4552,8 @@
     "detailTabs": {
       "terms": "Terms",
       "renewals": "Renewals",
-      "history": "History"
+      "history": "History",
+      "comments": "Comments"
     },
     "new": "New service",
     "created": "{name} registered",
@@ -4031,6 +4735,942 @@
       "setTitle": "Adjust customer health",
       "setBody": "It stays fixed until you go back to the automatic calculation. The reason shows on the record.",
       "backToAuto": "Back to automatic"
+    }
+  },
+  "communication": {
+    "title": "Communication",
+    "description": "Customer emails and templates.",
+    "compose": "Send email",
+    "tabsLabel": "Section",
+    "tabs": {
+      "emails": "Emails",
+      "templates": "Templates",
+      "sequences": "Sequences",
+      "whatsapp": "WhatsApp"
+    },
+    "filterLabel": "Show",
+    "filters": {
+      "all": "All",
+      "mine": "Mine",
+      "sent": "Sent",
+      "received": "With replies",
+      "unlinked": "Unlinked"
+    },
+    "search": "Search by subject or address",
+    "unlinked": "Unlinked",
+    "hasReplies": "With replies",
+    "outboundOnly": "Sent only",
+    "openClicks": "{opens} opens · {clicks} clicks",
+    "columns": {
+      "subject": "Subject",
+      "participants": "Contacts",
+      "records": "Records",
+      "status": "Status",
+      "owner": "Owner",
+      "lastMessageAt": "Last message"
+    },
+    "empty": {
+      "title": "No emails yet",
+      "hint": "Emails you send from the CRM and your customers’ replies show up here.",
+      "filtered": "No emails match"
+    },
+    "status": {
+      "scheduled": "Scheduled",
+      "queued": "Sending",
+      "sent": "Sent",
+      "bounced": "Bounced",
+      "failed": "Failed",
+      "received": "Received"
+    },
+    "composer": {
+      "title": "New email",
+      "replyTitle": "Reply",
+      "proposalTitle": "Send proposal by email",
+      "from": "Sent as {sender}",
+      "to": "To",
+      "cc": "CC",
+      "bcc": "BCC",
+      "addCopies": "Add CC or BCC",
+      "addRecipient": "Add recipient",
+      "addAddress": "Add “{email}”",
+      "subject": "Subject",
+      "body": "Message",
+      "template": "Template",
+      "noTemplate": "No template",
+      "noTemplates": "No templates",
+      "missingVariables": "No data for: {list}. Those parts were left blank; check them before sending.",
+      "proposalSubject": "Proposal {number}",
+      "attachments": "Attachments",
+      "proposalPdf": "Proposal {number} PDF (version {version})",
+      "followUp": "Follow-up",
+      "followUpHint": "Creates a task if nobody replies.",
+      "noFollowUp": "No task",
+      "followUpDays": "{days, plural, one {If no reply in # day} other {If no reply in # days}}",
+      "schedule": "Schedule sending",
+      "scheduleAt": "Date and time",
+      "tracking": "Track opens and clicks",
+      "trackingHint": "Opens are approximate: some email apps block or preload images.",
+      "send": "Send",
+      "scheduleSend": "Schedule",
+      "queued": "Email on its way",
+      "scheduled": "Email scheduled",
+      "fromMailbox": "Sent from your account: {sender}",
+      "mailboxReconnect": "Your mailbox needs to be reconnected before sending. <link>Go to Preferences</link>"
+    },
+    "thread": {
+      "title": "Email",
+      "reply": "Reply",
+      "editLinks": "Change records",
+      "editLinksHint": "The email shows up on the linked records’ timelines.",
+      "linksSaved": "Records updated",
+      "unlinkedHint": "This thread isn't linked to any record and doesn't show up on any timeline.",
+      "toList": "To: {list}",
+      "ccList": "CC: {list}",
+      "bccList": "BCC: {list}",
+      "scheduledFor": "Will be sent on {when}",
+      "followUpAt": "Follow-up on {when}",
+      "opens": "{count, plural, one {# open} other {# opens}}",
+      "clicks": "{count, plural, one {# click} other {# clicks}}",
+      "cancelScheduled": "Cancel sending",
+      "cancelTitle": "Cancel the scheduled email?",
+      "cancelBody": "The email won't be sent. If it was the only one in the thread, the thread is deleted.",
+      "cancelled": "Sending cancelled",
+      "messageBody": "Email content",
+      "scan": {
+        "uploading": "Uploading",
+        "pending": "Being scanned",
+        "clean": "Scanned",
+        "infected": "Blocked for security",
+        "failed": "Couldn't be scanned"
+      },
+      "failure": {
+        "attachment": "A file could not be attached.",
+        "proposal_pdf": "The proposal PDF was not ready.",
+        "mailbox_disconnected": "The mailbox it was sent from was disconnected.",
+        "mailbox_reconnect_required": "The mailbox needs to be reconnected."
+      }
+    },
+    "templates": {
+      "title": "Templates",
+      "description": "Reusable texts with variables. Only you see your personal ones.",
+      "new": "New template",
+      "edit": "Edit",
+      "newTitle": "New template",
+      "editTitle": "Edit template",
+      "empty": "No templates yet",
+      "emptyHint": "Create one so you don’t rewrite frequent emails.",
+      "saved": "Template saved",
+      "deleted": "Template deleted",
+      "deleteTitle": "Delete the template?",
+      "deleteBody": "Emails already sent don't change.",
+      "columns": {
+        "name": "Name",
+        "subject": "Subject",
+        "category": "Category",
+        "visibility": "Visible to",
+        "owner": "Author",
+        "updatedAt": "Modified",
+        "actions": "Actions"
+      },
+      "visibility": {
+        "private": "Only me",
+        "team": "A team",
+        "org": "Whole organization"
+      },
+      "visibilityHint": "Sharing templates requires permission to configure communication.",
+      "fields": {
+        "name": "Name",
+        "category": "Category",
+        "locale": "Language",
+        "visibility": "Visible to",
+        "team": "Team",
+        "subject": "Subject",
+        "body": "Message"
+      },
+      "locales": {
+        "es": "Spanish",
+        "en": "English"
+      },
+      "mode": "View",
+      "modeEdit": "Edit",
+      "modePreview": "Preview",
+      "variables": "Variables",
+      "copied": "{variable} copied",
+      "variablesHint": "Copy a variable from the menu and paste it into the subject or message.",
+      "variable": {
+        "persona_nombre": "Person's first name",
+        "persona_apellido": "Person's last name",
+        "persona_nombre_completo": "Person's full name",
+        "persona_cargo": "Person's job title",
+        "empresa_nombre": "Company name",
+        "oportunidad_nombre": "Opportunity name",
+        "oportunidad_importe": "Opportunity amount",
+        "propuesta_numero": "Proposal number",
+        "propuesta_total": "Proposal total",
+        "propuesta_vencimiento": "Proposal valid until",
+        "usuario_nombre": "Your name",
+        "usuario_correo": "Your email",
+        "organizacion_nombre": "Organization name"
+      },
+      "previewPerson": "Person",
+      "previewCompany": "Company",
+      "previewRun": "Preview with this data",
+      "previewHint": "Pick a person or a company to see how the template looks.",
+      "missing": "No data for: {list}. Left blank.",
+      "unknown": "Variables that don't exist: {list}. Left as text.",
+      "variant": {
+        "include": "Add a version in {language}",
+        "hint": "Used when the contact’s or customer’s preferred language is that one.",
+        "subject": "Subject in {language}",
+        "body": "Message in {language}"
+      }
+    }
+  },
+  "automations": {
+    "title": "Automations",
+    "description": "Rules that act on their own, follow-up sequences and lead assignment.",
+    "tabsLabel": "Sections",
+    "tabs": {
+      "rules": "Rules",
+      "sequences": "Sequences",
+      "pools": "Lead assignment",
+      "runs": "Runs"
+    },
+    "newRule": "New rule",
+    "blankRule": "From scratch",
+    "templatesLabel": "From a template",
+    "templates": {
+      "follow_up_after_proposal": {
+        "name": "Follow up after sending a proposal",
+        "subject": "Follow up on the proposal"
+      },
+      "assign_new_leads": {
+        "name": "Assign new leads"
+      },
+      "overdue_activity_alert": {
+        "name": "Alert on overdue activities",
+        "message": "There is an overdue activity on this opportunity."
+      },
+      "close_date_reminder": {
+        "name": "Expected close date reminder",
+        "subject": "Review the expected close date"
+      },
+      "renewal_start": {
+        "name": "Start renewals 45 days ahead"
+      }
+    },
+    "newSequence": "New sequence",
+    "search": "Search",
+    "filters": {
+      "status": "Status",
+      "entity": "Record",
+      "all": "All",
+      "rule": "Rule"
+    },
+    "columns": {
+      "name": "Name",
+      "entityType": "Record",
+      "trigger": "When",
+      "status": "Status",
+      "runs7d": "Runs (7 days)",
+      "errors7d": "Errors (7 days)",
+      "lastRunAt": "Last run",
+      "owner": "Owner"
+    },
+    "entities": {
+      "lead": "Leads",
+      "party": "Customers",
+      "opportunity": "Opportunities",
+      "service": "Services"
+    },
+    "triggers": {
+      "created": "Is created",
+      "updated": "Is updated",
+      "field_changed": "A field changes",
+      "owner_changed": "The owner changes",
+      "status_changed": "The status changes",
+      "stage_changed": "The stage changes",
+      "activity_overdue": "A linked activity becomes overdue",
+      "proposal_event": "Something happens with a proposal",
+      "date_relative": "Before or after a date",
+      "schedule": "Scheduled"
+    },
+    "ruleStatus": {
+      "draft": "Draft",
+      "active": "Active",
+      "paused": "Paused",
+      "errored": "Errored"
+    },
+    "runStatus": {
+      "queued": "Queued",
+      "running": "Running",
+      "succeeded": "Completed",
+      "skipped": "Skipped",
+      "failed": "Failed",
+      "pending": "Pending"
+    },
+    "pausedReasons": {
+      "manual": "Paused manually",
+      "owner_without_permission": "Its owner no longer has the permissions it needs",
+      "too_many_records": "It reaches more records than allowed",
+      "depth": "Rule chain too long: rules trigger each other in a cycle",
+      "failures": "It failed 5 times in a row",
+      "other": "It stopped"
+    },
+    "empty": {
+      "filtered": "No rules match the filters",
+      "rules": "No rules yet",
+      "rulesHint": "Create one from scratch or start from a template.",
+      "sequences": "No sequences yet",
+      "sequencesHint": "A sequence sends emails and creates tasks over several days until the person replies.",
+      "runs": "No runs yet",
+      "value": "Empty"
+    },
+    "sequenceColumns": {
+      "name": "Name",
+      "entityType": "For",
+      "status": "Status",
+      "stepCount": "Steps",
+      "active": "In progress",
+      "completed": "Completed",
+      "exitedByReply": "Exited on reply",
+      "exitedByConversion": "Exited on conversion",
+      "owner": "Owner"
+    },
+    "sequenceEntities": {
+      "lead": "Leads",
+      "person": "People",
+      "opportunity": "Opportunities"
+    },
+    "runColumns": {
+      "createdAt": "Date",
+      "rule": "Rule",
+      "record": "Record",
+      "trigger": "Trigger",
+      "status": "Result"
+    },
+    "restricted": "No access to record",
+    "triggerKinds": {
+      "event": "Event",
+      "date": "Date",
+      "schedule": "Schedule",
+      "existing": "On activation"
+    },
+    "skipReasons": {
+      "rule_inactive": "The rule is not active",
+      "owner_without_permission": "Its owner no longer has permissions",
+      "record_gone": "The record no longer exists",
+      "outside_scope": "The rule owner has no access to this record",
+      "daily_limit": "Reached the daily run limit for this record",
+      "conditions": "Does not meet the conditions",
+      "pool_empty": "Nobody is active in the assignment group",
+      "no_owner": "Nobody to assign it to",
+      "same_owner": "Already its owner",
+      "no_customer": "It has no customer",
+      "not_enrollable": "This record cannot join sequences",
+      "already_enrolled": "Already in that sequence",
+      "not_enrolled": "Was not in that sequence",
+      "not_service": "Only for services",
+      "no_renewal": "No renewal to start",
+      "no_recipients": "Nobody to notify",
+      "no_email": "No email address that accepts messages",
+      "action_gone": "The action no longer exists"
+    },
+    "runTitle": "Run",
+    "runDescription": "Version {version} · depth {depth}",
+    "retried": "Failed steps are being retried",
+    "retry": "Retry",
+    "error": "Error",
+    "steps": "Steps",
+    "noSteps": "It did not run any actions.",
+    "actions": {
+      "create_task": "Create task",
+      "assign_owner": "Assign owner",
+      "set_field": "Change a field",
+      "add_tag": "Add tag",
+      "remove_tag": "Remove tag",
+      "notify": "Notify",
+      "send_email": "Send templated email",
+      "enroll_sequence": "Enroll in sequence",
+      "unenroll_sequence": "Remove from sequence",
+      "start_renewal": "Start renewal"
+    },
+    "dueAt": "Scheduled for {at}",
+    "attempts": "{count} attempts",
+    "openRule": "Open the rule",
+    "pools": {
+      "intro": "Groups share leads among their people. Only those active in the group receive leads.",
+      "new": "New group",
+      "edit": "Edit",
+      "delete": "Delete",
+      "empty": "No assignment groups yet",
+      "emptyHint": "Create one and use it in a rule with the \"Assign owner\" action.",
+      "strategies": {
+        "round_robin": "Round robin",
+        "weighted": "Weighted"
+      },
+      "strategyHints": {
+        "round_robin": "Each lead goes to the next active person, in order.",
+        "weighted": "Each person receives in proportion to their weight: weight 2 receives twice as many as weight 1."
+      },
+      "weightValue": "Weight {weight}",
+      "assigned": "{count, plural, =0 {No leads assigned} one {# assigned} other {# assigned}}",
+      "inactive": "Inactive",
+      "usedBy": "Used by: {names}",
+      "deleteTitle": "Delete the group {name}?",
+      "deleteDescription": "Rules using it would stop assigning. It can only be deleted if no rule uses it.",
+      "deleted": "Group deleted",
+      "saved": "Group saved",
+      "editTitle": "Edit assignment group",
+      "newTitle": "New assignment group",
+      "cancel": "Cancel",
+      "save": "Save",
+      "name": "Name",
+      "strategy": "Assignment",
+      "members": "People",
+      "weight": "Weight",
+      "active": "Active",
+      "remove": "Remove",
+      "addMember": "Add person"
+    },
+    "saved": "Rule saved",
+    "delete": "Delete",
+    "save": "Save",
+    "saveDraft": "Save draft",
+    "paused": "Rule paused",
+    "pause": "Pause",
+    "activate": "Activate",
+    "erroredBanner": "The rule stopped: {reason}. Check the run history and activate it again.",
+    "newVersionHint": "Saving creates version {version}. Whatever is already running finishes with the previous version.",
+    "sections": {
+      "general": "Rule",
+      "when": "When",
+      "if": "If",
+      "then": "Then",
+      "options": "Options",
+      "test": "Test"
+    },
+    "name": "Name",
+    "entity": "Record",
+    "entityFixed": "It cannot change on a saved rule.",
+    "conditionsHint": "With no conditions it acts on every record. Each condition accepts alternatives (\"or\").",
+    "applyToExisting": "Also apply to records that meet the conditions today",
+    "applyToExistingHint": "On activation. Up to {limit} records.",
+    "maxRunsPerDay": "Maximum per record per day",
+    "maxRunsPerDayHint": "Prevents a rule from acting again and again on the same record.",
+    "seeRuns": "See runs",
+    "versionLabel": "Version {version}",
+    "deleteTitle": "Delete the rule {name}?",
+    "deleteDescription": "It stops acting. Its run history is kept.",
+    "deleted": "Rule deleted",
+    "activateTitle": "Activate {name}?",
+    "impactLoading": "Counting how many records it reaches…",
+    "impactOverLimit": "Today {count, plural, one {# record meets} other {# records meet}} the conditions: above the {limit} maximum for existing records. Narrow the conditions or uncheck the option.",
+    "impactExisting": "It will apply now to {count, plural, =0 {no records} one {# record} other {# records}} that meet the conditions, and from now on to those that do.",
+    "impactFuture": "It will act from now on. Today {count, plural, =0 {no record meets} one {# record meets} other {# records meet}} the conditions.",
+    "activated": "Rule activated",
+    "fields": {
+      "sourceId": "Source",
+      "tagIds": "Tags",
+      "city": "City",
+      "countryCode": "Country",
+      "companyName": "Company",
+      "jobTitle": "Job title",
+      "industryId": "Industry",
+      "segmentId": "Segment",
+      "sizeId": "Size",
+      "amount": "Amount",
+      "expectedCloseDate": "Expected close",
+      "dealType": "Deal type",
+      "partyId": "Customer",
+      "recurringAmount": "Recurring amount",
+      "renewalMode": "Renewal mode",
+      "renewalNoticeDays": "Renewal notice days",
+      "productId": "Product",
+      "createdAt": "Created on",
+      "statusChangedAt": "Last status change",
+      "nextActivityAt": "Next activity",
+      "lastInteractionAt": "Last interaction",
+      "stageEnteredAt": "Entered stage",
+      "endDate": "Term end",
+      "statusId": "Status",
+      "stageId": "Stage",
+      "status": "Status",
+      "ownerId": "Owner"
+    },
+    "opportunityStatus": {
+      "open": "Open",
+      "won": "Won",
+      "lost": "Lost"
+    },
+    "relationshipStatus": {
+      "contact": "Contact",
+      "prospect": "Prospect",
+      "customer": "Customer",
+      "former_customer": "Former customer"
+    },
+    "serviceStatus": {
+      "active": "Active",
+      "expiring": "Expiring",
+      "expired": "Expired",
+      "not_renewed": "Not renewed",
+      "cancelled": "Cancelled"
+    },
+    "renewalMode": {
+      "manual": "Manual",
+      "automatic_informative": "Automatic with notice"
+    },
+    "trigger": "Trigger",
+    "field": "Field",
+    "toStatus": "To status",
+    "anyIfEmpty": "Empty: any.",
+    "toStage": "To stage",
+    "proposalEvent": "What happens",
+    "proposalEvents": {
+      "sent": "Is sent",
+      "accepted": "Is accepted",
+      "declined": "Is declined"
+    },
+    "dateField": "Date",
+    "days": "Days",
+    "when": "When",
+    "before": "before",
+    "after": "after",
+    "frequency": "Frequency",
+    "daily": "Every day",
+    "weekly": "Once a week",
+    "weekday": "Day",
+    "weekdays": {
+      "1": "Monday",
+      "2": "Tuesday",
+      "3": "Wednesday",
+      "4": "Thursday",
+      "5": "Friday",
+      "6": "Saturday",
+      "7": "Sunday"
+    },
+    "hour": "Time",
+    "timedHint": "Checked every 10 minutes in the organization time zone, once per record per day.",
+    "noConditions": "No conditions",
+    "actionN": "Action {n}",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "removeAction": "Remove action",
+    "addAction": "Add action",
+    "delay": "Wait",
+    "delayUnit": "Unit",
+    "minutes": "minutes",
+    "hours": "hours",
+    "daysUnit": "days",
+    "taskSubject": "Task subject",
+    "dueInDays": "Due in (days)",
+    "priority": "Priority",
+    "priorities": {
+      "low": "Low",
+      "normal": "Normal",
+      "high": "High"
+    },
+    "assignee": "For",
+    "recordOwner": "The record owner",
+    "specificMember": "A person",
+    "member": "Person",
+    "assignMode": "Assign to",
+    "assignModes": {
+      "pool": "An assignment group",
+      "member": "A person",
+      "customer_owner": "The customer owner"
+    },
+    "pool": "Group",
+    "noPools": "Create a group in \"Lead assignment\".",
+    "choose": "Choose…",
+    "value": "Value",
+    "tag": "Tag",
+    "notifyTo": "Notify",
+    "roleMembers": "People with a role",
+    "role": "Role",
+    "message": "Message",
+    "emailTemplate": "Template",
+    "sendEmailHint": "Sent on behalf of the record owner, to the contact primary email. Never sent to people who opted out.",
+    "sequence": "Sequence",
+    "startRenewalHint": "Creates the renewal opportunity for the expiring term, like the \"Start renewal\" button.",
+    "dealTypes": {
+      "new_business": "New business",
+      "renewal": "Renewal",
+      "upsell": "Upsell",
+      "cross_sell": "Cross-sell"
+    },
+    "testHint": "Pick a record to see what the rule would do. Nothing runs.",
+    "testRecord": "Record",
+    "test": "Test",
+    "testMet": "{name} meets the conditions.",
+    "testNotMet": "{name} does not meet the conditions: the rule would not act.",
+    "conditionMet": "Condition {n}: met",
+    "conditionNotMet": "Condition {n}: not met",
+    "effects": {
+      "create_task": "Would create the task \"{subject}\" for {assignee}, due in {dueInDays} days",
+      "assign_owner": "Would assign to {member}",
+      "set_field": "Would change {field} to \"{value}\"",
+      "add_tag": "Would add the tag {tag}",
+      "remove_tag": "Would remove the tag {tag}",
+      "notify": "Would notify {to}: \"{message}\"",
+      "send_email": "Would send the template {template} to {to} on behalf of {sender}",
+      "enroll_sequence": "Would enroll in the sequence {sequence}",
+      "unenroll_sequence": "Would remove from the sequence {sequence}",
+      "start_renewal": "Would start the renewal"
+    },
+    "searchRecord": {
+      "lead": "Search a lead",
+      "party": "Search a customer",
+      "opportunity": "Search an opportunity",
+      "service": "Search a service"
+    },
+    "sequences": {
+      "title": "Sequences",
+      "new": "New sequence",
+      "delete": "Delete",
+      "save": "Save",
+      "pause": "Pause",
+      "activate": "Activate",
+      "saved": "Sequence saved",
+      "stats": "{active} in progress · {completed} completed · {replied} replied · {converted} converted",
+      "general": "Sequence",
+      "name": "Name",
+      "entity": "For",
+      "entities": {
+        "lead": "Leads",
+        "person": "People",
+        "opportunity": "Opportunities"
+      },
+      "steps": "Steps",
+      "stepN": "Step {n}",
+      "stepTypes": {
+        "send_email": "Send email",
+        "create_task": "Create task",
+        "notify": "Notify the owner"
+      },
+      "waitFirst": "Days until the first",
+      "wait": "Days after",
+      "businessDays": "Business days (Monday to Friday)",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "removeStep": "Remove step",
+      "template": "Template",
+      "emailHint": "Sent on behalf of the record owner.",
+      "choose": "Choose…",
+      "taskSubject": "Task subject",
+      "message": "Message",
+      "addStep": "Add step",
+      "exit": "Leaves the sequence when",
+      "exits": {
+        "replied": "They reply to an email",
+        "stage_changed": "The opportunity changes stage",
+        "converted": "The lead is converted"
+      },
+      "window": "Sending window",
+      "weekdays": {
+        "1": "Mo",
+        "2": "Tu",
+        "3": "We",
+        "4": "Th",
+        "5": "Fr",
+        "6": "Sa",
+        "7": "Su"
+      },
+      "from": "From",
+      "to": "To",
+      "windowHint": "Steps run inside this window, in the organization time zone. Holidays are not taken into account.",
+      "deleteTitle": "Delete the sequence {name}?",
+      "deleteDescription": "People in progress leave the sequence. It can only be deleted if no rule uses it.",
+      "deleted": "Sequence deleted"
+    },
+    "enrollments": {
+      "title": "Sequences",
+      "enroll": "Enroll",
+      "none": "Not in any sequence.",
+      "statuses": {
+        "active": "In progress",
+        "paused": "Paused",
+        "completed": "Completed",
+        "exited": "Exited"
+      },
+      "progress": "Step {step} of {total}",
+      "next": "next: {at}",
+      "exitReasons": {
+        "replied": "Exited on reply",
+        "stage_changed": "Exited on stage change",
+        "converted": "Exited on conversion",
+        "manual": "Removed manually",
+        "rule": "Removed by a rule",
+        "error": "Exited because of an error",
+        "record_gone": "The record no longer exists",
+        "sequence_deleted": "The sequence was deleted"
+      },
+      "completed": "Completed every step",
+      "exited": "Removed from the sequence",
+      "exit": "Remove from sequence",
+      "enrollTitle": "Enroll in a sequence",
+      "cancel": "Cancel",
+      "enrolled": "Enrolled",
+      "sequence": "Sequence",
+      "noActive": "No active sequences for this kind of record.",
+      "choose": "Choose…",
+      "option": "{name} ({steps, plural, one {# step} other {# steps}})"
+    }
+  },
+  "goals": {
+    "title": "Goals",
+    "subtitle": "Individual and team targets by period, with progress, what is expected to date and the projection at period end.",
+    "new": "New goal",
+    "edit": "Edit goal",
+    "delete": "Delete",
+    "back": "Back to Goals",
+    "saved": "Goal saved",
+    "deleted": "Goal deleted",
+    "deleteTitle": "Delete the goal?",
+    "deleteHint": "It disappears from Goals, Home and the forecast. If it was recurring, no more periods are created.",
+    "window": "Period",
+    "windows": {
+      "this_month": "This month",
+      "this_quarter": "This quarter",
+      "this_year": "This year"
+    },
+    "empty": "No goals in this period",
+    "emptyHint": "Create a goal to track progress against the target.",
+    "scope": {
+      "own": "You see your goals.",
+      "team": "You see the goals of your teams and their members.",
+      "org": "You see every goal in the organization."
+    },
+    "columns": {
+      "goal": "Goal",
+      "assignee": "Assigned to",
+      "target": "Target",
+      "progress": "Progress",
+      "projection": "Projection",
+      "status": "Status"
+    },
+    "actualOf": "{actual} of expected {expected}",
+    "legend": "The mark on the bar is what is expected to date, on a straight line from the start of the period. On track: progress reaches 90% of expected. The won amount projection is the weighted forecast; for counts, the current pace to the end of the period.",
+    "progressLabel": "Progress {progress}%, expected {expected}%",
+    "periodRange": "{from} – {to}",
+    "recurring": "recurring",
+    "status": {
+      "achieved": "Achieved",
+      "on_track": "On track",
+      "at_risk": "At risk",
+      "upcoming": "Not started",
+      "unknown": "No data"
+    },
+    "metrics": {
+      "won_amount": "Won amount",
+      "won_count": "Won opportunities",
+      "new_opportunities": "New opportunities",
+      "leads_converted": "Converted leads",
+      "activities_completed": "Completed activities",
+      "renewals_amount": "Renewed amount"
+    },
+    "attribution": {
+      "record_team": "By record team",
+      "members": "By team members"
+    },
+    "attributionHints": {
+      "record_team": "Counts what the record has as team (for closings, the team at close).",
+      "members": "Adds up what each current team member has, whatever the record team."
+    },
+    "periods": {
+      "month": "Month",
+      "quarter": "Quarter",
+      "year": "Year",
+      "custom": "Custom"
+    },
+    "assignees": {
+      "member": "People",
+      "team": "Team"
+    },
+    "fields": {
+      "name": "Name",
+      "metric": "Metric",
+      "period": "Period",
+      "periodOf": "Period containing",
+      "from": "From",
+      "to": "To",
+      "assignee": "Assignment",
+      "addMember": "Add person",
+      "ownTarget": "Own target",
+      "sameTarget": "Common target",
+      "target": "Target",
+      "currency": "Currency",
+      "attribution": "How it counts",
+      "activityType": "Activity type",
+      "recurring": "Repeat in the following periods",
+      "remove": "Remove"
+    },
+    "currencyHint": "Empty: the base currency. Another currency is converted at the rate on the first day of the period.",
+    "allDealTypes": "All types",
+    "allActivityTypes": "All types",
+    "activityTypes": {
+      "call": "Calls",
+      "meeting": "Meetings",
+      "email": "Emails",
+      "task": "Tasks"
+    },
+    "editHint": "Metric, period and assignment cannot change: create another goal.",
+    "series": {
+      "actual": "Progress",
+      "expected": "Expected"
+    },
+    "evolution": "Evolution",
+    "contribution": "Contribution by member",
+    "others": "Owners outside the team",
+    "inactive": "no access",
+    "records": "Opportunities that count",
+    "truncated": "Showing the first 500.",
+    "noRate": "There is no exchange rate on the first day of the period for the target currency: progress cannot be calculated.",
+    "excluded": "{count, plural, one {# record without amount or rate was left out} other {# records without amount or rate were left out}}.",
+    "openList": "Open in the list"
+  },
+  "comments": {
+    "empty": "No comments yet",
+    "emptyBody": "Talk with your team about this record. Type @ to mention someone.",
+    "more": "See more comments",
+    "new": "New comment",
+    "reply": "Reply",
+    "placeholder": "Write a comment. Use @ to mention someone.",
+    "cancel": "Cancel",
+    "send": "Comment",
+    "sendReply": "Reply",
+    "replyAction": "Reply",
+    "unnotified": "{names} cannot see this record and was not notified.",
+    "edited": "edited",
+    "actions": "Comment actions",
+    "edit": "Edit comment",
+    "deleted": "Comment deleted",
+    "cannotSee": "Cannot see this record: will not be notified"
+  },
+  "documents": {
+    "view": "Which documents to show",
+    "own": "This record",
+    "all": "All documents",
+    "empty": "There are no related documents you can see",
+    "truncated": "Showing the 500 most recent.",
+    "kinds": {
+      "file": "File",
+      "proposal_pdf": "Proposal PDF",
+      "email_attachment": "Email attachment"
+    }
+  },
+  "whatsapp": {
+    "title": "WhatsApp conversations",
+    "filterLabel": "Show",
+    "search": "Search by name or phone",
+    "filters": {
+      "all": "All",
+      "mine": "Mine",
+      "unlinked": "Unlinked"
+    },
+    "columns": {
+      "contact": "Contact",
+      "last": "Last message",
+      "linked": "Link",
+      "number": "Number",
+      "owner": "Owner",
+      "lastMessageAt": "Activity"
+    },
+    "empty": {
+      "title": "No conversations yet",
+      "hint": "Messages sent to the organization's numbers show up here. You can also start one from a customer, lead or opportunity.",
+      "filtered": "No conversations match these filters"
+    },
+    "unread": "{count, plural, one {# new} other {# new}}",
+    "unlinked": "Unlinked",
+    "via": "Via {number}",
+    "ownerIs": "Owned by {name}",
+    "editLinks": "Link",
+    "editLinksHint": "Choose which records show this conversation.",
+    "linksSaved": "Links saved",
+    "unlinkedHint": "This phone does not match any customer or lead. Link the conversation to a record or create a lead.",
+    "createLead": "Create lead",
+    "noMessages": "No messages yet.",
+    "messages": "Messages",
+    "templateSent": "Template {name}",
+    "types": {
+      "text": "Message",
+      "image": "Image",
+      "document": "Document",
+      "audio": "Audio (not stored in the CRM)",
+      "video": "Video (not stored in the CRM)",
+      "sticker": "Sticker",
+      "location": "Location",
+      "other": "A message type the CRM does not display"
+    },
+    "scan": {
+      "uploading": "Uploading",
+      "pending": "Being scanned",
+      "clean": "Scanned",
+      "infected": "Blocked for security",
+      "failed": "Could not be scanned"
+    },
+    "media": {
+      "media_too_large": "The file is over 16 MB and was not stored.",
+      "media_unsupported": "Unsupported file type: not stored.",
+      "media_unavailable": "The file was no longer available on WhatsApp."
+    },
+    "status": {
+      "queued": "Queued",
+      "sent": "Sent",
+      "delivered": "Delivered",
+      "read": "Read",
+      "failed": "Not delivered"
+    },
+    "failure": {
+      "number_disabled": "The organization's number is disabled.",
+      "provider_unreachable": "WhatsApp could not be reached."
+    },
+    "consent": {
+      "granted": "Consent given",
+      "optedOut": "Opted out",
+      "none": "No consent",
+      "grantedDetail": "Recorded on {when} ({source}).",
+      "revokedDetail": "Opted out on {when}. Templates cannot be sent.",
+      "noneDetail": "To send a template after the 24-hour window, record their consent first.",
+      "record": "Record consent",
+      "revoke": "Opt out",
+      "revoked": "Opt-out recorded",
+      "recorded": "Consent recorded",
+      "recordTitle": "Record consent",
+      "recordHint": "State how the contact agreed to receive WhatsApp messages. It is audited with the date and who recorded it.",
+      "source": "How it was given",
+      "note": "Note (optional)",
+      "sources": {
+        "form": "Form",
+        "verbal": "Verbal",
+        "written": "In writing",
+        "other": "Other"
+      }
+    },
+    "composer": {
+      "message": "Message",
+      "send": "Send",
+      "useTemplate": "Use a template",
+      "windowOpen": "You can write freely until {until} (24 hours after their last message).",
+      "windowClosed": "More than 24 hours have passed since their last message: only an approved template can be sent.",
+      "needsConsent": "More than 24 hours have passed since their last message (or they never wrote). Record their consent before sending a template.",
+      "optedOut": "The contact opted out. You can only reply if they write again.",
+      "templateTitle": "Send a template",
+      "templateHint": "Templates are created and approved in Meta. Fill in the variable fields.",
+      "template": "Template",
+      "chooseTemplate": "Choose a template",
+      "param": "Field {n}",
+      "noTemplates": "This number has no approved templates. An administrator can sync them in Settings → Communication."
+    },
+    "start": {
+      "title": "Message on WhatsApp",
+      "hint": "Opens the conversation with that phone (or the existing one).",
+      "open": "Open conversation",
+      "from": "From number",
+      "to": "Phone",
+      "toHint": "Include the country code, for example +1 415 555 0100.",
+      "noNumbers": "The organization has no active WhatsApp numbers yet."
     }
   }
 }

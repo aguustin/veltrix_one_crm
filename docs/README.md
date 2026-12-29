@@ -7,7 +7,7 @@
 | [producto.md](producto.md) | Qué es el CRM, para quién, qué incluye, qué no incluye, glosario y catálogo de módulos (IDs `M##`). | Visión, alcance, límites |
 | [ux-ui.md](ux-ui.md) | Cómo se navega, cómo se ve, qué pantallas existen, cómo se comportan y cómo fluyen las tareas. | A, B, C |
 | [arquitectura.md](arquitectura.md) | Cómo se construye: stack, módulos, permisos, eventos, seguridad, portabilidad, operación. | D |
-| [integracion-plataforma.md](integracion-plataforma.md) | Contratos que el CRM necesita de la plataforma Veltrix (C01–C10), ciclo de vida del tenant, identidad global y propiedad de clientes entre productos. | D, G |
+| [integracion-plataforma.md](integracion-plataforma.md) | Contratos que el CRM necesita de la plataforma Veltrix (C01–C11), ciclo de vida del tenant, identidad global y propiedad de clientes entre productos. | D, G |
 | [indicadores.md](indicadores.md) | Especificación funcional de cada KPI (`K##`): fórmula, campos, filtros, período, moneda, datos incompletos, comparación. | B, D |
 | [modelo-datos.md](modelo-datos.md) | Entidades, relaciones, cardinalidades, restricciones e invariantes. | E |
 | [implementacion.md](implementacion.md) | En qué orden se construye: etapas `E##`, dependencias, criterios de finalización. | F |

@@ -13,7 +13,7 @@ const Version = z.number().int().positive();
 
 export const EmailDirection = z.enum(['outbound', 'inbound']);
 export const EmailStatus = z.enum(['scheduled', 'queued', 'sent', 'bounced', 'failed', 'received']);
-export const EmailSource = z.enum(['crm', 'reply_tracking', 'bcc_dropbox']);
+export const EmailSource = z.enum(['crm', 'reply_tracking', 'bcc_dropbox', 'gmail', 'outlook']);
 export type EmailStatus = z.infer<typeof EmailStatus>;
 
 /** Límites del redactor. */
@@ -185,6 +185,8 @@ export const EmailTemplateSchema = z.object({
   locale: z.string(),
   subject: z.string(),
   body: z.custom<RichTextNode>(),
+  /** E13: versión en el otro idioma. Se elige según el idioma del cliente. */
+  variants: z.record(z.object({ subject: z.string(), body: z.custom<RichTextNode>() })),
   visibility: TemplateVisibility,
   team: z.object({ id: Id, name: z.string() }).nullable(),
   owner: MemberRefSchema,
@@ -201,6 +203,15 @@ const TemplateFields = {
   body: RichTextSchema,
   visibility: TemplateVisibility,
   teamId: Id.nullish(),
+  /** E13: el otro idioma (no el de `locale`). */
+  variants: z
+    .object({
+      es: z.object({ subject: z.string().trim().min(1).max(300), body: RichTextSchema }).strict(),
+      en: z.object({ subject: z.string().trim().min(1).max(300), body: RichTextSchema }).strict(),
+    })
+    .partial()
+    .strict()
+    .optional(),
 };
 export const CreateEmailTemplateSchema = z
   .object(TemplateFields)
@@ -215,6 +226,7 @@ export const UpdateEmailTemplateSchema = z
     body: TemplateFields.body.optional(),
     visibility: TemplateFields.visibility.optional(),
     teamId: TemplateFields.teamId,
+    variants: TemplateFields.variants,
     version: Version,
   })
   .strict();
@@ -256,6 +268,8 @@ export const RenderedTemplateSchema = z.object({
   missing: z.array(z.string()),
   /** Variables que no existen en el catálogo (quedan como texto). */
   unknown: z.array(z.string()),
+  /** E13: idioma usado (el del cliente si la plantilla lo tiene; si no, el de la plantilla). */
+  locale: z.string(),
 });
 
 // ── Redactor: sugerencias ─────────────────────────────────────
@@ -292,6 +306,10 @@ export const ComposeContextSchema = z.object({
   signature: z.custom<RichTextNode>().nullable(),
   trackingAvailable: z.boolean(),
   sender: EmailAddressSchema,
+  /** E15: `crm` (remitente del CRM, D29) o el buzón conectado desde el que sale. */
+  senderVia: z.enum(['crm', 'google', 'microsoft']),
+  /** El buzón conectado necesita volver a conectarse: no se puede enviar hasta hacerlo. */
+  mailboxReconnect: z.boolean(),
 });
 
 // ── Configuración ─────────────────────────────────────────────

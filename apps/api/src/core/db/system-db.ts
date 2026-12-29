@@ -38,7 +38,7 @@ export class SystemDb {
 
   /** Organizaciones activas con trabajo vencido de ese tipo. */
   async organizationsWithDueWork(
-    kind: 'reminders' | 'overdue' | 'deliveries',
+    kind: 'reminders' | 'overdue' | 'deliveries' | 'snoozes' | 'digests',
     now: Date,
   ): Promise<string[]> {
     const rows = await this.prisma.client.$queryRaw<{ id: string }[]>`
@@ -53,13 +53,33 @@ export class SystemDb {
     return rows.map((r) => r.id);
   }
 
+  /** E11: organizaciones con pasos con demora, inscripciones o reglas por fecha/programación. */
+  async organizationsWithAutomationWork(
+    kind: 'steps' | 'sequences' | 'timed',
+    now: Date,
+  ): Promise<string[]> {
+    const rows = await this.prisma.client.$queryRaw<{ id: string }[]>`
+      SELECT organization_id AS id FROM app_organizations_with_automation_work(${kind}, ${now})`;
+    return rows.map((r) => r.id);
+  }
+
   /**
    * E10: organización de lo que llega de afuera (correo recibido, aperturas, clics), por el token de
    * una dirección de recepción o por el id de un mensaje. null si no existe o no está activa.
    */
-  async resolveMailOrganization(ref: { token?: string; messageId?: string }): Promise<string | null> {
+  async resolveMailOrganization(ref: {
+    token?: string;
+    messageId?: string;
+  }): Promise<string | null> {
     const rows = await this.prisma.client.$queryRaw<{ id: string | null }[]>`
       SELECT app_resolve_mail_org(${ref.token ?? null}, ${ref.messageId ?? null}::uuid) AS id`;
+    return rows[0]?.id ?? null;
+  }
+
+  /** E16: organización dueña de un número de WhatsApp (phone_number_id de Meta), si está activa. */
+  async resolveWhatsAppOrganization(phoneNumberId: string): Promise<string | null> {
+    const rows = await this.prisma.client.$queryRaw<{ id: string | null }[]>`
+      SELECT app_resolve_whatsapp_number(${phoneNumberId}) AS id`;
     return rows[0]?.id ?? null;
   }
 

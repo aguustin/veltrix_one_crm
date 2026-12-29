@@ -6,9 +6,13 @@ import {
   type Home,
   type HomeLayout,
   type Metric,
+  type BuilderDefinition,
   type Report,
   type ReportFilters,
   type ReportSection,
+  type RoleLayout,
+  type SaveSavedReport,
+  type SavedReport,
 } from '@crm/contracts';
 import { addDays, localDate } from '@crm/shared';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -212,4 +216,74 @@ export async function exportReport(input: {
   link.download = `${input.title}.${input.format}`;
   link.click();
   URL.revokeObjectURL(url);
+}
+
+// ── E12: constructor, biblioteca y tableros por rol ───────────
+export const useBuilder = (definition: BuilderDefinition | null, filters: ReportFilters) =>
+  useQuery({
+    queryKey: ['reports', 'builder', definition, filters],
+    queryFn: () =>
+      api<Report>('reports/builder', { method: 'POST', body: { definition, filters } }),
+    placeholderData: keepPreviousData,
+    enabled: definition !== null,
+  });
+
+export const useSavedReports = () =>
+  useQuery({
+    queryKey: ['reports', 'saved'],
+    queryFn: () => api<{ items: SavedReport[] }>('reports/saved').then((r) => r.items),
+  });
+
+export const useSavedReport = (id: string | null) =>
+  useQuery({
+    queryKey: ['reports', 'saved', id],
+    queryFn: () => api<SavedReport>(`reports/saved/${id}`),
+    enabled: !!id,
+  });
+
+export function useSaveReport() {
+  const client = useQueryClient();
+  return async (id: string | null, body: SaveSavedReport) => {
+    const saved = await api<SavedReport>(id ? `reports/saved/${id}` : 'reports/saved', {
+      method: id ? 'PUT' : 'POST',
+      body,
+    });
+    await client.invalidateQueries({ queryKey: ['reports'] });
+    return saved;
+  };
+}
+
+export function useDeleteReport() {
+  const client = useQueryClient();
+  return async (id: string) => {
+    await api(`reports/saved/${id}`, { method: 'DELETE' });
+    await client.invalidateQueries({ queryKey: ['reports'] });
+  };
+}
+
+export function useResetLayout() {
+  const client = useQueryClient();
+  return async () => {
+    await api('reports/home/layout', { method: 'DELETE' });
+    await client.invalidateQueries({ queryKey: ['reports', 'home'] });
+  };
+}
+
+export const useRoleLayout = (roleId: string | null) =>
+  useQuery({
+    queryKey: ['reports', 'role-layout', roleId],
+    queryFn: () => api<RoleLayout>(`reports/home/roles/${roleId}/layout`),
+    enabled: !!roleId,
+  });
+
+export function useSaveRoleLayout() {
+  const client = useQueryClient();
+  return async (roleId: string, layout: HomeLayout | null) => {
+    const saved = await api<RoleLayout>(`reports/home/roles/${roleId}/layout`, {
+      method: 'PUT',
+      body: { layout },
+    });
+    await client.invalidateQueries({ queryKey: ['reports'] });
+    return saved;
+  };
 }

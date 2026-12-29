@@ -5,6 +5,7 @@ import type { FastifyRequest } from 'fastify';
 import { IS_PUBLIC } from '../../../core/auth/public.decorator';
 import { requestContext } from '../../../core/context/request-context';
 import { AppError } from '../../../core/errors/app-error';
+import { ApiClientAuth } from '../../integrations/api-client-auth';
 import { MemberSyncService } from '../members/member-sync.service';
 import { IDENTITY_PROVIDER, type IdentityProvider, type VerifiedIdentity } from '../ports';
 import { TenantResolver } from '../tenancy/tenant-resolver';
@@ -22,6 +23,7 @@ export class AuthGuard implements CanActivate {
     @Inject(IDENTITY_PROVIDER) private readonly identityProvider: IdentityProvider,
     private readonly tenants: TenantResolver,
     private readonly members: MemberSyncService,
+    private readonly apiClients: ApiClientAuth,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -37,6 +39,18 @@ export class AuthGuard implements CanActivate {
 
     const identity = await this.identityProvider.verifyAccessToken(token);
     if (!identity.platformOrgId) throw new AppError(ErrorCode.organizationRequired);
+    if (identity.client) {
+      // E14 (D24): cliente de API. Actúa con su cuenta técnica, su rol y sus alcances.
+      const org = await this.tenants.resolveActive(identity.platformOrgId);
+      await this.apiClients.authenticate(
+        org.id,
+        identity.platformOrgId,
+        identity.client.clientId,
+        context.switchToHttp().getResponse(),
+      );
+      req.identity = identity;
+      return true;
+    }
     if (identity.productAccess === false) throw new AppError(ErrorCode.crmAccessRequired);
 
     const org = await this.tenants.resolveActive(identity.platformOrgId);

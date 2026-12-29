@@ -110,57 +110,63 @@ export class RenewalsService implements OnModuleInit {
   start(id: string, input: StartRenewal): Promise<ServiceDto> {
     const ctx = this.access.current();
     return this.tenantDb.run(async (tx) => {
-      const { renewal, service } = await this.load(tx, ctx, id, input.version);
-      if (renewal.status !== 'upcoming') {
-        throw new AppError(ErrorCode.conflict, undefined, [
-          { path: 'status', code: renewal.status },
-        ]);
-      }
-      const term = await tx.serviceTerm.findFirstOrThrow({ where: { id: renewal.termId } });
-      const settings = await tx.orgSettings.findFirstOrThrow({
-        select: { renewalPipelineId: true },
-      });
-      // El responsable del servicio, si quien inicia puede asignar; si no, quien inicia.
-      const ownerId =
-        service.ownerId === ctx.memberId || this.permissions.has(ctx, 'opportunities.assign')
-          ? service.ownerId
-          : (ctx.memberId as string);
-      const opportunityId = await this.opportunities.createIn(
-        tx,
-        ctx,
-        CreateOpportunitySchema.parse({
-          name: service.name,
-          partyId: service.partyId,
-          ...(settings.renewalPipelineId ? { pipelineId: settings.renewalPipelineId } : {}),
-          dealType: 'renewal',
-          amount: term.amount.toFixed(2),
-          currency: term.currency,
-          expectedCloseDate: day(renewal.dueDate),
-          ownerId,
-          teamId: ownerId === service.ownerId ? service.teamId : null,
-        }),
-      );
-      await tx.opportunity.update({ where: { id: opportunityId }, data: { renewalId: id } });
-      await tx.renewal.update({
-        where: { id },
-        data: { status: 'in_progress', opportunityId, version: { increment: 1 } },
-      });
-      await this.audit.record(tx, {
-        category: 'data',
-        action: 'renewal.started',
-        entityType: 'service',
-        entityId: service.id,
-        context: { renewalId: id, opportunityId },
-      });
-      await this.writer.emit(tx, DomainEventType.renewalStarted, service.id, {
-        partyId: service.partyId,
-        renewalId: id,
-        opportunityId,
-      });
-      await this.writer.refreshStatus(tx, service.id);
-      await this.health.recompute(tx, [service.partyId]);
-      return this.reader.detail(tx, ctx, await this.access.load(tx, ctx, service.id));
+      const serviceId = await this.startIn(tx, ctx, id, input.version);
+      return this.reader.detail(tx, ctx, await this.access.load(tx, ctx, serviceId));
     });
+  }
+
+  /** Dentro de una transacción ajena (automatizaciones, E11). Devuelve el servicio. */
+  async startIn(tx: Tx, ctx: AccessContext, id: string, version?: number): Promise<string> {
+    const { renewal, service } = await this.load(tx, ctx, id, version);
+    if (renewal.status !== 'upcoming') {
+      throw new AppError(ErrorCode.conflict, undefined, [
+        { path: 'status', code: renewal.status },
+      ]);
+    }
+    const term = await tx.serviceTerm.findFirstOrThrow({ where: { id: renewal.termId } });
+    const settings = await tx.orgSettings.findFirstOrThrow({
+      select: { renewalPipelineId: true },
+    });
+    // El responsable del servicio, si quien inicia puede asignar; si no, quien inicia.
+    const ownerId =
+      service.ownerId === ctx.memberId || this.permissions.has(ctx, 'opportunities.assign')
+        ? service.ownerId
+        : (ctx.memberId as string);
+    const opportunityId = await this.opportunities.createIn(
+      tx,
+      ctx,
+      CreateOpportunitySchema.parse({
+        name: service.name,
+        partyId: service.partyId,
+        ...(settings.renewalPipelineId ? { pipelineId: settings.renewalPipelineId } : {}),
+        dealType: 'renewal',
+        amount: term.amount.toFixed(2),
+        currency: term.currency,
+        expectedCloseDate: day(renewal.dueDate),
+        ownerId,
+        teamId: ownerId === service.ownerId ? service.teamId : null,
+      }),
+    );
+    await tx.opportunity.update({ where: { id: opportunityId }, data: { renewalId: id } });
+    await tx.renewal.update({
+      where: { id },
+      data: { status: 'in_progress', opportunityId, version: { increment: 1 } },
+    });
+    await this.audit.record(tx, {
+      category: 'data',
+      action: 'renewal.started',
+      entityType: 'service',
+      entityId: service.id,
+      context: { renewalId: id, opportunityId },
+    });
+    await this.writer.emit(tx, DomainEventType.renewalStarted, service.id, {
+      partyId: service.partyId,
+      renewalId: id,
+      opportunityId,
+    });
+    await this.writer.refreshStatus(tx, service.id);
+    await this.health.recompute(tx, [service.partyId]);
+    return service.id;
   }
 
   /** Nuevo período sin negociación. Con la renovación en gestión, se decide desde la oportunidad. */
@@ -213,7 +219,8 @@ export class RenewalsService implements OnModuleInit {
     tx: Tx,
     ctx: AccessContext,
     id: string,
-    version: number,
+    /** Sin versión (automatizaciones): sobre la actual. */
+    version: number | undefined,
   ): Promise<{ renewal: Renewal; service: ContractedService }> {
     const found = await tx.renewal.findFirst({ where: { id } });
     if (!found) throw new AppError(ErrorCode.notFound);
@@ -222,7 +229,9 @@ export class RenewalsService implements OnModuleInit {
     });
     if (service.status === 'cancelled') throw new AppError(ErrorCode.conflict);
     const renewal = await tx.renewal.findFirstOrThrow({ where: { id } });
-    if (renewal.version !== version) throw new AppError(ErrorCode.versionConflict);
+    if (version !== undefined && renewal.version !== version) {
+      throw new AppError(ErrorCode.versionConflict);
+    }
     return { renewal, service };
   }
 

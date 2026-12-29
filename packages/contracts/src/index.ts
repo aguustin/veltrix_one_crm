@@ -24,3 +24,8 @@ export * from './onboarding';
 export * from './personalization';
 export * from './lifecycle';
 export * from './communication';
+export * from './automations';
+export * from './goals';
+export * from './integrations';
+export * from './mailbox';
+export * from './whatsapp';

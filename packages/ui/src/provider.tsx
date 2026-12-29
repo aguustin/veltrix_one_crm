@@ -43,6 +43,8 @@ export interface UiLabels {
   orderedList: string;
   link: string;
   linkUrl: string;
+  /** E13: lista de personas para mencionar. */
+  mention: string;
 }
 
 const LabelsContext = createContext<UiLabels | null>(null);

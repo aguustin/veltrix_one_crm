@@ -6,15 +6,18 @@ import {
   type ActivityType,
   type ListKey,
   type ParticipantInput,
+  type RichTextNode,
   type UpdateActivity,
 } from '@crm/contracts';
 import { Prisma, type Activity } from '@crm/db';
 import { isValidTimeZone } from '@crm/i18n';
 import { newId, type Clock } from '@crm/shared';
+import { requestContext } from '../../core/context/request-context';
 import { CLOCK } from '../../core/clock/clock';
 import { currentOrganizationId, type Tx } from '../../core/db/prisma.service';
 import { AppError } from '../../core/errors/app-error';
 import type { AccessContext } from '../access/access.service';
+import { MentionService } from '../notifications/mentions';
 import { TimelineRecorder } from '../collaboration/timeline-recorder';
 import { refreshInteractionDates } from '../customers/interaction-dates';
 import { PartyAccess } from '../customers/party-access';
@@ -86,6 +89,7 @@ export class ActivityWriter {
     private readonly leads: LeadAccess,
     private readonly opportunities: OpportunityAccess,
     private readonly timeline: TimelineRecorder,
+    private readonly mentions: MentionService,
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
@@ -300,6 +304,10 @@ export class ActivityWriter {
         overdueNotifiedAt: times.dueAt && times.dueAt < now ? now : null,
         createdAt: now,
         updatedBy: extra.createdBy,
+        // E11: lo crea una regla o una secuencia.
+        ...(requestContext.get()?.actorType === 'automation'
+          ? { source: 'automation' as const }
+          : {}),
         ...extra,
       },
     });
@@ -412,6 +420,16 @@ export class ActivityWriter {
         memberId: a.completedBy,
       });
     }
+    // E13: menciones en la descripción; avisan sólo a quien ve la actividad, una vez por persona.
+    const author = a.updatedBy ?? a.createdBy;
+    await this.mentions.sync(tx, {
+      sourceType: 'activity',
+      sourceId: a.id,
+      authorId: author ?? '',
+      body: a.description as unknown as RichTextNode | null,
+      silent: !author || Boolean(a.deletedAt),
+      link: { activityId: a.id },
+    });
     await refreshInteractionDates(tx, [...partyIds, ...(touched.customerIds ?? [])]);
     await refreshLeadDates(tx, [...leadIds, ...(touched.leadIds ?? [])]);
     await refreshOpportunityDates(tx, [...opportunityIds, ...(touched.opportunityIds ?? [])]);

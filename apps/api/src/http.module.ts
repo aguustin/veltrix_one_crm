@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
-import { APP_GUARD } from '@nestjs/core';
+import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
+import { IdempotencyInterceptor } from './core/idempotency/idempotency.interceptor';
 import { LoggerModule } from 'nestjs-pino';
 import { ENV } from './core/config/config.module';
 import type { Env } from './core/config/env';
@@ -17,12 +18,17 @@ import { AuditLogModule } from './modules/audit-log/audit-log.module';
 import { AuditModule } from './modules/audit/audit.module';
 import { CatalogModule } from './modules/catalog/catalog.module';
 import { CollaborationModule } from './modules/collaboration/collaboration.module';
+import { CommentsModule } from './modules/collaboration/comments';
+import { DocumentsModule } from './modules/collaboration/documents';
 import { CustomersModule } from './modules/customers/customers.module';
 import { CustomizationModule } from './modules/customization/customization.module';
+import { IntegrationsModule } from './modules/integrations/integrations.module';
 import { LeadsModule } from './modules/leads/leads.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { AuthGuard } from './modules/platform/auth/auth.guard';
 import { PlatformModule } from './modules/platform/platform.module';
+import { AutomationModule } from './modules/automation/automation.module';
+import { CommunicationModule } from './modules/communication/communication.module';
 import { LifecycleModule } from './modules/lifecycle/lifecycle.module';
 import { ProposalsModule } from './modules/proposals/proposals.module';
 import { SearchModule } from './modules/search/search.module';
@@ -43,13 +49,18 @@ export const DOMAIN_MODULES = [
   NotificationsModule,
   ActivitiesModule,
   CollaborationModule,
+  CommentsModule,
+  DocumentsModule,
   CatalogModule,
   ProposalsModule,
   LifecycleModule,
+  CommunicationModule,
+  AutomationModule,
   AuditLogModule,
   DataExchangeModule,
   ReportingModule,
   OnboardingModule,
+  IntegrationsModule,
 ];
 
 @Module({
@@ -63,6 +74,7 @@ export const DOMAIN_MODULES = [
   providers: [
     { provide: APP_GUARD, useExisting: AuthGuard },
     { provide: APP_GUARD, useExisting: AccessGuard },
+    { provide: APP_INTERCEPTOR, useClass: IdempotencyInterceptor },
   ],
 })
 export class HttpModule {}

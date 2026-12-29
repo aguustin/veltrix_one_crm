@@ -11,6 +11,7 @@ import {
 import type { Activity, Prisma } from '@crm/db';
 import { addDays, daysBetween, localDate, localTime, zonedTime, type Clock } from '@crm/shared';
 import { CLOCK } from '../../core/clock/clock';
+import { requestContext } from '../../core/context/request-context';
 import { currentOrganizationId, onCommit, type Tx } from '../../core/db/prisma.service';
 import { TenantDb } from '../../core/db/tenant-db';
 import { AppError } from '../../core/errors/app-error';
@@ -428,7 +429,8 @@ export class ActivitiesService {
 
   /** Avisa al responsable que su agenda cambió, si el cambio lo hizo otra persona. */
   private signal(memberId: string): void {
-    if (memberId === this.access.current().memberId) return;
+    // Por el contexto del request: un job (automatizaciones, E11) no tiene AccessContext propio.
+    if (memberId === requestContext.get()?.memberId) return;
     const organizationId = currentOrganizationId();
     onCommit(() => this.realtime.publish({ organizationId, memberId, signal: 'activities' }));
   }

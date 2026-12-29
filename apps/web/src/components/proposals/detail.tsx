@@ -69,6 +69,8 @@ import {
   usePdfDownload,
   WithdrawDialog,
 } from './dialogs';
+import { ComposeButton } from '@/components/communication/composer';
+import { Comments } from '@/components/customers/comments';
 
 export function ProposalDetail({ id }: { id: string }) {
   const t = useTranslations();
@@ -114,6 +116,11 @@ function Detail({ proposal: p }: { proposal: ProposalDto }) {
     { value: 'content', label: t('tabs.content'), content: <ContentTab proposal={p} /> },
     { value: 'versions', label: t('tabs.versions'), content: <VersionsTab proposal={p} /> },
     { value: 'approvals', label: t('tabs.approvals'), content: <ApprovalsTab proposal={p} /> },
+    {
+      value: 'comments',
+      label: t('tabs.comments'),
+      content: <Comments target="proposal" id={p.id} />,
+    },
     ...(p.opportunity.restricted
       ? []
       : [
@@ -315,9 +322,16 @@ function Header({
             </Button>
           ) : null}
           {actions.send ? (
-            <Button variant="primary" icon={Send} onClick={() => onDialog('send')}>
+            <Button icon={Send} onClick={() => onDialog('send')}>
               {t('proposals.downloadAndSend')}
             </Button>
+          ) : null}
+          {actions.send ? (
+            <ComposeButton
+              variant="primary"
+              label={t('proposals.sendByEmail')}
+              origin={{ proposalId: p.id, opportunityId: p.opportunity.id }}
+            />
           ) : null}
           {actions.decide_customer ? (
             <>
