@@ -64,6 +64,11 @@ function fieldWhere(
     case 'dealType':
     case 'currency':
       return selectWhere(field, op, values, field === 'currency');
+    case 'atRisk': {
+      const v = values[0];
+      if (v !== 'true' && v !== 'false') throw filterError(i, 'invalid_value');
+      return { atRisk: v === 'true', status: 'open' };
+    }
     case 'amount': {
       if (op === 'empty') return { amount: null };
       if (op === 'not_empty') return { amount: { not: null } };

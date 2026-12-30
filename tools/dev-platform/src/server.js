@@ -9,6 +9,7 @@ import { EventEmitter } from './events.js';
 import { esc, page } from './html.js';
 import { PLANS } from './seed.js';
 import { Store } from './store.js';
+import { mountEcosystem } from './ecosystem.js';
 import { mountWhatsApp } from './whatsapp.js';
 
 const rootEnv = fileURLToPath(new URL('../../../.env', import.meta.url));
@@ -427,6 +428,9 @@ const whatsapp = mountWhatsApp(app, {
   appSecret: env('WHATSAPP_APP_SECRET', 'dev-whatsapp-app-secret'),
 });
 
+/** E17: identidad global, políticas, Commerce, Desk y Projects simulados. */
+const ecosystem = mountEcosystem(app, { apiKey: API_KEY, events });
+
 const button = (action, params, label) =>
   `<form method="post" action="/admin/actions/${action}">${Object.entries(params)
     .map(([k, v]) => `<input type="hidden" name="${esc(k)}" value="${esc(v)}">`)
@@ -490,7 +494,7 @@ ${button('revoke-sessions', { userId: u.id }, 'Revocar sesiones')}</td></tr>`,
       `<h1>Consola de la plataforma simulada</h1>
 <p class="muted">Issuer OIDC: <code>${esc(ISSUER)}</code> · Eventos hacia <code>${esc(events.url)}</code> · Tokens de clientes: <code>POST ${esc(ISSUER)}/integrations/token</code></p>
 ${shown ? `<div class="card"><strong>Cliente creado en ${esc(shown.orgId)}.</strong> Copiá el secreto: no se vuelve a mostrar.<br>client_id <code>${esc(shown.clientId)}</code><br>client_secret <code>${esc(shown.clientSecret)}</code></div>` : ''}
-${orgs}<h2>Usuarios</h2><table>${users}</table>${whatsapp.html()}<h2>Eventos emitidos</h2><table>${log || '<tr><td class="muted">Sin eventos</td></tr>'}</table>`,
+${orgs}<h2>Usuarios</h2><table>${users}</table>${whatsapp.html()}${ecosystem.html()}<h2>Eventos emitidos</h2><table>${log || '<tr><td class="muted">Sin eventos</td></tr>'}</table>`,
     ),
   );
 });

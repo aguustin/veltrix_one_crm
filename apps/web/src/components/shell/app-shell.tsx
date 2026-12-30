@@ -16,6 +16,7 @@ import { RequirementsGate } from '../requirements-gate';
 import { BottomNav } from './bottom-nav';
 import { CreateMenu } from './create-menu';
 import { Notifications } from './notifications';
+import { OfflineBanner, PwaSupport } from './offline';
 import { Palette } from './palette';
 import { ShortcutsDialog } from './shortcuts-dialog';
 import { Sidebar } from './sidebar';
@@ -126,6 +127,7 @@ export function AppShell({
             className="relative min-w-0 flex-1 overflow-auto outline-none"
           >
             <div className="mx-auto max-w-360 p-6 max-md:p-4 max-md:pb-20">
+              <OfflineBanner />
               <RecoverAdminBanner />
               <DemoBanner />
               <ModuleTour />
@@ -133,6 +135,7 @@ export function AppShell({
             </div>
           </main>
         </div>
+        <PwaSupport />
         <BottomNav modules={modules} />
         <CreateMenu variant="fab" className="md:hidden" />
 

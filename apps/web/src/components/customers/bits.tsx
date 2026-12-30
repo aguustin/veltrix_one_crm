@@ -8,6 +8,7 @@ import { useTranslations } from 'next-intl';
 import { useActivityUi } from '@/components/activities/ui-context';
 import { useLookups } from '@/lib/customers';
 import { useFormat } from '@/lib/use-format';
+import { track } from '@/lib/usage';
 
 const STATUS_TONE: Record<RelationshipStatus, Tone> = {
   contact: 'neutral',
@@ -123,6 +124,7 @@ export function ContactLink({
     <a
       href={href}
       onClick={() => {
+        if (href.startsWith('tel:')) track('call_started');
         if (record && !record.restricted && href.startsWith('tel:')) called(record);
       }}
       {...(type === 'whatsapp' ? { target: '_blank', rel: 'noopener noreferrer' } : {})}

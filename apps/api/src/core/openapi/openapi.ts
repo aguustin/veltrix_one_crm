@@ -74,6 +74,14 @@ import {
   WhatsAppSettingsSchema,
   WhatsAppTemplateSchema,
   WhatsAppSenderSchema,
+  CustomerEcosystemSchema,
+  SubjectCandidateListSchema,
+  LinkSubjectSchema,
+  SupportSummarySchema,
+  PurchaseSummarySchema,
+  OpportunityHandoffsSchema,
+  CreateHandoffSchema,
+  FlowCatalogSchema,
   WhatsAppConversationPageSchema,
   WhatsAppConversationSchema,
   StartWhatsAppSchema,
@@ -249,6 +257,12 @@ import {
   SetRequirementsSchema,
   SetViewRoleDefaultSchema,
   ViewRoleDefaultSchema,
+} from '@crm/contracts';
+import {
+  DismissSuggestionSchema,
+  IntelligenceSettingsSchema,
+  NextActionListSchema,
+  RecordUsageSchema,
 } from '@crm/contracts';
 import { z, type ZodTypeAny } from 'zod';
 
@@ -1040,6 +1054,83 @@ export function buildOpenApiDocument(opts: { tokenUrl?: string | undefined } = {
       WhatsAppNumberSchema,
     ],
     ['post', '/settings/whatsapp/numbers/{id}/sync', 'Sincronizar plantillas', null, null],
+    // Ecosistema (E17)
+    [
+      'get',
+      '/customers/{id}/ecosystem',
+      'Vínculo con la identidad global y señales de otros productos',
+      null,
+      CustomerEcosystemSchema,
+    ],
+    [
+      'get',
+      '/customers/{id}/ecosystem/candidates',
+      'Sujetos globales para vincular',
+      null,
+      SubjectCandidateListSchema,
+    ],
+    [
+      'post',
+      '/customers/{id}/ecosystem/link',
+      'Vincular con un sujeto global',
+      LinkSubjectSchema,
+      CustomerEcosystemSchema,
+    ],
+    ['delete', '/customers/{id}/ecosystem/link', 'Desvincular', null, CustomerEcosystemSchema],
+    [
+      'get',
+      '/customers/{id}/ecosystem/support',
+      'Tickets en Desk (consulta en vivo)',
+      null,
+      SupportSummarySchema,
+    ],
+    [
+      'get',
+      '/customers/{id}/ecosystem/purchases',
+      'Resumen de compras en Commerce (consulta en vivo)',
+      null,
+      PurchaseSummarySchema,
+    ],
+    [
+      'get',
+      '/opportunities/{id}/handoffs',
+      'Creación dirigida a Projects y Commerce',
+      null,
+      OpportunityHandoffsSchema,
+    ],
+    [
+      'post',
+      '/opportunities/{id}/handoffs',
+      'Crear en Projects o Commerce',
+      CreateHandoffSchema,
+      OpportunityHandoffsSchema,
+    ],
+    // Uso de la PWA (E19)
+    ['post', '/usage/events', 'Contadores de uso agregados', RecordUsageSchema, null],
+    // Automatizaciones inteligentes (E18)
+    [
+      'get',
+      '/suggestions/next-actions',
+      'Próxima acción sugerida de un lead u oportunidad',
+      null,
+      NextActionListSchema,
+    ],
+    ['post', '/suggestions/dismissals', 'Descartar una sugerencia', DismissSuggestionSchema, null],
+    [
+      'get',
+      '/settings/intelligence',
+      'Umbrales de prioridad y riesgo',
+      null,
+      IntelligenceSettingsSchema,
+    ],
+    [
+      'put',
+      '/settings/intelligence',
+      'Editar umbrales',
+      IntelligenceSettingsSchema,
+      IntelligenceSettingsSchema,
+    ],
+    ['get', '/flow/catalog', 'Disparadores y acciones para Flow', null, FlowCatalogSchema],
     // Automatizaciones (E11)
     ['get', '/automations/rules', 'Reglas de automatización', null, list(AutomationRuleRowSchema)],
     [

@@ -3,6 +3,7 @@
 import {
   BULK_LIMIT,
   LEAD_FILTERS,
+  LeadPriority,
   type BulkLeads,
   type BulkResult,
   isFilterGroup,
@@ -37,6 +38,7 @@ import { useSession } from '@/components/session';
 import { api } from '@/lib/client-api';
 import { knownNames, useLookups } from '@/lib/customers';
 import { countryOptions } from '@/lib/intl';
+import { PriorityBadge } from '@/components/intelligence/bits';
 import { leadHref, refreshLeads, useLeadStatuses } from '@/lib/leads';
 import { useErrors } from '@/lib/use-errors';
 import { useFormat } from '@/lib/use-format';
@@ -100,6 +102,7 @@ export function useLeadColumns(): Column[] {
         { size: 140 },
       ),
       column('statusId', (r) => <LeadStatusBadge statusId={r.statusId} />, { size: 160 }),
+      column('score', (r) => <PriorityBadge lead={r} />, { enableSorting: true, size: 130 }),
       column('owner', (r) => <Member member={r.owner} />, { size: 180 }),
       column('team', (r) => r.team?.name, { size: 140 }),
       column('createdAt', (r) => <When iso={r.createdAt} />, { enableSorting: true, size: 130 }),
@@ -225,6 +228,10 @@ export function useLeadFilterFields(): FilterFieldDef[] {
       teamId: lookups?.teams.map((x) => ({ value: x.id, label: x.name })),
       tagId: tagOptions(lookups?.tags),
       countryCode: countryOptions(locale),
+      priority: LeadPriority.options.map((p) => ({
+        value: p,
+        label: t(`intelligence.priority.${p}`),
+      })),
     };
     const columnOf: Record<string, string> = { ownerId: 'owner', teamId: 'team', tagId: 'tags' };
     const native = Object.entries(LEAD_FILTERS).map(([field, type]) => ({

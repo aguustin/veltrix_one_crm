@@ -1,3 +1,4 @@
+import type { LeadPriority, LeadScoreDto } from '@crm/contracts';
 import { Injectable } from '@nestjs/common';
 import type { LeadDto, LeadRow, MemberRef, PermissionKey } from '@crm/contracts';
 import type { Prisma } from '@crm/db';
@@ -66,6 +67,9 @@ export class LeadReader {
       firstContactedAt: iso(l.firstContactedAt),
       lastInteractionAt: iso(l.lastInteractionAt),
       nextActivityAt: iso(l.nextActivityAt),
+      score: l.score,
+      priority: l.priority as LeadPriority | null,
+      scoreReasons: (l.scoreReasons ?? []) as LeadScoreDto['reasons'],
       createdAt: l.createdAt.toISOString(),
       updatedAt: l.updatedAt.toISOString(),
       version: l.version,

@@ -266,7 +266,11 @@
     "whatsapp_window_closed": "More than 24 hours have passed since the contact's last message: only a template can be sent.",
     "whatsapp_consent_required": "Sending a template after the 24-hour window requires the contact's recorded consent.",
     "whatsapp_opted_out": "The contact opted out of WhatsApp.",
-    "whatsapp_number_invalid": "Meta did not accept the number or the token. Check the IDs and that the token has access to the number."
+    "whatsapp_number_invalid": "Meta did not accept the number or the token. Check the IDs and that the token has access to the number.",
+    "identity_link_conflict": "This customer or the selected one is already linked. If they are the same customer, merge the duplicates first.",
+    "sharing_not_allowed": "The organization has no policy that allows sharing this data.",
+    "handoff_exists": "It was already created from this opportunity.",
+    "ecosystem_unavailable": "The other Veltrix product is not available. Try again later."
   },
   "validation": {
     "required": "Fill in this field",
@@ -377,7 +381,8 @@
     "https_required": "Use an https URL.",
     "private_address": "The URL cannot be local or private.",
     "credentials_in_url": "Do not include a user or password in the URL.",
-    "out_of_scope": "The client has no scope for some of the events."
+    "out_of_scope": "The client has no scope for some of the events.",
+    "below_high": "Must be lower than the high priority score"
   },
   "scopes": {
     "none": "None",
@@ -412,7 +417,9 @@
     },
     "special": {
       "customers": {
-        "merge": "Merge duplicate customers"
+        "merge": "Merge duplicate customers",
+        "view_linked_support": "See customers' Desk tickets",
+        "view_linked_purchases": "See customers' Commerce purchases"
       },
       "opportunities": {
         "edit_probability": "Edit the closing probability",
@@ -477,6 +484,10 @@
       },
       "forecast": {
         "adjust": "Adjust the forecast"
+      },
+      "identity": {
+        "link": "Link customers to other Veltrix products",
+        "unlink": "Unlink customers from other Veltrix products"
       }
     }
   },
@@ -1294,7 +1305,8 @@
       "proposals": "Proposals",
       "services": "Services",
       "comments": "Comments",
-      "whatsapp": "WhatsApp"
+      "whatsapp": "WhatsApp",
+      "ecosystem": "Ecosystem"
     },
     "search": "Search this view",
     "searchPlaceholder": "Search by name, email or phone",
@@ -1695,7 +1707,10 @@
       "accessToken": "Access token",
       "added": "Added",
       "removed": "Removed",
-      "source": "Source"
+      "source": "Source",
+      "globalSubjectId": "Identity in Veltrix",
+      "projects": "Project in Projects",
+      "commerce": "Order in Commerce"
     },
     "actions": {
       "party_created": "created the record",
@@ -1797,7 +1812,12 @@
       "whatsapp_number_updated": "WhatsApp number edited",
       "whatsapp_consent_granted": "WhatsApp consent recorded",
       "whatsapp_consent_revoked": "WhatsApp opt-out",
-      "whatsapp_conversation_links_updated": "WhatsApp conversation links"
+      "whatsapp_conversation_links_updated": "WhatsApp conversation links",
+      "party_identity_linked": "linked the customer to Veltrix",
+      "party_identity_unlinked": "unlinked the customer from Veltrix",
+      "party_identity_relinked": "updated the Veltrix link after a merge",
+      "opportunity_handed_off": "continued it in another product",
+      "settings_intelligence_updated": "Priority and risk thresholds changed"
     }
   },
   "sharing": {
@@ -2456,7 +2476,9 @@
       "statusChangedAt": "Status changed",
       "convertedAt": "Conversion date",
       "disqualifiedAt": "Disqualification date",
-      "disqualifyReasonId": "Disqualification reason"
+      "disqualifyReasonId": "Disqualification reason",
+      "priority": "Priority",
+      "score": "Score"
     },
     "fields": {
       "name": "Full name",
@@ -2666,7 +2688,8 @@
       "createdAt": "Created",
       "tags": "Tags",
       "stageEnteredAt": "Entered stage",
-      "currency": "Currency"
+      "currency": "Currency",
+      "atRisk": "At risk"
     },
     "fields": {
       "name": "Name",
@@ -4934,7 +4957,8 @@
       "rules": "Rules",
       "sequences": "Sequences",
       "pools": "Lead assignment",
-      "runs": "Runs"
+      "runs": "Runs",
+      "intelligence": "Priority and risk"
     },
     "newRule": "New rule",
     "blankRule": "From scratch",
@@ -4993,7 +5017,9 @@
       "activity_overdue": "A linked activity becomes overdue",
       "proposal_event": "Something happens with a proposal",
       "date_relative": "Before or after a date",
-      "schedule": "Scheduled"
+      "schedule": "Scheduled",
+      "priority_changed": "The priority changes",
+      "risk_flagged": "Becomes at risk"
     },
     "ruleStatus": {
       "draft": "Draft",
@@ -5415,6 +5441,12 @@
       "noActive": "No active sequences for this kind of record.",
       "choose": "Choose…",
       "option": "{name} ({steps, plural, one {# step} other {# steps}})"
+    },
+    "toPriority": "To priority",
+    "leadPriority": {
+      "high": "High",
+      "medium": "Medium",
+      "low": "Low"
     }
   },
   "goals": {
@@ -5672,5 +5704,158 @@
       "toHint": "Include the country code, for example +1 415 555 0100.",
       "noNumbers": "The organization has no active WhatsApp numbers yet."
     }
+  },
+  "ecosystem": {
+    "identity": {
+      "title": "Identity in Veltrix",
+      "hint": "The link means this customer is the same one in other Veltrix products. Linking does not share data: the organization's policies decide that.",
+      "link": "Link",
+      "unlink": "Unlink",
+      "system": "the system",
+      "linked": "Linked {method} on {date} by {by}.",
+      "notLinked": "Not linked to other Veltrix products.",
+      "methods": {
+        "manual": "manually",
+        "created_from": "when created in another product"
+      },
+      "linkTitle": "Link to another Veltrix product",
+      "linkHint": "Search for the customer as it appears in Commerce, Desk or Projects. Only the name and the products that have it are shown.",
+      "search": "Search by name",
+      "candidates": "Matches",
+      "noCandidates": "No unlinked matches of the same type.",
+      "products": {
+        "commerce": "Commerce",
+        "desk": "Desk",
+        "projects": "Projects",
+        "flow": "Flow",
+        "crm": "CRM"
+      },
+      "linkedToast": "Customer linked",
+      "unlinkedToast": "Customer unlinked",
+      "unlinkTitle": "Unlink from Veltrix",
+      "unlinkHint": "The link with the other products is removed.",
+      "unlinkBody": "Desk and Commerce data stop showing on this record and what the CRM had received is deleted. Nothing is deleted in any product."
+    },
+    "unavailable": {
+      "not_linked": "The customer is not linked.",
+      "not_shared": "The organization does not share this data with the CRM.",
+      "unavailable": "The other product did not respond. Try again later."
+    },
+    "support": {
+      "title": "Support in Desk",
+      "hint": "Live lookup: not stored in the CRM.",
+      "counts": "{open, plural, =0 {No open tickets} one {# open ticket} other {# open tickets}}{critical, plural, =0 {} one {, # critical} other {, # critical}}.",
+      "critical": "Critical",
+      "criticalSignal": "{count, plural, one {Has # critical ticket open in Desk.} other {Has # critical tickets open in Desk.}}"
+    },
+    "purchases": {
+      "title": "Purchases in Commerce",
+      "hint": "Quarterly totals, looked up live.",
+      "empty": "No purchases in Commerce yet.",
+      "period": "Period",
+      "orders": "Orders",
+      "total": "Total"
+    },
+    "handoffs": {
+      "title": "Continue in other products",
+      "hint": "Create the project or the order from this won opportunity. Only what the organization's policy allows is sent.",
+      "targets": {
+        "projects": "Projects",
+        "commerce": "Commerce"
+      },
+      "create": {
+        "projects": "Create project",
+        "commerce": "Create customer and order"
+      },
+      "done": {
+        "projects": "Project created in Projects",
+        "commerce": "Order created in Commerce"
+      },
+      "created": "Created: {label} ({date})"
+    }
+  },
+  "intelligence": {
+    "priority": {
+      "high": "High",
+      "medium": "Medium",
+      "low": "Low"
+    },
+    "priorityScore": "{priority} · {score}",
+    "scoreTitle": "Priority",
+    "scoreHelp": "Calculated with your organization's rules and data. Updated on every lead change and once a day.",
+    "scoreReasons": {
+      "base": "Starting score",
+      "source_converts_more": "Its source converts above average",
+      "source_converts_less": "Its source converts below average",
+      "has_email": "Has an email",
+      "has_phone": "Has a phone",
+      "has_company": "Has a company",
+      "contacted": "Already contacted",
+      "recent_interaction": "Interaction in the last 7 days",
+      "no_recent_interaction": "No recent interaction",
+      "uncontacted": "Not contacted after 3 days",
+      "next_activity": "Has an upcoming activity"
+    },
+    "risk": {
+      "badge": "At risk",
+      "banner": "This opportunity is at risk:",
+      "bannerSince": "This opportunity has been at risk since {date}:",
+      "reasons": {
+        "inactive": "{days, plural, one {# day} other {# days}} without interaction",
+        "close_date_passed": "The close date passed {days, plural, one {# day} other {# days}} ago",
+        "slower_than_usual": "{days, plural, one {# day} other {# days}} in the stage; usual in your organization is {medianDays, plural, one {# day} other {# days}}",
+        "close_date_pushed": "The close date was pushed {times} times in the last 30 days",
+        "amount_reduced": "The amount dropped {percent}% in the last 30 days"
+      }
+    },
+    "next": {
+      "title": "Suggested next action",
+      "actions": {
+        "first_contact": "Make the first contact",
+        "schedule_follow_up": "Schedule a follow-up: there is no pending activity",
+        "reengage": "Get back in touch: {days, plural, one {# day} other {# days}} without interaction",
+        "proposal_follow_up": "Follow up on proposal {number}, sent {days, plural, one {# day} other {# days}} ago",
+        "schedule_next": "Schedule the next step: there is no pending activity"
+      },
+      "fromHistory": "{type}: most used in {cases} similar cases in your organization",
+      "accept": "Schedule",
+      "dismiss": "Dismiss suggestion",
+      "dismissed": "Suggestion dismissed for {days} days"
+    },
+    "subjects": {
+      "first_contact": "First contact",
+      "schedule_follow_up": "Follow-up",
+      "reengage": "Get back in touch",
+      "proposal_follow_up": "Proposal {number} follow-up",
+      "schedule_next": "Next step"
+    },
+    "settings": {
+      "title": "Priority and risk",
+      "description": "Thresholds the CRM uses to prioritize leads and flag opportunities at risk. Calculated with your organization's data; nothing leaves the CRM.",
+      "save": "Save",
+      "saved": "Thresholds saved. Recalculation takes a few minutes.",
+      "inactivityDays": {
+        "label": "Days without interaction",
+        "help": "After how many days without interaction a lead loses points and an opportunity is at risk."
+      },
+      "slowFactor": {
+        "label": "Slowness in stage",
+        "help": "Times your organization's median for the stage, e.g. 1.5."
+      },
+      "highScore": {
+        "label": "High priority from",
+        "help": "Score from 0 to 100."
+      },
+      "lowScore": {
+        "label": "Low priority below",
+        "help": "Must be lower than the high priority score."
+      }
+    }
+  },
+  "offline": {
+    "title": "Offline",
+    "body": "You are seeing the data saved on this device the last time you opened it. Saving changes requires a connection.",
+    "blocked": "Offline: the change was not saved. Try again when you are back online.",
+    "notSaved": "Offline, and this data is not saved on this device."
   }
 }

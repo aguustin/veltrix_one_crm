@@ -85,6 +85,8 @@ model OrgSettings {
   /// Usuarios de plataforma que deben recibir "Administrador del CRM" al sincronizarse por primera vez (D38).
   bootstrapAdminIds      String[]  @default([]) @map("bootstrap_admin_ids")
   featureFlags           Json      @default("{}") @map("feature_flags")
+  /// E18 (D36): umbrales de riesgo y prioridad ({ inactivityDays, slowFactor, highScore, lowScore }).
+  intelligence           Json      @default("{}")
   /// Datos de demostración cargados: los indicadores los incluyen (R-EXC).
   demoDataAt             DateTime? @map("demo_data_at") @db.Timestamptz(6)
   /// Asistente del administrador terminado (o saltado).
@@ -674,6 +676,8 @@ model Party {
   activityLinks ActivityLink[]
   notifications Notification[]
   comments      Comment[]
+  identityLinks IdentityLink[]
+  projections   SharedProjection[]
 
   @@unique([organizationId, id])
   @@index([organizationId, nameKey, id])
@@ -1703,6 +1707,13 @@ model Lead {
   customFields           Json      @default("{}") @map("custom_fields")
   lastInteractionAt      DateTime? @map("last_interaction_at") @db.Timestamptz(6)
   nextActivityAt         DateTime? @map("next_activity_at") @db.Timestamptz(6)
+  /// E18 (D36): puntuación 0–100 de los leads abiertos; null en el resto. No emite `lead.updated`.
+  score                  Int?      @db.SmallInt
+  /// high | medium | low, según los umbrales de la organización.
+  priority               String?   @db.VarChar(10)
+  /// [{ key, points }]: el motivo de cada punto.
+  scoreReasons           Json?     @map("score_reasons")
+  scoredAt               DateTime? @map("scored_at") @db.Timestamptz(6)
   isDemo                 Boolean   @default(false) @map("is_demo")
   version                Int       @default(1)
   createdAt              DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
@@ -1736,6 +1747,7 @@ model Lead {
   @@unique([organizationId, id])
   @@index([organizationId, statusId, nameKey, id])
   @@index([organizationId, ownerId, statusId])
+  @@index([organizationId, priority, score(sort: Desc)])
   @@index([organizationId, nameKey, id])
   @@index([organizationId, createdAt(sort: Desc), id])
   @@index([organizationId, updatedAt(sort: Desc), id])
@@ -1887,6 +1899,10 @@ model Opportunity {
   stageEnteredAt      DateTime          @map("stage_entered_at") @db.Timestamptz(6)
   isStalled           Boolean           @default(false) @map("is_stalled")
   stalledSince        DateTime?         @map("stalled_since") @db.Timestamptz(6)
+  /// E18 (D36): en riesgo (sólo abiertas), con sus motivos [{ key, params }]. No emite `opportunity.updated`.
+  atRisk              Boolean           @default(false) @map("at_risk")
+  riskReasons         Json              @default("[]") @map("risk_reasons")
+  riskSince           DateTime?         @map("risk_since") @db.Timestamptz(6)
   /// Atribución de los indicadores de cierre (V01): se fijan al cerrar y se borran al reabrir.
   ownerAtCloseId      String?           @map("owner_at_close_id") @db.Uuid
   teamAtCloseId       String?           @map("team_at_close_id") @db.Uuid
@@ -2697,16 +2713,19 @@ model ImportMappingTemplate {
   @@map("import_mapping_template")
 }
 
-/// Identificador de un registro en un sistema externo. En E7 sólo lo escribe la importación.
+/// Identificador de un registro en un sistema externo. La importación (E7) y las creaciones
+/// dirigidas a Projects y Commerce (E17).
 model ExternalReference {
   id             String   @id @db.Uuid
   organizationId String   @map("organization_id") @db.Uuid
-  /// external:import
+  /// external:import | projects | commerce
   system         String   @db.VarChar(60)
   /// party | lead | opportunity | activity
   entityType     String   @map("entity_type") @db.VarChar(40)
   entityId       String   @map("entity_id") @db.Uuid
   externalId     String   @map("external_id") @db.VarChar(200)
+  /// E17: lo que devolvió el otro producto para mostrarlo (nombre o número).
+  metadata       Json?
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
   @@unique([organizationId, system, entityType, externalId])
@@ -3975,4 +3994,90 @@ model WhatsAppConsent {
   @@unique([organizationId, id])
   @@unique([organizationId, phone])
   @@map("whatsapp_consent")
+}
+
+/// E17 (D06/DP11): vínculo de un cliente con un sujeto global de la plataforma (DP15). Copia local:
+/// el CRM no depende de la plataforma para leer sus datos. A lo sumo uno activo por cliente y uno
+/// activo por sujeto (índices parciales en la migración).
+model IdentityLink {
+  id              String    @id @db.Uuid
+  organizationId  String    @map("organization_id") @db.Uuid
+  partyId         String    @map("party_id") @db.Uuid
+  /// Identificador opaco de la plataforma.
+  globalSubjectId String    @map("global_subject_id") @db.VarChar(200)
+  /// person | organization (coincide con el tipo del cliente)
+  subjectKind     String    @map("subject_kind") @db.VarChar(20)
+  /// active | unlinked
+  status          String    @default("active") @db.VarChar(10)
+  /// manual | created_from (sin vinculación automática en E17)
+  linkMethod      String    @map("link_method") @db.VarChar(20)
+  linkedBy        String?   @map("linked_by") @db.Uuid
+  linkedAt        DateTime  @map("linked_at") @db.Timestamptz(6)
+  unlinkedBy      String?   @map("unlinked_by") @db.Uuid
+  unlinkedAt      DateTime? @map("unlinked_at") @db.Timestamptz(6)
+  /// manual | merged | subject_merged
+  unlinkReason    String?   @map("unlink_reason") @db.VarChar(40)
+
+  party Party @relation(fields: [organizationId, partyId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@index([organizationId, partyId])
+  @@index([organizationId, globalSubjectId])
+  @@map("identity_link")
+}
+
+/// E17: datos recibidos de otro producto bajo una política de compartición (DP18). Sólo lectura;
+/// se borran al desvincular o al revocarse la política. Nunca con origen Clinic (restricción en
+/// el código y en la base).
+model SharedProjection {
+  id              String   @id @db.Uuid
+  organizationId  String   @map("organization_id") @db.Uuid
+  partyId         String   @map("party_id") @db.Uuid
+  /// desk (commerce y projects se consultan en vivo)
+  sourceProduct   String   @map("source_product") @db.VarChar(20)
+  /// support_summary
+  projectionType  String   @map("projection_type") @db.VarChar(60)
+  /// Sólo los campos que permite la política.
+  payload         Json
+  policyRef       String   @map("policy_ref") @db.VarChar(200)
+  sourceUpdatedAt DateTime @map("source_updated_at") @db.Timestamptz(6)
+  receivedAt      DateTime @map("received_at") @db.Timestamptz(6)
+
+  party Party @relation(fields: [organizationId, partyId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@unique([organizationId, partyId, sourceProduct, projectionType])
+  @@map("shared_projection")
+}
+
+/// E18 (D36): sugerencia de próxima acción descartada para un registro. La clave incluye el
+/// contexto (p. ej., la propuesta), así que vuelve a aparecer si cambia. Vence a los 14 días.
+model SuggestionDismissal {
+  id             String   @id @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  /// lead | opportunity
+  entityType     String   @map("entity_type") @db.VarChar(20)
+  entityId       String   @map("entity_id") @db.Uuid
+  key            String   @db.VarChar(200)
+  dismissedBy    String   @map("dismissed_by") @db.Uuid
+  dismissedAt    DateTime @map("dismissed_at") @db.Timestamptz(6)
+  expiresAt      DateTime @map("expires_at") @db.Timestamptz(6)
+
+  @@unique([organizationId, entityType, entityId, key])
+  @@map("suggestion_dismissal")
+}
+
+/// E19 (D43): uso de la PWA por día, agregado. No identifica personas, registros ni navegadores.
+model UsageDaily {
+  organizationId String   @map("organization_id") @db.Uuid
+  day            DateTime @db.Date
+  /// mobile | tablet | desktop
+  device         String   @db.VarChar(10)
+  /// ios | android | other
+  os             String   @db.VarChar(10)
+  /// installed | browser
+  mode           String   @db.VarChar(10)
+  event          String   @db.VarChar(30)
+  count          Int      @default(0)
+
+  @@id([organizationId, day, device, os, mode, event])
+  @@map("usage_daily")
 }

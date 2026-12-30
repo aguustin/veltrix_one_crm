@@ -36,6 +36,13 @@ export class SystemDb {
       SELECT id, platform_org_id AS "platformOrgId", status FROM app_list_organizations()`;
   }
 
+  /** E19: borra el uso agregado anterior a `before` (retención). */
+  async purgeUsage(before: Date): Promise<number> {
+    const rows = await this.prisma.client.$queryRaw<{ n: bigint }[]>`
+      SELECT app_purge_usage(${before}::date) AS n`;
+    return Number(rows[0]?.n ?? 0);
+  }
+
   /** Organizaciones activas con trabajo vencido de ese tipo. */
   async organizationsWithDueWork(
     kind: 'reminders' | 'overdue' | 'deliveries' | 'snoozes' | 'digests',

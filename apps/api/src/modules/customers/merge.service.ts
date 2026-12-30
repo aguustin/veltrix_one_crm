@@ -24,6 +24,7 @@ import { LookupsService } from '../customization/lookups.service';
 import { CustomerReader } from './customer-reader';
 import { refreshInteractionDates } from './interaction-dates';
 import { PartyAccess } from './party-access';
+import { IdentityLinks } from './identity-links';
 import { invalid, nameColumns, PartyWriter, personName } from './party-writer';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -110,6 +111,7 @@ export class MergeService {
     private readonly timeline: TimelineRecorder,
     private readonly audit: AuditService,
     private readonly outbox: Outbox,
+    private readonly identityLinks: IdentityLinks,
     @Inject(CLOCK) private readonly clock: Clock,
     @Inject(ENV) private readonly env: Env,
   ) {}
@@ -149,6 +151,8 @@ export class MergeService {
         });
         await this.apply(tx, survivorId, survivor, collect(taken, merged), ctx.memberId);
         await refreshInteractionDates(tx, [survivorId, mergedId]);
+        // E17 (§5.10): el vínculo con la identidad global pasa al sobreviviente.
+        await this.identityLinks.onPartyMerged(tx, survivorId, mergedId, ctx.memberId);
 
         const id = newId();
         await tx.mergeRecord.create({

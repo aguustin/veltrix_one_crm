@@ -101,21 +101,90 @@ export interface SecurityEventGateway {
   report(event: CrmSecurityEvent): Promise<void>;
 }
 
-// ── DP15 / DP18 · Identidad global y compartición (Null hasta E17) ──
-export interface GlobalIdentityService {
-  readonly enabled: boolean;
+// ── DP15 / DP18 / C09 · Identidad global, compartición y productos (E17) ──
+// Formas CONCEPTUALES (docs/integracion-plataforma.md §5): ningún contrato de la plataforma existe
+// todavía. Los adaptadores `Dev*` usan dev-platform; los `Null*` desactivan todo.
+
+export type SubjectKindPort = 'person' | 'organization';
+
+export interface SubjectCandidatePort {
+  subjectId: string;
+  kind: SubjectKindPort;
+  /** Sólo lo que la política del producto dueño deja ver. Nunca datos de Clinic. */
+  displayName: string;
+  products: string[];
 }
 
-export type PolicyDecision = { allowed: false; reason: string } | { allowed: true };
+/** El sujeto ya tiene una entidad activa del CRM (o el cliente, otro sujeto). */
+export class SubjectLinkConflict extends Error {}
+
+export interface GlobalIdentityService {
+  readonly enabled: boolean;
+  search(
+    platformOrgId: string,
+    kind: SubjectKindPort,
+    query: string,
+  ): Promise<SubjectCandidatePort[]>;
+  /** Crea un sujeto sin datos personales (para la creación dirigida de un cliente sin vínculo). */
+  create(platformOrgId: string, kind: SubjectKindPort): Promise<string>;
+  /** Registra el vínculo en la plataforma (SubjectLink). Lanza SubjectLinkConflict. */
+  link(
+    platformOrgId: string,
+    link: { subjectId: string; localEntityId: string; method: 'manual' | 'created_from' },
+  ): Promise<void>;
+  unlink(platformOrgId: string, link: { subjectId: string; localEntityId: string }): Promise<void>;
+  /** Sujeto vigente tras fusiones (null si no existe en la organización). */
+  resolve(
+    platformOrgId: string,
+    subjectId: string,
+  ): Promise<{ subjectId: string; kind: SubjectKindPort } | null>;
+}
+
+export type PolicyDecision =
+  { allowed: false; reason: string } | { allowed: true; ref: string; fields: string[] };
 
 export interface SharingPolicyService {
-  isAllowed(request: {
+  /** Política vigente de la organización para un par de productos y una finalidad. Deny by default. */
+  decide(request: {
+    platformOrgId: string;
     source: string;
     target: string;
-    entityType: string;
-    fields: string[];
     purpose: string;
   }): Promise<PolicyDecision>;
+}
+
+/** Llamadas a otros productos Veltrix (autorización servicio a servicio C09). */
+export interface ProductGateway {
+  readonly enabled: boolean;
+  deskSupport(
+    platformOrgId: string,
+    subjectId: string,
+  ): Promise<{
+    openTickets: number;
+    criticalTickets: number;
+    tickets: { id: string; subject: string; status: string; priority: string; updatedAt: string }[];
+  } | null>;
+  commercePurchases(
+    platformOrgId: string,
+    subjectId: string,
+  ): Promise<{
+    currency: string;
+    periods: { period: string; total: string; orders: number }[];
+  } | null>;
+  /** Idempotente por `idempotencyKey`: repetir devuelve lo ya creado. */
+  commerceHandoff(
+    platformOrgId: string,
+    payload: {
+      idempotencyKey: string;
+      subjectId: string;
+      customer: Record<string, unknown>;
+      lines: unknown[];
+    },
+  ): Promise<{ orderId: string; number: string }>;
+  projectsHandoff(
+    platformOrgId: string,
+    payload: { idempotencyKey: string; subjectId: string | null; data: Record<string, unknown> },
+  ): Promise<{ projectId: string; name: string }>;
 }
 
 export const IDENTITY_PROVIDER = Symbol('IdentityProvider');
@@ -126,3 +195,4 @@ export const PLATFORM_ROLE_READER = Symbol('PlatformRoleReader');
 export const SECURITY_EVENT_GATEWAY = Symbol('SecurityEventGateway');
 export const GLOBAL_IDENTITY_SERVICE = Symbol('GlobalIdentityService');
 export const SHARING_POLICY_SERVICE = Symbol('SharingPolicyService');
+export const PRODUCT_GATEWAY = Symbol('ProductGateway');

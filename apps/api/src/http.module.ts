@@ -29,6 +29,9 @@ import { AuthGuard } from './modules/platform/auth/auth.guard';
 import { PlatformModule } from './modules/platform/platform.module';
 import { AutomationModule } from './modules/automation/automation.module';
 import { CommunicationModule } from './modules/communication/communication.module';
+import { EcosystemModule } from './modules/ecosystem/ecosystem.module';
+import { IntelligenceModule } from './modules/intelligence/intelligence.module';
+import { UsageModule } from './modules/usage/usage.module';
 import { LifecycleModule } from './modules/lifecycle/lifecycle.module';
 import { ProposalsModule } from './modules/proposals/proposals.module';
 import { SearchModule } from './modules/search/search.module';
@@ -55,6 +58,9 @@ export const DOMAIN_MODULES = [
   ProposalsModule,
   LifecycleModule,
   CommunicationModule,
+  EcosystemModule,
+  IntelligenceModule,
+  UsageModule,
   AutomationModule,
   AuditLogModule,
   DataExchangeModule,

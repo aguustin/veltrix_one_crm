@@ -458,7 +458,7 @@ Pestañas: **Nota · Llamada · Reunión · Correo · Tarea**.
 | **Validación** | En línea por campo al salir del campo y al enviar; resumen al tope del formulario si hay más de 3 errores. |
 | **Operación en segundo plano** | Banner o toast con progreso (importaciones, exportaciones, acciones masivas); notificación al terminar. |
 | **Modo demostración** | Banner persistente "Estás viendo datos de demostración · Eliminar datos de demostración". |
-| **Sin conexión (móvil)** | Banner "Sin conexión"; lectura de lo cacheado; los formularios se deshabilitan (no hay modo offline con escritura en P1, `D17`). |
+| **Sin conexión (móvil)** | Banner "Sin conexión"; lectura de lo guardado en el dispositivo (hasta 7 días, se borra al cambiar de sesión); un cambio se rechaza al intentarlo con "Sin conexión: el cambio no se guardó" (no hay escritura sin conexión, `D17`). Una página no abierta antes muestra la página "Sin conexión". |
 
 ### 6.6. Confirmaciones y deshacer
 

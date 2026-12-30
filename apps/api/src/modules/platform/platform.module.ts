@@ -30,6 +30,7 @@ import { SecurityEventReporter } from './security/security-event-reporter';
     ApiClientAuth,
   ],
   exports: [
+    PlatformEventReceiver,
     AuthGuard,
     ApiClientAuth,
     OrganizationSyncService,

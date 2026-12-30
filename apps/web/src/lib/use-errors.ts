@@ -13,6 +13,8 @@ export function useErrors() {
   const message = useCallback(
     (error: unknown): string => {
       if (!(error instanceof ApiError)) return t('errors.generic');
+      if (error.code === 'offline')
+        return t(error.status === 0 ? 'offline.blocked' : 'offline.notSaved');
       if (error.problem?.detail === 'required_fields') return t('validation.required_fields');
       const field = error.problem?.fieldErrors?.find((f) => t.has(`validation.${f.code}`));
       if (field) return t(`validation.${field.code}`);

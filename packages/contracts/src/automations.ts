@@ -84,6 +84,18 @@ export const AutomationTriggerSchema = z
     z
       .object({ type: z.literal('stage_changed'), stageIds: z.array(Id).max(30).default([]) })
       .strict(),
+    /** E18: sólo leads. Vacío: cualquier prioridad. */
+    z
+      .object({
+        type: z.literal('priority_changed'),
+        to: z
+          .array(z.enum(['high', 'medium', 'low']))
+          .max(3)
+          .default([]),
+      })
+      .strict(),
+    /** E18: sólo oportunidades. Pasó a estar en riesgo. */
+    z.object({ type: z.literal('risk_flagged') }).strict(),
     /** Una actividad vinculada al registro vence (amplía los seguimientos de E3). */
     z.object({ type: z.literal('activity_overdue') }).strict(),
     /** Sólo oportunidades: eventos de sus propuestas. */
@@ -125,6 +137,7 @@ export const TRIGGERS_BY_ENTITY: Record<AutomationEntity, readonly AutomationTri
     'field_changed',
     'owner_changed',
     'status_changed',
+    'priority_changed',
     'activity_overdue',
     'date_relative',
     'schedule',
@@ -146,6 +159,7 @@ export const TRIGGERS_BY_ENTITY: Record<AutomationEntity, readonly AutomationTri
     'owner_changed',
     'status_changed',
     'stage_changed',
+    'risk_flagged',
     'activity_overdue',
     'proposal_event',
     'date_relative',

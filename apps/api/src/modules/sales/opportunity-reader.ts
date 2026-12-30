@@ -1,3 +1,4 @@
+import type { OpportunityRiskDto } from '@crm/contracts';
 import { Injectable } from '@nestjs/common';
 import type {
   CustomerRef,
@@ -112,6 +113,11 @@ export class OpportunityReader {
         stageEnteredAt: o.stageEnteredAt.toISOString(),
         isStalled: o.isStalled,
         stalledSince: iso(o.stalledSince),
+        risk: {
+          atRisk: o.atRisk,
+          reasons: o.riskReasons as unknown as OpportunityRiskDto['reasons'],
+          since: iso(o.riskSince),
+        },
         nextActivityAt: iso(o.nextActivityAt),
         lastInteractionAt: iso(o.lastInteractionAt),
         createdAt: o.createdAt.toISOString(),

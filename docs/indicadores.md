@@ -94,6 +94,7 @@ La medida principal es la **mediana**; el promedio se muestra en el detalle (ele
 | **Estancada** (K12) | Sin próxima actividad (K13) | Son condiciones independientes con indicadores separados (`V06`). |
 | **Tasa de renovación** (K41) | Retención de importe en renovaciones (K41b) | K41 se calcula por cantidad. K41b por importe y puede superar el 100 %. |
 | Ticket medio ganado (K08) | Importe medio del pipeline | El segundo no se define, porque mezcla etapas con probabilidades distintas. |
+| **Usuarios activos** (K44, personas) | Días-navegador activos (U01, uso de la PWA) | K44 cuenta miembros. U01 cuenta navegadores que abrieron el CRM cada día, sin saber de quién son: una persona con teléfono y computadora suma dos. |
 
 ---
 
@@ -333,6 +334,46 @@ Formato de cada ficha: **Descripción · Fórmula · Entidades y campos · Filtr
 
 #### K45 · Calidad de datos
 - Cantidad de registros afectados por cada regla de `R-INC`: oportunidades abiertas sin importe, sin cierre estimado, en monedas sin tasa o con tasa desactualizada, y registros a cargo de miembros sin acceso. P1.
+
+
+### 3.7. Uso de la PWA (E19, `D43`)
+
+Sirven para decidir si se justifica una aplicación nativa ([implementacion.md, E19](implementacion.md#e19--evaluación-de-app-nativa)).
+Se calculan entre organizaciones sin identificarlas, con `pnpm usage:report` sobre `UsageDaily`.
+
+**Reglas comunes:**
+- **Unidad:** el día-navegador. No se puede contar personas.
+- **Dispositivo:** pantalla táctil con el lado corto menor a 600 px es móvil, desde 600 px es tableta, y sin pantalla táctil es escritorio.
+- **Modo:** instalada (`display-mode: standalone`) o navegador.
+- **Período:** semanas completas de lunes a domingo, por defecto las últimas 8.
+- **Fecha:** la del navegador. Lo que se acumula sin conexión se envía después, con hasta 7 días de atraso.
+- **Prioridad:** P3, todos.
+
+#### U01 · Participación móvil
+- **Fórmula:** `Σ active(móvil) / Σ active(todos)`, donde `active` se cuenta una vez por día y por navegador.
+- **Desglose:** sistema (iOS, Android, otro).
+- **Excluye:** tabletas en el numerador.
+
+#### U02 · Actividades registradas en móvil
+- **Fórmula:** `Σ activity_created(móvil) / Σ activity_created(todos)`.
+- **Incluye:** altas desde el compositor, el formulario y el seguimiento al completar.
+- **Excluye:** las creadas por reglas o por la API.
+
+#### U03 · Leads cargados en móvil
+- **Fórmula:** `Σ lead_created(móvil) / Σ lead_created(todos)`.
+- **Excluye:** importación, API y formularios.
+
+#### U04 · Instalación en móvil
+- **Fórmula:** `Σ active(móvil, instalada) / Σ active(móvil)`.
+- **Desglose:** sistema. En iOS, el push sólo funciona instalada.
+
+#### U05 · Consultas sin conexión
+- **Fórmula:** `100 × Σ offline_view(móvil) / Σ active(móvil)`.
+- `offline_view` se cuenta una vez por página mostrada sin conexión con datos guardados.
+
+#### U06 · Llamadas desde móvil
+- **Fórmula:** `100 × Σ call_started(móvil) / Σ active(móvil)`.
+- `call_started` se cuenta en cada toque de un enlace de teléfono del CRM. No sabe si la llamada se concretó.
 
 ---
 

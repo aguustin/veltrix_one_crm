@@ -41,7 +41,7 @@ Cada decisión pertenece a **una** de cuatro categorías:
 | D13 | Retención de papelera y reversión de fusiones | A | E2 | ✅ 2026-12-16: 30 días. Plazo en `TRASH_RETENTION_DAYS`. |
 | D14 | Protección de exportaciones | B | E7 | ✅ 2026-12-18: permisos `export` y `exports.large`, límite de filas por rol, campos sensibles sólo con su permiso, auditoría de cada exportación y evento de seguridad en las grandes. Sin aprobación ni marca de agua. |
 | D15 | Privacidad, consentimiento, seguimiento de correos | B | E2 (campos), E10 | ✅ 2026-12-22 (E10): seguimiento de aperturas y clics opcional, apagado por defecto, lo activa el administrador por organización con aviso de precisión y privacidad; quien envía lo elige en cada correo. 🟡 Consentimiento: los campos siguen reservados hasta el asesoramiento legal. |
-| D17 | Lectura offline en móvil | B | E3 | 🟡 Sólo caché de lectura; sin escritura offline. Sin implementar en E3. |
+| D17 | Lectura offline en móvil | B | E3 | ✅ Sólo caché de lectura, sin escritura offline. Implementada en E19: se borra al cambiar de sesión y dura 7 días como máximo. |
 | D20 | La asignación automática considera ausencias | B | E11 | ✅ 2026-12-23: **no**; sólo "activo en el grupo de reparto". |
 | D21 | Deshacer importación | B | E7 | ✅ 2026-12-18: 7 días; se eliminan sólo los registros creados que nadie modificó después, y se informan los demás. |
 | D23 | Antivirus de adjuntos | A | E2 | ✅ 2026-12-16: Obligatorio antes de permitir descargas; motor portable (ClamAV) detrás de una interfaz; sin antivirus sólo fuera de producción. |
@@ -64,8 +64,9 @@ Cada decisión pertenece a **una** de cuatro categorías:
 | D24 | Autenticación de la API pública | D | E14 | ✅ 2026-12-28: la plataforma emite las credenciales (OAuth Client Credentials, audiencia del CRM) y el CRM sólo las valida; el contrato queda como dependencia (C11). Cada cliente es una cuenta técnica de la organización con un rol del CRM y alcances de lectura o escritura por módulo, y en la auditoría figura como integración. Límites: funcionalidades `crm.api` y `crm.webhooks`, cuota diaria `crm.api_requests_day` por organización y ráfaga de 120 pedidos por minuto por cliente. Los webhooks envían sólo tipo, id, fecha, versión y nombres de los campos cambiados, y sólo de registros que el rol del cliente ve. |
 | D27 | Hash encadenado de auditoría | D | Cuando un cliente lo exija | ⏸ |
 | D35 | Proveedor de WhatsApp Business | D | E16 | ✅ 2026-12-29: Cloud API de Meta, sin BSP, detrás de `WhatsAppProvider` con un simulador en dev-platform. El alta de la cuenta y la verificación del negocio y de cada número en Meta son una dependencia externa. Los números son de la organización: los configura un administrador y cada conversación queda a cargo del responsable del contacto o de quien la inició. Los mensajes de números desconocidos quedan "Sin vincular" para quienes ven la comunicación de toda la organización. Para iniciar con plantilla fuera de la ventana de 24 h hace falta el consentimiento registrado (fecha y origen, auditado); la baja ("BAJA" o marcada a mano) lo impide. |
-| D36 | Alcance de las automatizaciones inteligentes | D | E18 | ⏸ |
-| D41 | Políticas concretas de compartición por par de productos (campos y finalidades) | D | E17 | ⏸ Modo `Null` (sin compartición) hasta entonces. |
+| D36 | Alcance de las automatizaciones inteligentes | D | E18 | ✅ 2026-12-30: próxima acción sugerida, priorización de leads y detección de riesgo en oportunidades, calculadas con reglas y estadísticas propias de cada organización, siempre con el motivo visible y sin enviar datos a terceros. El CRM sólo sugiere: el usuario acepta o descarta, y las reglas de E11 pueden reaccionar. La redacción asistida queda fuera de E18; si se retoma, la preferencia es Claude detrás de un adaptador, activable por organización y sólo a pedido del usuario. |
+| D41 | Políticas concretas de compartición por par de productos (campos y finalidades) | D | E17 | 🟡 2026-12-30: las políticas viven en la plataforma (`DP18`) y el CRM sólo las lee y aplica, sin pantalla propia. El CRM pide cuatro finalidades con sus campos (`SHARING_PURPOSES`); los campos definitivos por par siguen pendientes. Creación dirigida con un botón en la oportunidad ganada; vinculación manual o por creación dirigida, sin vinculación automática. Detalle en [implementacion.md, E17](implementacion.md#e17--integraciones-del-ecosistema). |
+| D43 | Aplicación nativa: cómo y cuándo decidir | D | E19 | ✅ 2026-12-30: E19 prepara la evaluación y no la decide. Se definen los criterios con fichas de indicadores exactas, se mide el uso móvil de la PWA y se arma el reporte. La decisión se toma con uso real. La medición es agregada (por organización, día, tipo de dispositivo, modo y acción), no identifica personas y no sale del CRM. E19 incluye la lectura sin conexión (`D17`) para evaluar la PWA tal como se aprobó. |
 
 ---
 
@@ -117,14 +118,14 @@ Mientras tanto, el desarrollo y la CI funcionan con Docker en local sin depender
 | DP08 | Correo y push comunes | 🟡 Abierta | C10 | E3 (sistema) |
 | DP09 | Selector de productos y shell de familia | 🟡 Abierta | C10 | E1 |
 | DP10 | Marca de la organización | 🟡 Abierta. 2026-12-18: mientras no exista C10, logo y colores se cargan en la plantilla de propuesta, detrás de una interfaz | C10 | — |
-| DP11 | Integración entre productos | ✅ Principio aprobado; mecanismo pendiente | §5 de integración | E17 |
+| DP11 | Integración entre productos | ✅ Principio aprobado. 2026-12-30: mecanismo del lado del CRM implementado en E17 detrás de adaptadores; los contratos siguen pendientes | §5 de integración | E17 |
 | DP12 | Sistema de diseño de familia | 🟡 Abierta | C10 | E1 |
 | DP13 | Revocación de sesiones | 🟡 Mecanismo pendiente | C06 | Producción |
 | DP14 | Idioma y zona horaria del usuario | 🟡 Abierta | C03 | E1 |
-| DP15 | Servicio de identidades globales de sujetos | 🟡 Propuesta en §5.4 de integración | — | E17 |
+| DP15 | Servicio de identidades globales de sujetos | 🟡 Propuesta en §5.4 de integración; simulado en dev-platform desde E17 | — | E17 |
 | DP16 | Transporte de eventos de plataforma | 🟡 Abierta | C08 | Integración real |
-| DP17 | Autorización servicio a servicio | 🟡 Abierta | C09 | E17 |
-| DP18 | Registro de políticas de compartición y consentimientos | 🟡 Abierta | §5.7 de integración | E17 |
+| DP17 | Autorización servicio a servicio | 🟡 Abierta; en desarrollo, API key de dev-platform (E17) | C09 | E17 |
+| DP18 | Registro de políticas de compartición y consentimientos | 🟡 Abierta; simulado en dev-platform sin consentimiento (E17) | §5.7 de integración | E17 |
 
 La checklist de preguntas está en [integracion-plataforma.md §6](integracion-plataforma.md#6-checklist-de-contratos-a-validar-con-la-plataforma).
 
@@ -253,4 +254,4 @@ La checklist de preguntas está en [integracion-plataforma.md §6](integracion-p
 | Agrupación en tablas y filtros O | E8 | Complejidad de UI. |
 | Hash encadenado de auditoría | Bajo demanda (D27) | Los permisos de base de datos alcanzan al inicio. |
 | Formularios web de captura | P3 (D18) | La importación y la carga manual cubren P1. |
-| Aplicación nativa | Evaluar en E19 | La PWA cubre los casos definidos. |
+| Aplicación nativa | E19 prepara la evaluación; se decide con uso real (`D43`) | La PWA cubre los casos definidos. |

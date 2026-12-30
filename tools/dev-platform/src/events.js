@@ -13,14 +13,14 @@ export class EventEmitter {
     this.history = [];
   }
 
-  async emit(type, { organizationId, userId, data = {} }) {
+  async emit(type, { organizationId, userId, product = 'crm', data = {} }) {
     const event = {
       id: `evt_${randomUUID()}`,
       type,
       specVersion: '1',
       occurredAt: new Date().toISOString(),
       organizationId,
-      product: 'crm',
+      product,
       ...(userId ? { userId } : {}),
       data,
     };

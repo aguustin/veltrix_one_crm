@@ -41,6 +41,8 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useEffect, useState, type ReactNode } from 'react';
+import { OpportunityHandoffs } from '@/components/ecosystem/handoffs';
+import { NextActions, RiskBanner } from '@/components/intelligence/bits';
 import { Composer } from '@/components/activities/composer';
 import { ContactLink, CustomerLink, Member, Tags } from '@/components/customers/bits';
 import { serviceHref } from '@/lib/renewals';
@@ -88,6 +90,7 @@ import { RecordSequences } from '@/components/automations/enrollments';
 import { Comments } from '@/components/customers/comments';
 import { DocumentsTab } from '@/components/customers/documents';
 import { RecordWhatsApp, useCanWhatsApp } from '@/components/communication/whatsapp';
+import { track } from '@/lib/usage';
 
 export function OpportunityDetail({ id }: { id: string }) {
   const t = useTranslations();
@@ -135,6 +138,7 @@ function Detail({ opportunity: o }: { opportunity: OpportunityDto }) {
   const params = useSearchParams();
   const { can } = useSession();
   const [dialog, setDialog] = useState<Dialogs>(null);
+  useEffect(() => track('record_viewed'), [o.id]);
   useEffect(() => {
     knownNames.set(o.id, o.name);
     knownNames.set(o.owner.id, o.owner.name);
@@ -231,6 +235,15 @@ function Detail({ opportunity: o }: { opportunity: OpportunityDto }) {
       <Header opportunity={o} onDialog={setDialog} />
       <StageBar opportunity={o} onDialog={setDialog} />
       <Notices opportunity={o} onDialog={setDialog} />
+      {o.status === 'won' ? <OpportunityHandoffs opportunityId={o.id} /> : null}
+      {o.status === 'open' ? (
+        <NextActions
+          entity="opportunity"
+          id={o.id}
+          version={`${o.version}:${o.lastInteractionAt}:${o.nextActivityAt}:${o.stageId}`}
+          canEdit={o.can.edit}
+        />
+      ) : null}
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
         <Tabs
           label={t('recordTabs')}
@@ -525,6 +538,7 @@ function Notices({
         {t('stalledBanner', { date: format.date(o.stageEnteredAt) })}
       </Banner>,
     );
+  if (o.status === 'open' && o.risk.atRisk) notices.push(<RiskBanner key="risk" risk={o.risk} />);
   if (o.contactWarning)
     notices.push(
       <Banner key="contact" tone="info">

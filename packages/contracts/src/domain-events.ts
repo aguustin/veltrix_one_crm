@@ -30,6 +30,8 @@ export const DomainEventType = {
   leadUpdated: 'lead.updated',
   leadOwnerChanged: 'lead.owner_changed',
   leadStatusChanged: 'lead.status_changed',
+  /** E18: cambió la prioridad (payload: from, to). */
+  leadPriorityChanged: 'lead.priority_changed',
   leadDisqualified: 'lead.disqualified',
   leadReopened: 'lead.reopened',
   leadConverted: 'lead.converted',
@@ -43,6 +45,8 @@ export const DomainEventType = {
   opportunityLost: 'opportunity.lost',
   opportunityReopened: 'opportunity.reopened',
   opportunityStalled: 'opportunity.stalled',
+  /** E18: pasó a estar en riesgo (payload: reasons). */
+  opportunityRiskFlagged: 'opportunity.risk_flagged',
   opportunityDeleted: 'opportunity.deleted',
   opportunityRestored: 'opportunity.restored',
   proposalCreated: 'proposal.created',

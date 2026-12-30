@@ -15,6 +15,7 @@ import { api } from '@/lib/client-api';
 import { useFormErrors } from '@/lib/use-form-errors';
 import { blankDraft, defaultReminders, suggestedTime, toBody, type Draft } from './draft';
 import { useDraftDefaults } from './use-draft-defaults';
+import { track } from '@/lib/usage';
 
 export type ActivityForm = ReturnType<typeof useActivityForm>;
 
@@ -61,6 +62,7 @@ export function useActivityForm({
         ? api<ActivityDto>(`activities/${activity.id}`, { method: 'PATCH', body })
         : api<ActivityDto>('activities', { method: 'POST', body }),
     onSuccess: (saved) => {
+      if (!activity) track('activity_created');
       setAskingScope(false);
       toast(
         activity

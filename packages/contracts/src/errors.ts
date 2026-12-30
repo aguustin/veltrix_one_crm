@@ -52,6 +52,14 @@ export const ErrorCode = {
   whatsappOptedOut: 'whatsapp_opted_out',
   /** E16: Meta no reconoce el número o el token. */
   whatsappNumberInvalid: 'whatsapp_number_invalid',
+  /** E17: el cliente o el sujeto ya tienen un vínculo activo (resolver primero el duplicado). */
+  identityLinkConflict: 'identity_link_conflict',
+  /** E17: no hay política de compartición para esta operación. */
+  sharingNotAllowed: 'sharing_not_allowed',
+  /** E17: ya se creó en el otro producto desde esta oportunidad. */
+  handoffExists: 'handoff_exists',
+  /** E17: el otro producto o la identidad global no respondieron. */
+  ecosystemUnavailable: 'ecosystem_unavailable',
   // Integración con plataforma
   invalidSignature: 'invalid_signature',
   platformUnavailable: 'platform_unavailable',

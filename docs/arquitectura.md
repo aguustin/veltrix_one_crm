@@ -96,7 +96,7 @@ interface GlobalIdentityService { link(…): Promise<IdentityLinkResult>; unlink
 interface SharingPolicyService  { isAllowed(source, target, entityType, fields, purpose): Promise<PolicyDecision>; }
 ```
 
-Adaptadores: `Dev*` (local completo, con simulación de eventos), `Veltrix*` (a medida que se validen los contratos) y `Null*` (identidad global y compartición desactivadas: el modo por defecto hasta E17). Hay pruebas de contrato orientadas al consumidor para cada interfaz.
+Adaptadores: `Dev*` (local completo, con simulación de eventos), `Veltrix*` (a medida que se validen los contratos) y `Null*` (identidad global, compartición y productos desactivados). Desde E17, `ECOSYSTEM_ADAPTER` elige `dev` o `null` para la identidad global, las políticas y los productos Veltrix; producción usa `null` hasta validar DP15, DP18 y C09. Hay pruebas de contrato orientadas al consumidor para cada interfaz.
 
 Sincronización: eventos de plataforma (C08) + reconciliación periódica (cada 6 h) + creación perezosa de `Member` en el primer acceso.
 

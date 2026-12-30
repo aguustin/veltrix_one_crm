@@ -164,6 +164,10 @@ export function useOpportunityFilterFields(pipelineId: string | null): FilterFie
       teamId: lookups?.teams.map((x) => ({ value: x.id, label: x.name })),
       tagId: tagOptions(lookups?.tags),
       currency: (lookups?.currencies ?? []).map((c) => ({ value: c, label: c })),
+      atRisk: [
+        { value: 'true', label: t('common.yes') },
+        { value: 'false', label: t('common.no') },
+      ],
     };
     const columnOf: Record<string, string> = {
       ownerId: 'owner',
@@ -178,7 +182,7 @@ export function useOpportunityFilterFields(pipelineId: string | null): FilterFie
         field,
         label: t(`opportunities.columns.${columnOf[field] ?? field}`),
         operators: operators(type),
-        input: type,
+        input: type === 'boolean' ? ('select' as const) : type,
         options: options[field as keyof typeof OPPORTUNITY_FILTERS],
         format: formatValue(type),
         ...(field === 'ownerId' ? member : {}),

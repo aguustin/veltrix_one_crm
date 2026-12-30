@@ -22,6 +22,7 @@ import { leadHref, refreshLeads, useLeadStatuses } from '@/lib/leads';
 import { customRef, requiredRefs, useRequirements } from '@/lib/requirements';
 import { useDebounced } from '@/lib/use-debounced';
 import { useFormErrors } from '@/lib/use-form-errors';
+import { track } from '@/lib/usage';
 
 const EMPTY = {
   name: '',
@@ -134,6 +135,7 @@ export function QuickCaptureDialog({
   const create = useMutation({
     mutationFn: (input: CreateLead) => api<LeadDto>('leads', { method: 'POST', body: input }),
     onSuccess: (lead) => {
+      track('lead_created');
       void refreshLeads(client);
       onCreated?.(lead);
       toast({

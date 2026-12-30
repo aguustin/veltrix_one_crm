@@ -12,6 +12,7 @@ import {
   ServiceStatus,
   RenewalMode,
   TRIGGERS_BY_ENTITY,
+  LeadPriority,
   type AutomationAction,
   type AutomationActionType,
   type AutomationEntity,
@@ -100,6 +101,7 @@ const defaultTrigger = (
     case 'field_changed':
       return { type, field: AUTOMATION_CHANGE_FIELDS[entity][0] ?? '' };
     case 'status_changed':
+    case 'priority_changed':
       return { type, to: [] };
     case 'stage_changed':
       return { type, stageIds: [] };
@@ -548,6 +550,19 @@ function TriggerEditor({
             options={statusOptions}
             value={trigger.to}
             onChange={(to) => onChange({ ...trigger, to })}
+          />
+        </Field>
+      ) : null}
+      {trigger.type === 'priority_changed' ? (
+        <Field label={t('toPriority')} help={t('anyIfEmpty')}>
+          <MultiSelect
+            facet={t('toPriority')}
+            options={LeadPriority.options.map((p) => ({
+              value: p,
+              label: t(`leadPriority.${p}`),
+            }))}
+            value={trigger.to}
+            onChange={(to) => onChange({ ...trigger, to: to as LeadPriority[] })}
           />
         </Field>
       ) : null}

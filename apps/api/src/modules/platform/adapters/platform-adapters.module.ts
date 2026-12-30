@@ -8,14 +8,33 @@ import {
   IDENTITY_PROVIDER,
   ORGANIZATION_DIRECTORY,
   PLATFORM_ROLE_READER,
+  PRODUCT_GATEWAY,
   SECURITY_EVENT_GATEWAY,
   SHARING_POLICY_SERVICE,
   USER_DIRECTORY,
 } from '../ports';
 import { DevPlatformClient } from './dev/dev-platform.client';
-import { NullGlobalIdentityService, NullSharingPolicyService } from './null/null-adapters';
+import { DevEcosystemClient } from './dev/dev-ecosystem.client';
+import {
+  NullGlobalIdentityService,
+  NullProductGateway,
+  NullSharingPolicyService,
+} from './null/null-adapters';
 
 const DEV_CLIENT = Symbol('DevPlatformClient');
+const ECOSYSTEM = Symbol('Ecosystem');
+
+/** E17: `dev` usa dev-platform; `null` desactiva la identidad global, las políticas y los productos. */
+function ecosystem(env: Env) {
+  if (env.ECOSYSTEM_ADAPTER === 'dev') {
+    return new DevEcosystemClient({ baseUrl: env.ECOSYSTEM_URL, apiKey: env.PLATFORM_API_KEY });
+  }
+  return {
+    identity: new NullGlobalIdentityService(),
+    policies: new NullSharingPolicyService(),
+    products: new NullProductGateway(),
+  };
+}
 
 function directoryClient(env: Env): DevPlatformClient {
   if (env.PLATFORM_ADAPTER === 'veltrix') {
@@ -46,8 +65,22 @@ function directoryClient(env: Env): DevPlatformClient {
     { provide: ENTITLEMENT_SERVICE, useExisting: DEV_CLIENT },
     { provide: PLATFORM_ROLE_READER, useExisting: DEV_CLIENT },
     { provide: SECURITY_EVENT_GATEWAY, useExisting: DEV_CLIENT },
-    { provide: GLOBAL_IDENTITY_SERVICE, useClass: NullGlobalIdentityService },
-    { provide: SHARING_POLICY_SERVICE, useClass: NullSharingPolicyService },
+    { provide: ECOSYSTEM, inject: [ENV], useFactory: ecosystem },
+    {
+      provide: GLOBAL_IDENTITY_SERVICE,
+      inject: [ECOSYSTEM],
+      useFactory: (e: ReturnType<typeof ecosystem>) => ('identity' in e ? e.identity : e),
+    },
+    {
+      provide: SHARING_POLICY_SERVICE,
+      inject: [ECOSYSTEM],
+      useFactory: (e: ReturnType<typeof ecosystem>) => ('policies' in e ? e.policies : e),
+    },
+    {
+      provide: PRODUCT_GATEWAY,
+      inject: [ECOSYSTEM],
+      useFactory: (e: ReturnType<typeof ecosystem>) => ('products' in e ? e.products : e),
+    },
   ],
   exports: [
     IDENTITY_PROVIDER,
@@ -58,6 +91,7 @@ function directoryClient(env: Env): DevPlatformClient {
     SECURITY_EVENT_GATEWAY,
     GLOBAL_IDENTITY_SERVICE,
     SHARING_POLICY_SERVICE,
+    PRODUCT_GATEWAY,
   ],
 })
 export class PlatformAdaptersModule {}

@@ -12,6 +12,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint src test",
     "storage:setup": "node scripts/storage-setup.mjs",
+    "usage:report": "node scripts/usage-report.mjs",
     "test": "vitest run --project unit",
     "test:integration": "vitest run --project integration",
     "spike:rls": "vitest run --project integration test/integration/rls-spike.test.ts"

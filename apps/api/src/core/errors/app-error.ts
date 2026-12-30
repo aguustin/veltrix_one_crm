@@ -33,6 +33,10 @@ const STATUS: Record<ErrorCode, number> = {
   whatsapp_consent_required: 409,
   whatsapp_opted_out: 409,
   whatsapp_number_invalid: 400,
+  identity_link_conflict: 409,
+  sharing_not_allowed: 403,
+  handoff_exists: 409,
+  ecosystem_unavailable: 503,
   invalid_signature: 401,
   platform_unavailable: 503,
 };
@@ -85,6 +89,10 @@ export const titles: Record<ErrorCode, string> = {
   whatsapp_consent_required: 'WhatsApp consent required',
   whatsapp_opted_out: 'Contact opted out of WhatsApp',
   whatsapp_number_invalid: 'WhatsApp number not recognized',
+  identity_link_conflict: 'Customer or subject already linked',
+  sharing_not_allowed: 'No sharing policy allows this',
+  handoff_exists: 'Already created in the other product',
+  ecosystem_unavailable: 'Veltrix product unavailable',
   invalid_signature: 'Invalid signature',
   platform_unavailable: 'Platform unavailable',
 };

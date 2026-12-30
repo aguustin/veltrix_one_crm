@@ -8,6 +8,7 @@ import { useSession } from '@/components/session';
 import { useStageOf } from '@/lib/opportunities';
 import { useFormat } from '@/lib/use-format';
 import { useLabel } from '@/lib/use-label';
+import { RiskBadge } from '@/components/intelligence/bits';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -102,12 +103,13 @@ export function TotalsLine({ totals }: { totals: OpportunityTotals }) {
 export function Signals({
   row,
 }: {
-  row: Pick<OpportunityRow, 'status' | 'isStalled' | 'stageEnteredAt' | 'nextActivityAt'>;
+  row: Pick<OpportunityRow, 'status' | 'isStalled' | 'stageEnteredAt' | 'nextActivityAt' | 'risk'>;
 }) {
   const t = useTranslations('opportunities');
   if (row.status !== 'open') return null;
   return (
     <>
+      <RiskBadge risk={row.risk} />
       {row.isStalled ? (
         <Badge tone="warn" icon={Hourglass}>
           {t('stalled', { days: daysInStage(row) })}

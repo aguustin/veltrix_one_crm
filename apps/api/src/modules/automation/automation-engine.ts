@@ -57,7 +57,9 @@ interface Signal {
     | 'status_changed'
     | 'stage_changed'
     | 'activity_overdue'
-    | 'proposal_event';
+    | 'proposal_event'
+    | 'priority_changed'
+    | 'risk_flagged';
   fields?: string[];
   to?: string;
   event?: 'sent' | 'accepted' | 'declined';
@@ -109,6 +111,13 @@ export function triggerMatches(trigger: AutomationTrigger, s: Signal): boolean {
       );
     case 'proposal_event':
       return s.kind === 'proposal_event' && s.event === trigger.event;
+    case 'priority_changed':
+      return (
+        s.kind === 'priority_changed' &&
+        (trigger.to.length === 0 || trigger.to.includes(s.to as 'high' | 'medium' | 'low'))
+      );
+    case 'risk_flagged':
+      return s.kind === 'risk_flagged';
     case 'date_relative':
     case 'schedule':
       return false;
@@ -160,12 +169,14 @@ export class AutomationEngine implements OnModuleInit {
         DomainEventType.leadUpdated,
         DomainEventType.leadOwnerChanged,
         DomainEventType.leadStatusChanged,
+        DomainEventType.leadPriorityChanged,
         DomainEventType.partyCreated,
         DomainEventType.partyUpdated,
         DomainEventType.partyOwnerChanged,
         DomainEventType.opportunityCreated,
         DomainEventType.opportunityUpdated,
         DomainEventType.opportunityOwnerChanged,
+        DomainEventType.opportunityRiskFlagged,
         DomainEventType.opportunityStageChanged,
         DomainEventType.opportunityWon,
         DomainEventType.opportunityLost,
@@ -383,6 +394,11 @@ export class AutomationEngine implements OnModuleInit {
       case 'won':
       case 'lost':
         return [{ entity, id, kind: 'status_changed', to: verb }];
+      // E18 (D36).
+      case 'priority_changed':
+        return [{ entity, id, kind: 'priority_changed', ...(str(p.to) ? { to: str(p.to) as string } : {}) }];
+      case 'risk_flagged':
+        return [{ entity, id, kind: 'risk_flagged' }];
       case 'reopened':
         return [{ entity, id, kind: 'status_changed', to: 'open' }];
       default:

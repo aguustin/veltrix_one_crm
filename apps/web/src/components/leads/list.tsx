@@ -35,6 +35,7 @@ const LEAD_LIST: ListOptions<LeadTab> = {
     { id: 'phone' },
     { id: 'sourceId' },
     { id: 'statusId' },
+    { id: 'score' },
     { id: 'owner' },
     { id: 'createdAt' },
     { id: 'lastInteractionAt' },

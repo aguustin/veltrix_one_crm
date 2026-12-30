@@ -132,6 +132,14 @@ const special = {
   'settings.communication.manage': flag('settings', undefined, 'crm.communication'),
   /** E14: clientes de API y webhooks. Sin el plan, se pueden ver y revocar, no crear (D40). */
   'settings.integrations.manage': flag('settings'),
+  /** E17: vincular un cliente con la identidad global (además de poder editarlo). */
+  'identity.link': flag('customers', 'customers.edit'),
+  /** E17: desvincular. Sólo el administrador en las plantillas (integracion-plataforma.md §5.6). */
+  'identity.unlink': flag('customers', 'customers.view'),
+  /** E17: ver los tickets de Desk de los clientes que ve, si la política lo permite. */
+  'customers.view_linked_support': flag('customers', 'customers.view'),
+  /** E17: ver el resumen de compras de Commerce de los clientes que ve, si la política lo permite. */
+  'customers.view_linked_purchases': flag('customers', 'customers.view'),
 } satisfies Record<string, PermissionDefinition>;
 
 export type PermissionKey =
@@ -187,6 +195,8 @@ export const ROLE_TEMPLATES: RoleTemplate[] = [
       'reports.view': 'own',
       'communication.view': 'own',
       'communication.send': 'org',
+      'customers.view_linked_support': 'org',
+      'customers.view_linked_purchases': 'org',
     },
   },
   {
@@ -210,6 +220,9 @@ export const ROLE_TEMPLATES: RoleTemplate[] = [
       'reports.view_team_performance': 'org',
       'communication.view': 'team',
       'communication.send': 'org',
+      'identity.link': 'org',
+      'customers.view_linked_support': 'org',
+      'customers.view_linked_purchases': 'org',
     },
   },
   {
@@ -235,6 +248,9 @@ export const ROLE_TEMPLATES: RoleTemplate[] = [
       'communication.send': 'org',
       'automations.view': 'org',
       'files.restricted': 'org',
+      'identity.link': 'org',
+      'customers.view_linked_support': 'org',
+      'customers.view_linked_purchases': 'org',
     },
   },
   {

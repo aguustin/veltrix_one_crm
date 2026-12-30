@@ -65,7 +65,15 @@ function fieldWhere(
       if (op === 'eq') return { city: { in: values, mode: 'insensitive' } };
       return { OR: values.map((v) => ({ city: { contains: v, mode: 'insensitive' as const } })) };
     case 'countryCode':
+    case 'priority':
       return selectWhere(field, op, values, true);
+    case 'score': {
+      if (op === 'empty') return { score: null };
+      if (op === 'not_empty') return { score: { not: null } };
+      const n = Number(values[0]);
+      if (!Number.isInteger(n) || n < 0 || n > 100) throw filterError(i, 'invalid_value');
+      return { score: op === 'gte' ? { gte: n } : op === 'lte' ? { lte: n } : n };
+    }
     case 'createdAt':
     case 'statusChangedAt':
       return dateWhere(field, op, values[0], ctx, i, false);
@@ -118,6 +126,7 @@ const SORT_COLUMNS: Record<(typeof LEAD_SORTS)[number], Omit<KeysetColumn, 'dir'
   statusChangedAt: { field: 'statusChangedAt', date: true },
   lastInteractionAt: { field: 'lastInteractionAt', date: true, nullable: true },
   nextActivityAt: { field: 'nextActivityAt', date: true, nullable: true },
+  score: { field: 'score', nullable: true },
 };
 
 /** Por defecto, los más recientes primero. */

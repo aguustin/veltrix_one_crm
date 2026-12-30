@@ -10,6 +10,8 @@ import { CustomersController } from './customers.controller';
 import { CustomersJobs } from './customers.jobs';
 import { CustomersService } from './customers.service';
 import { DuplicatesService } from './duplicates.service';
+import { PlatformAdaptersModule } from '../platform/adapters/platform-adapters.module';
+import { IdentityLinks } from './identity-links';
 import { MergeService } from './merge.service';
 import { PartyAccess } from './party-access';
 import { PartyWriter } from './party-writer';
@@ -20,6 +22,8 @@ import { RelationsService } from './relations.service';
   imports: [
     AuditModule,
     AccessModule,
+    // E17: IdentityLinks usa la identidad global (global, pero las pruebas cargan módulos sueltos).
+    PlatformAdaptersModule,
     CustomizationModule,
     SearchModule,
     SettingsModule,
@@ -27,6 +31,7 @@ import { RelationsService } from './relations.service';
   ],
   controllers: [CustomersController],
   providers: [
+    IdentityLinks,
     PartyAccess,
     PartyWriter,
     CustomerReader,
@@ -36,6 +41,13 @@ import { RelationsService } from './relations.service';
     MergeService,
     CustomersJobs,
   ],
-  exports: [PartyAccess, PartyWriter, CustomersService, RelationsService, CustomersJobs],
+  exports: [
+    IdentityLinks,
+    PartyAccess,
+    PartyWriter,
+    CustomersService,
+    RelationsService,
+    CustomersJobs,
+  ],
 })
 export class CustomersModule {}

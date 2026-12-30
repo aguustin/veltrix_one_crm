@@ -29,3 +29,6 @@ export * from './goals';
 export * from './integrations';
 export * from './mailbox';
 export * from './whatsapp';
+export * from './ecosystem';
+export * from './intelligence';
+export * from './usage';

@@ -66,6 +66,7 @@ import {
 import { customRef } from '@/lib/requirements';
 import { useLabel } from '@/lib/use-label';
 import { isActive, LeadStatusBadge, Uncontacted } from './bits';
+import { LeadScore, NextActions } from '@/components/intelligence/bits';
 import { Duplicates } from './create';
 import { ConvertDialog, DisqualifyDialog, ReopenDialog } from './dialogs';
 import { ComposeButton } from '@/components/communication/composer';
@@ -73,6 +74,7 @@ import { RecordSequences } from '@/components/automations/enrollments';
 import { Comments } from '@/components/customers/comments';
 import { DocumentsTab } from '@/components/customers/documents';
 import { RecordWhatsApp, useCanWhatsApp } from '@/components/communication/whatsapp';
+import { track } from '@/lib/usage';
 
 export function LeadDetail({ id }: { id: string }) {
   const t = useTranslations();
@@ -122,6 +124,7 @@ function Detail({ lead }: { lead: LeadDto }) {
   const statuses = useLeadStatuses();
   const status = statuses.find((s) => s.id === lead.statusId);
   const [dialog, setDialog] = useState<Dialogs>(null);
+  useEffect(() => track('record_viewed'), [lead.id]);
   useEffect(() => {
     knownNames.set(lead.id, lead.name);
     knownNames.set(lead.owner.id, lead.owner.name);
@@ -188,8 +191,9 @@ function Detail({ lead }: { lead: LeadDto }) {
       label: t('tabs.data'),
       compactOnly: true,
       content: (
-        <div className="lg:hidden">
+        <div className="space-y-4 lg:hidden">
           <Attributes lead={lead} />
+          <LeadScore lead={lead} />
         </div>
       ),
     },
@@ -202,6 +206,14 @@ function Detail({ lead }: { lead: LeadDto }) {
       <Header lead={lead} status={status} onDialog={setDialog} />
       <StatusBar lead={lead} statuses={statuses} />
       <Notices lead={lead} status={status} statuses={statuses} onDialog={setDialog} />
+      {isActive(status) ? (
+        <NextActions
+          entity="lead"
+          id={lead.id}
+          version={`${lead.version}:${lead.lastInteractionAt}:${lead.nextActivityAt}`}
+          canEdit={lead.can.edit}
+        />
+      ) : null}
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
         <Tabs
           label={t('recordTabs')}
@@ -220,6 +232,11 @@ function Detail({ lead }: { lead: LeadDto }) {
           className="border-line-strong rounded-md border px-4 py-1 max-lg:hidden"
         >
           <Attributes lead={lead} />
+          {lead.score !== null ? (
+            <div className="border-line border-t py-3">
+              <LeadScore lead={lead} />
+            </div>
+          ) : null}
           <div className="border-line border-t py-3">
             <RecordSequences entity="lead" recordId={lead.id} canEdit={lead.can.edit} />
           </div>

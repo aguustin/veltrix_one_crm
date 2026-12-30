@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { BULK_LIMIT, CustomerRefSchema, CustomRefsSchema } from './customers';
 import { MemberRefSchema } from './customization';
+import { OpportunityRiskSchema } from './intelligence';
 import { FiltersSchema, SortSchema, type FilterType } from './filters';
 import { pageSchema } from './pagination';
 import { CategoryColor } from './settings';
@@ -219,6 +220,8 @@ export const OPPORTUNITY_FILTERS = {
   stageEnteredAt: 'date',
   nextActivityAt: 'date',
   lastInteractionAt: 'date',
+  /** E18: en riesgo. */
+  atRisk: 'boolean',
 } as const satisfies Record<string, FilterType>;
 
 export const OPPORTUNITY_SORTS = [
@@ -301,6 +304,8 @@ export const OpportunityRowSchema = z.object({
   stageEnteredAt: z.string(),
   isStalled: z.boolean(),
   stalledSince: z.string().nullable(),
+  /** E18 (D36). */
+  risk: OpportunityRiskSchema,
   nextActivityAt: z.string().nullable(),
   lastInteractionAt: z.string().nullable(),
   createdAt: z.string(),

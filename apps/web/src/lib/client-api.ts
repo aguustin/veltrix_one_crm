@@ -27,6 +27,9 @@ export async function api<T = void>(
   init: { method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'; body?: unknown } = {},
 ): Promise<T> {
   const { method = 'GET', body } = init;
+  // Sin conexión sólo se lee lo guardado en el dispositivo (D17): ningún cambio se intenta.
+  if (method !== 'GET' && typeof navigator !== 'undefined' && !navigator.onLine)
+    throw new ApiError(0, 'offline', null);
   const response = await fetch(`/api/${path}`, {
     method,
     headers: {

@@ -45,8 +45,9 @@ import { useErrors } from '@/lib/use-errors';
 import { useFormat } from '@/lib/use-format';
 import { ENTITIES, RuleStatusBadge, RunStatusBadge, useCanManage } from './bits';
 import { PoolsTab } from './pools';
+import { IntelligenceTab } from '@/components/intelligence/settings';
 
-const TABS = ['rules', 'sequences', 'pools', 'runs'] as const;
+const TABS = ['rules', 'sequences', 'pools', 'intelligence', 'runs'] as const;
 type Tab = (typeof TABS)[number];
 
 /** Automatizaciones (M13, docs/ux-ui.md §7.13): reglas, secuencias, reparto de leads e historial. */
@@ -120,6 +121,7 @@ export function AutomationsPage() {
       {tab === 'rules' ? <RulesTab set={set} /> : null}
       {tab === 'sequences' ? <SequencesTab /> : null}
       {tab === 'pools' ? <PoolsTab /> : null}
+      {tab === 'intelligence' ? <IntelligenceTab /> : null}
       {tab === 'runs' ? <RunsTab set={set} /> : null}
       {run ? <RunPanel id={run} onClose={() => set({ run: null })} /> : null}
     </div>

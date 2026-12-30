@@ -42,6 +42,7 @@ import { CustomerOpportunities } from '@/components/opportunities/customer-tab';
 import { RecordProposals } from '@/components/proposals/record-tab';
 import { CustomerServices, HealthCard } from '@/components/renewals/customer-tab';
 import { linksOf } from '@/components/activities/draft';
+import { useCustomerEcosystem } from '@/lib/ecosystem';
 import { customerRef, customerTarget } from '@/lib/records';
 import { LoadError } from '@/components/load-error';
 import { useSession } from '@/components/session';
@@ -71,8 +72,10 @@ import { Timeline } from './timeline';
 import { ComposeButton } from '@/components/communication/composer';
 import { RecordSequences } from '@/components/automations/enrollments';
 import { RecordWhatsApp, useCanWhatsApp } from '@/components/communication/whatsapp';
+import { EcosystemTab } from '@/components/ecosystem/customer-tab';
 import { Comments } from './comments';
 import { DocumentsTab } from './documents';
+import { track } from '@/lib/usage';
 
 export function CustomerDetail({ id }: { id: string }) {
   const t = useTranslations();
@@ -122,12 +125,14 @@ function Detail({ customer }: { customer: CustomerDto }) {
   const params = useSearchParams();
   const isCompany = customer.kind === 'company';
   const { can, hasFeature } = useSession();
+  useEffect(() => track('record_viewed'), [customer.id]);
   useEffect(() => {
     knownNames.set(customer.id, customer.name);
     knownNames.set(customer.owner.id, customer.owner.name);
   }, [customer]);
 
   const whatsapp = useCanWhatsApp();
+  const ecosystem = useCustomerEcosystem(customer.id);
   const tabs: TabItem[] = [
     {
       value: 'activity',
@@ -206,6 +211,15 @@ function Detail({ customer }: { customer: CustomerDto }) {
                 contactPoints={customer.contactPoints}
               />
             ),
+          },
+        ]
+      : []),
+    ...(ecosystem.data?.enabled
+      ? [
+          {
+            value: 'ecosystem',
+            label: t('tabs.ecosystem'),
+            content: <EcosystemTab customerId={customer.id} data={ecosystem.data} />,
           },
         ]
       : []),
@@ -452,7 +466,11 @@ function ContactActions({ customer, place }: { customer: CustomerDto; place: str
     <a
       key={label}
       href={href ?? undefined}
-      onClick={() => href?.startsWith('tel:') && ui.called(customer)}
+      onClick={() => {
+        if (!href?.startsWith('tel:')) return;
+        track('call_started');
+        ui.called(customer);
+      }}
       {...(href?.startsWith('https:') ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
       className={`${buttonClass('secondary', 'lg')} md:hidden`}
     >

@@ -346,6 +346,6 @@ SubjectLink (en plataforma)
 - **Adaptadores:**
   - `Dev*`: implementación local completa, con datos sembrados y herramientas para simular eventos (alta y baja de usuarios, cambio de plan, revocación).
   - `Veltrix*`: se implementan a medida que cada contrato se valida.
-  - `Null*` para `GlobalIdentityService` y `SharingPolicyService`: sin vínculos ni compartición. Es el modo por defecto hasta E17.
+  - `Null*` para `GlobalIdentityService`, `SharingPolicyService` y `ProductGateway` (C09): sin vínculos, compartición ni productos. Desde E17 lo elige `ECOSYSTEM_ADAPTER`; en desarrollo se usa `dev` ([implementacion.md, E17](implementacion.md#e17--integraciones-del-ecosistema)).
 - **Pruebas de contrato orientadas al consumidor:** el CRM publica sus expectativas (pruebas tipo *consumer-driven contracts*) para cada interfaz. Cuando la plataforma defina su contrato, esas pruebas verifican la compatibilidad y señalan las diferencias.
 - **Regla:** ningún módulo de dominio importa un adaptador concreto. Sólo `platform` conoce los adaptadores.

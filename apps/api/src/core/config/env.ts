@@ -150,6 +150,14 @@ const EnvShape = z.object({
   /** Dirección pública de la API: la URL del webhook que se carga en Meta. */
   API_PUBLIC_URL: z.string().url().default('http://localhost:3001'),
 
+  /**
+   * E17: identidad global (DP15), políticas (DP18) y productos Veltrix (C09). `dev` usa
+   * tools/dev-platform; `null` lo desactiva (sin vínculos ni compartición). Mientras no existan
+   * los contratos, producción usa `null`.
+   */
+  ECOSYSTEM_ADAPTER: z.enum(['null', 'dev']).default('dev'),
+  ECOSYSTEM_URL: z.string().url().default('http://localhost:4000/ecosystem'),
+
   /** Plazo de la papelera y para deshacer fusiones (D13). */
   TRASH_RETENTION_DAYS: z.coerce.number().int().min(1).max(365).default(30),
 });
@@ -179,6 +187,7 @@ export const EnvSchema = EnvShape.superRefine((env, ctx) => {
     fail('WHATSAPP_VERIFY_TOKEN', 'credencial de desarrollo');
   if (env.WHATSAPP_GRAPH_URL.includes('localhost'))
     fail('WHATSAPP_GRAPH_URL', 'simulador de desarrollo');
+  if (env.ECOSYSTEM_ADAPTER === 'dev') fail('ECOSYSTEM_ADAPTER', 'ecosistema simulado');
 });
 
 export type Env = z.infer<typeof EnvSchema>;

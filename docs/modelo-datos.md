@@ -74,7 +74,7 @@ Ventaja frente a `(entity_type, entity_id)`: integridad referencial real, `ON DE
 | Objetivos y reportes | `Goal` | `GoalProgressSnapshot`, `DashboardLayout`, `SavedReport`, `PipelineSnapshot`, `ForecastSnapshot` | — |
 | Automatizaciones | `AutomationRule`, `Sequence` | `AutomationRuleVersion`, `AutomationRun`, `AutomationRunStep`, `SequenceStep`, `SequenceEnrollment`, `AssignmentPool` | — |
 | Comunicación | `EmailMessage`, `EmailTemplate` | `EmailThread`, `EmailLink`, `EmailAttachment`, `EmailTrackingEvent`, `InboundAddress` | `MailboxConnection`, `WhatsAppNumber`, `WhatsAppConversation`, `WhatsAppMessage`, `WhatsAppConsent` |
-| Identidad compartida (P3) | — | — | `IdentityLink`, `SharedProjection` |
+| Identidad compartida (E17) | — | — | `IdentityLink`, `SharedProjection` |
 | Sistema | `AuditLog`, `Notification` | `DomainEvent`, `NotificationDelivery`, `NotificationPreference`, `PushSubscription`, `SearchDocument`, `ImportJob`, `ImportRow`, `ImportMappingTemplate`, `ExportJob`, `DuplicateCandidate`, `MergeRecord` | `Webhook`, `WebhookDelivery`, `ExternalReference` |
 
 ---
@@ -351,16 +351,15 @@ Cardinalidades: Party 1:N ContractedService · ContractedService 1:N ServiceTerm
 
 ### 3.14. Integraciones futuras
 
-**IdentityLink** (P3, `D06`/`DP11`): vínculo de una entidad local del CRM con una identidad global de la plataforma ([integracion-plataforma.md §5](integracion-plataforma.md#5-identidad-global-y-propiedad-de-clientes-entre-productos-d06dp11)).
-- `party_id → Party` (sólo Party; los leads no se vinculan), `global_subject_id text` (opaco), `subject_kind` (person | organization; debe coincidir con `party.kind`), `status` (active | unlinked), `link_method` (manual | deterministic | created_from), `linked_by`, `linked_at`, `unlinked_by`, `unlinked_at`, `unlink_reason`.
-- Restricciones: a lo sumo un vínculo `active` por Party; a lo sumo un Party `active` por `global_subject_id` dentro de la organización (un segundo vínculo exige resolver primero el duplicado local).
-- La fusión local transfiere el vínculo al sobreviviente; el evento `subject.merged` de la plataforma actualiza `global_subject_id`.
+**IdentityLink** (E17, `D06`/`DP11`): vínculo de un cliente con un sujeto global de la plataforma ([integracion-plataforma.md §5](integracion-plataforma.md#5-identidad-global-y-propiedad-de-clientes-entre-productos-d06dp11)).
+- `party_id → Party` (sólo Party; los leads no se vinculan), `global_subject_id` (opaco), `subject_kind` (person | organization; coincide con el tipo del cliente), `status` (active | unlinked), `link_method` (manual | created_from), `linked_by`, `linked_at`, `unlinked_by`, `unlinked_at`, `unlink_reason` (manual | merged | subject_merged).
+- Índices parciales: a lo sumo un vínculo `active` por Party y un Party `active` por `global_subject_id` en la organización.
+- La fusión de clientes pasa el vínculo al sobreviviente; `subject.merged` actualiza `global_subject_id`.
 
-**SharedProjection** (P3): datos recibidos de otro producto Veltrix bajo una política de compartición. Son de sólo lectura y se eliminan al desvincular o al revocarse la política.
-- `party_id`, `source_product` (commerce | desk | projects), `projection_type` (p. ej., `purchase_summary`, `open_tickets_summary`), `payload jsonb` (sólo los campos permitidos por la política), `policy_ref`, `source_updated_at`, `received_at`, `expires_at`.
-- **Nunca** existe una proyección con origen Clinic: esa restricción la impone el código, no la configuración.
+**SharedProjection** (E17): datos recibidos de otro producto bajo una política. Sólo lectura; se borran al desvincular o al revocarse la política.
+- `party_id`, `source_product` (commerce | desk | projects; la base rechaza cualquier otro, Clinic incluido), `projection_type` (hoy sólo `support_summary` de Desk), `payload jsonb` (sólo los campos de la política), `policy_ref`, `source_updated_at`, `received_at`. Único `(organization_id, party_id, source_product, projection_type)`.
 
-**ExternalReference** (P3): referencias a sistemas **externos no Veltrix** (y a entidades Veltrix que no son sujetos, p. ej., un proyecto de Projects creado desde una oportunidad): `entity_type`, `entity_id`, `system` (projects | gmail | outlook | whatsapp | external:{nombre}), `external_id`, `metadata jsonb`, `last_synced_at`. Único `(organization_id, system, entity_type, external_id)`.
+**ExternalReference**: referencias a sistemas externos y a entidades Veltrix que no son sujetos: `entity_type`, `entity_id`, `system` (external:import | projects | commerce), `external_id`, `metadata jsonb` (E17: nombre o número que devolvió el otro producto). Único `(organization_id, system, entity_type, external_id)`.
 **ApiClient** (E14, `D24`): cliente de la API pública. La plataforma emite su token (C11).
 - `member_id → Member` (cuenta técnica con estado `integration`; su rol del CRM limita lo que ve y hace).
 - `name`, `client_id` (el de la plataforma), `scopes text[]` (`{módulo}.read|write`; la escritura incluye la lectura), `status` (active | revoked), `last_used_at` (precisión de un minuto), `created_by`, `revoked_at`, `revoked_by`, `version`.
@@ -398,6 +397,26 @@ Cardinalidades: Party 1:N ContractedService · ContractedService 1:N ServiceTerm
 **WhatsAppConsent** (E16): consentimiento por teléfono, único `(organization_id, phone)`.
 - `status` (granted | revoked), `source` (form | verbal | written | other), `note`, `granted_at`, `granted_by`, `revoked_at`, `revoked_by`, `revoke_reason` (manual | keyword), `version`. Los cambios quedan en auditoría.
 **LeadCaptureForm** (P3, `D18`): formularios públicos de captura.
+
+
+### 3.15. Automatizaciones inteligentes
+
+E18 (`D36`). Los valores calculados se escriben fuera de la edición del registro: no cambian `updated_at` ni `version`.
+- **Lead:** `score smallint?` (0–100), `priority?` (high | medium | low), `score_reasons jsonb?` (`[{key, points}]`), `scored_at?`. Índice `(organization_id, priority, score desc)`. Sin valor cuando el lead está cerrado.
+- **Opportunity:** `at_risk bool`, `risk_reasons jsonb` (`[{key, params}]`), `risk_since?`. Índice parcial sobre `at_risk`.
+- **OrgSettings:** `intelligence jsonb`. Guarda los umbrales `inactivityDays`, `slowFactor`, `highScore` y `lowScore`; la clave que falta toma el valor por defecto.
+
+**SuggestionDismissal:** sugerencia descartada.
+- Campos: `entity_type` (lead | opportunity), `entity_id`, `key` (incluye el contexto de la sugerencia), `dismissed_by`, `dismissed_at`, `expires_at` (14 días).
+- Único `(organization_id, entity_type, entity_id, key)`. Con RLS.
+
+### 3.16. Uso de la PWA
+
+**UsageDaily** (E19, `D43`): contadores de uso agregados para evaluar una aplicación nativa ([indicadores.md §3.7](indicadores.md#37-uso-de-la-pwa-e19-d43)).
+- Clave: `(organization_id, day, device, os, mode, event)`. Más `count`.
+- Dominios: `device` (mobile | tablet | desktop), `os` (ios | android | other), `mode` (installed | browser), `event` (`USAGE_EVENTS`).
+- No identifica personas, registros ni navegadores. Con RLS. Se conserva 400 días (`app_purge_usage`).
+- El reporte entre organizaciones usa `app_usage_report`, que devuelve totales por semana y cuántas organizaciones aportaron, sin identificarlas.
 
 ---
 

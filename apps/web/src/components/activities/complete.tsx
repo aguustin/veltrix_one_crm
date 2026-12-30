@@ -21,6 +21,7 @@ import { useErrors } from '@/lib/use-errors';
 import { defaultReminders } from './draft';
 import { useActivityUi } from './ui-context';
 import { useDraftDefaults } from './use-draft-defaults';
+import { track } from '@/lib/usage';
 
 /** Resultado de una llamada o reunión programada. */
 export function CompleteDialog({
@@ -161,6 +162,7 @@ export function FollowUp({ activity, onClose }: { activity: ActivityRow; onClose
         },
       }),
     onSuccess: (saved) => {
+      track('activity_created');
       toast({
         title: t('created'),
         action: { label: t('open'), onClick: () => ui.open(saved.id) },

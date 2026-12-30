@@ -129,10 +129,10 @@ export const useActivityTemplates = (localized = false) => {
 };
 
 // ── Cambios ────────────────────────────────────────────────────
-/** Una actividad cambia la agenda, la ficha de sus registros y los listados de clientes. */
+/** Una actividad cambia la agenda, la ficha de sus registros, los listados de clientes y las sugerencias. */
 export function refreshActivities(client: QueryClient): Promise<unknown> {
   return Promise.all(
-    [['activities'], ['customer'], ['customers']].map((queryKey) =>
+    [['activities'], ['customer'], ['customers'], ['suggestions']].map((queryKey) =>
       client.invalidateQueries({ queryKey }),
     ),
   );

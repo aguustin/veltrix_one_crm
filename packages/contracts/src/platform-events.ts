@@ -22,6 +22,10 @@ export const PlatformEventType = z.enum([
   'product_access.granted',
   'product_access.revoked',
   'entitlements.changed',
+  // E17: identidad global, políticas y eventos entre productos (mismo sobre, §5.9).
+  'subject.merged',
+  'sharing_policy.changed',
+  'desk.support_summary.changed',
 ]);
 export type PlatformEventType = z.infer<typeof PlatformEventType>;
 

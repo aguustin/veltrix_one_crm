@@ -17,6 +17,8 @@ function createClient(): QueryClient {
     mutationCache: new MutationCache({ onError }),
     defaultOptions: {
       queries: {
+        // Sin conexión se intenta igual: el service worker responde con lo guardado (D17).
+        networkMode: 'offlineFirst',
         staleTime: 30_000,
         retry: (count, error) =>
           count < 2 && !(error instanceof ApiError && error.status >= 400 && error.status < 500),

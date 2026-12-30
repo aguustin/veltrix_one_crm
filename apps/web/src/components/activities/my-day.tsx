@@ -5,12 +5,14 @@ import { Button, cn, EmptyState, Skeleton } from '@crm/ui';
 import { CircleCheck, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
+import { useEffect } from 'react';
 import { LoadError } from '@/components/load-error';
 import { useSession } from '@/components/session';
 import { useMyDay } from '@/lib/activities';
 import { useFormat } from '@/lib/use-format';
 import { ActivityItem } from './item';
 import { useActivityUi } from './ui-context';
+import { track } from '@/lib/usage';
 
 const SECTIONS = ['overdue', 'today', 'upcoming', 'undated'] as const;
 
@@ -21,6 +23,7 @@ export function MyDayView() {
   const ui = useActivityUi();
   const { can } = useSession();
   const day = useMyDay();
+  useEffect(() => track('my_day_opened'), []);
   if (day.error && !day.data) return <LoadError error={day.error} retry={day.refetch} />;
   if (!day.data)
     return (

@@ -7,6 +7,7 @@ import {
   DuplicateReason,
 } from './customers';
 import { MemberRefSchema } from './customization';
+import { LeadPriority, ScoreReasonSchema } from './intelligence';
 import { FiltersSchema, SortSchema, type FilterType } from './filters';
 import { pageSchema } from './pagination';
 import { CategoryColor } from './settings';
@@ -192,6 +193,9 @@ export const LEAD_FILTERS = {
   disqualifyReasonId: 'select',
   lastInteractionAt: 'date',
   nextActivityAt: 'date',
+  /** E18: prioridad y puntuación (sólo leads abiertos). */
+  priority: 'select',
+  score: 'number',
 } as const satisfies Record<string, FilterType>;
 
 export const LEAD_SORTS = [
@@ -201,6 +205,7 @@ export const LEAD_SORTS = [
   'statusChangedAt',
   'lastInteractionAt',
   'nextActivityAt',
+  'score',
 ] as const;
 
 export const LeadQuerySchema = z
@@ -242,6 +247,10 @@ export const LeadRowSchema = z.object({
   firstContactedAt: z.string().nullable(),
   lastInteractionAt: z.string().nullable(),
   nextActivityAt: z.string().nullable(),
+  /** E18: null si el lead no está abierto o todavía no se calculó. */
+  score: z.number().int().nullable(),
+  priority: LeadPriority.nullable(),
+  scoreReasons: z.array(ScoreReasonSchema),
   createdAt: z.string(),
   updatedAt: z.string(),
   version: Version,

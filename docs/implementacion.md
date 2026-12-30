@@ -253,7 +253,7 @@ Reglas aplicadas que el plan no detallaba:
 | Avisos en vivo, recordatorio, vencimiento y correo | Comprobados en local con dos usuarios y Mailpit. Falta un proveedor de correo real |
 | Campos personalizados en actividades | La columna existe; falta la interfaz |
 | Acciones masivas y papelera de actividades | No incluidas. Eliminar se deshace desde el aviso |
-| Lectura sin conexión en móvil (`D17`) | Pendiente: no hay caché local ni aviso de "Sin conexión" |
+| Lectura sin conexión en móvil (`D17`) | Hecho en E19 |
 
 Reglas aplicadas que el plan no detallaba:
 - Una tarea sin registro es personal: sólo la ve su responsable, tampoco un administrador (`D34`).
@@ -907,8 +907,8 @@ Pendientes y deuda que quedan registrados:
 | **E15 Gmail y Outlook** | Sincronización bidireccional de correos (y calendario si `D19`), envío desde la cuenta del usuario. | E10, E14, verificación de apps OAuth con Google/Microsoft | Modelo de hilos, asociación automática, `MailboxConnection`. |
 | **E16 WhatsApp Business** | Registro y envío de mensajes vía API oficial asociados a contactos. | Proveedor/BSP (`D35`), plantillas aprobadas por Meta | Patrón de comunicación y vínculos tipados. |
 | **E17 Integraciones del ecosistema** | Vinculación por identidad global (`IdentityLink`) y políticas de compartición; Commerce (creación dirigida, resumen de compras), Projects (ganada → proyecto), Desk (tickets en ficha, señales de salud), Flow (eventos y acciones). **Clinic: sin integración por defecto.** Ver [integracion-plataforma.md §5](integracion-plataforma.md#5-identidad-global-y-propiedad-de-clientes-entre-productos-d06dp11). | `D06`/`DP11` (aprobado), `DP15`–`DP18`, `D41` | Adaptadores `Null*` reemplazables, `ExternalReference`, eventos de dominio, webhooks. |
-| **E18 Automatizaciones inteligentes** | Sugerencias de próxima acción, priorización de leads, detección de riesgo, redacción asistida. Alcance a definir. | E11, datos históricos suficientes, `D36` | Historial de etapas, actividades, snapshots. |
-| **E19 Evaluación de app nativa** | Decidir con métricas de uso móvil de la PWA si se justifica una app nativa. | Métricas de uso P1–P2 | PWA y API completas. |
+| **E18 Automatizaciones inteligentes** | Próxima acción sugerida, prioridad de leads y riesgo de oportunidades, con reglas y estadísticas propias de cada organización. La redacción asistida queda fuera (`D36`). | E11, datos históricos suficientes, `D36` | Historial de etapas, actividades, auditoría. |
+| **E19 Evaluación de app nativa** | Preparar la decisión: criterios con fichas exactas (U01–U06), medición agregada del uso móvil de la PWA, reporte y lectura sin conexión (`D17`). La decisión se toma con uso real (`D43`). | Uso real en producción para decidir | PWA y API completas. |
 
 ### E14 — API pública y webhooks
 
@@ -1030,7 +1030,7 @@ Decisiones (2026-12-29, `D35`):
 - **Desconocidos:** un teléfono que no coincide con nadie queda "Sin vincular", sin responsable. Sólo lo ve quien tiene `communication.view` con alcance de organización, y desde ahí se vincula o se crea un lead.
 - **Consentimiento:** dentro de las 24 h desde el último mensaje del contacto se escribe libre. Fuera de ese plazo sólo se puede usar una plantilla aprobada, y antes hay que registrar el consentimiento (cómo se dio, cuándo y quién, auditado). "BAJA" (o una baja manual) lo impide.
 
-**Estado: terminada, pendiente de aprobación (2026-12-29)**
+**Estado: terminada y aprobada (2026-12-30)**
 
 | Parte | Estado |
 |---|---|
@@ -1070,6 +1070,168 @@ Pendientes y deuda que quedan registrados:
 - La conversación abierta se actualiza consultando cada 10 segundos. No hay tiempo real.
 - Se muestran los últimos 200 mensajes de cada conversación.
 - Un token vencido o revocado hace fallar los envíos con el motivo de Meta, pero no avisa al administrador.
+
+### E17 — Integraciones del ecosistema
+
+**Objetivo.** Vincular clientes con la identidad global de la plataforma y conectar el CRM con Commerce, Desk, Projects y Flow, con políticas de compartición y sin exponer Clinic.
+**Dependencias:** `D06`/`DP11` (aprobados); `DP15` (identidad global), `DP18` (registro de políticas y consentimientos), `DP17`/C09 (autorización entre productos) y `D41` (políticas por par de productos). **Ninguno de esos contratos existe**: todo queda detrás de puertos con adaptadores `Dev*` (dev-platform) y `Null*` ([integracion-plataforma.md §5](integracion-plataforma.md#5-identidad-global-y-propiedad-de-clientes-entre-productos-d06dp11)).
+
+Decisiones (2026-12-30):
+- **Alcance:** la base (vínculo, políticas, proyecciones) y los cuatro productos, simulados en dev-platform.
+- **Políticas:** viven en la plataforma. El CRM sólo las lee (`SharingPolicyService`) y las aplica; no tiene pantalla propia. En desarrollo se habilitan y revocan desde la consola de dev-platform.
+- **Creación dirigida:** botón manual en la oportunidad ganada. Para hacerla automática se usa Flow.
+- **Vinculación:** manual o por creación dirigida. Sin vinculación automática por huella.
+
+**Estado: terminada y aprobada (2026-12-30)**
+
+| Parte | Estado |
+|---|---|
+| Modelo: `IdentityLink` y `SharedProjection` con RLS; `metadata` en `ExternalReference` ([modelo-datos.md §3.14](modelo-datos.md#314-integraciones-futuras)) | Hecho. Migración `20261230010000_e17_ecosystem`, aplicada en la base de desarrollo |
+| Puertos `GlobalIdentityService`, `SharingPolicyService` y `ProductGateway`, con adaptadores `Dev*` y `Null*` (`ECOSYSTEM_ADAPTER`) | Hecho |
+| Vínculo del cliente: buscar candidatos, vincular y desvincular, con auditoría. Uno activo por cliente y por sujeto. La fusión de clientes pasa el vínculo al sobreviviente | Hecho. Prueba de integración del aislamiento, los duplicados y los permisos |
+| Clinic: no figura en ninguna lista de productos; sus sujetos y su nombre no salen en los candidatos; un evento con origen Clinic se descarta y la base rechaza una proyección con ese origen | Hecho. Prueba de integración |
+| Desk: tickets abiertos en la ficha (consulta en vivo) y señal de tickets críticos (evento `desk.support_summary.changed` → proyección) | Hecho. Prueba de integración de la señal, el orden y el borrado |
+| Commerce: resumen de compras por trimestre (consulta en vivo) y creación del cliente y del pedido borrador con las líneas de la propuesta aceptada | Hecho. Prueba de integración de la creación |
+| Projects: creación del proyecto desde la oportunidad ganada | Hecho. Sin prueba propia (mismo camino que Commerce) |
+| Flow: `GET /flow/catalog` (disparadores = eventos de webhook; acciones = operaciones de la API pública). Flow entra como cliente de API de E14 | Hecho. Sin prueba propia |
+| Eventos `subject.merged` y `sharing_policy.changed` por el mismo sobre que C08 | Hecho. Revocar la política está probado; la fusión de sujetos, no |
+| Web: pestaña Ecosistema en el cliente (vínculo, soporte, compras) y tarjeta "Continuar en otros productos" en la oportunidad ganada | Hecho. Sin recorrido en el navegador |
+| dev-platform: identidad global, políticas, Desk, Commerce y Projects simulados, con consola (revocar políticas, abrir tickets críticos, fusionar sujetos) | Hecho. Probado contra la API y el worker |
+
+Reglas aplicadas que el plan no detallaba:
+- Permisos nuevos: `identity.link` (además de editar el cliente; plantillas Supervisor y Gerencia), `identity.unlink` (sólo Administrador), `customers.view_linked_support` y `customers.view_linked_purchases` (Vendedor, Supervisor y Gerencia). La creación dirigida usa `opportunities.edit` sobre la oportunidad. Los roles de organizaciones ya creadas no los reciben solos: se agregan en Roles.
+- Finalidades y campos que pide el CRM: `customer_handoff`, `project_handoff`, `purchase_summary` y `support_summary` (`SHARING_PURPOSES`). El origen envía sólo los campos que la política permite; como destino, el CRM vuelve a filtrar.
+- La creación dirigida es idempotente por oportunidad y producto: un segundo intento da `handoff_exists`. Commerce necesita el sujeto: si el cliente no está vinculado, se crea uno y queda vinculado (`created_from`). Projects no lo necesita.
+- Sin propuesta aceptada, a Commerce se envía sólo el cliente.
+- Consultas en vivo: tiempo de espera de 5 s, 20 tickets y 8 trimestres como máximo; no se guardan en el CRM.
+- Desvincular corta primero en la plataforma (si no responde, nada cambia) y borra las proyecciones recibidas.
+- Cuando un sujeto se fusiona y el CRM ya tenía otro cliente con el sobreviviente, se corta el vínculo del absorbido; el duplicado local se resuelve con la fusión de clientes.
+- En producción, `ECOSYSTEM_ADAPTER=dev` impide el arranque.
+
+Dependencias que quedan registradas:
+- `DP15`: servicio de identidad global (búsqueda de candidatos, creación, vínculos, fusiones).
+- `DP18`: registro de políticas y consentimiento del titular. El simulador no modela el consentimiento.
+- `DP17`/C09: autorización entre productos. dev-platform usa la API key de la plataforma.
+- `D41`: campos y finalidades concretos por par de productos.
+- Que Desk consulte el responsable comercial (CRM → Desk) necesita C09 para que otro producto llame al CRM. No se implementó.
+
+Pendientes y deuda que quedan registrados:
+- No hubo recorrido en el navegador.
+- Sin prueba propia: Projects, catálogo de Flow, fusión de sujetos y traspaso del vínculo al fusionar clientes.
+- Deshacer una fusión de clientes no devuelve el vínculo al absorbido.
+- Al purgar un cliente de la papelera, el vínculo se borra en el CRM pero no se avisa a la plataforma.
+- Si la plataforma no responde al actualizar el vínculo tras una fusión de clientes, queda desfasada (se registra en el log).
+
+
+### E18 — Automatizaciones inteligentes
+
+**Objetivo.** Ayudar a decidir qué hacer con cada lead y oportunidad, sin actuar por el usuario.
+**Dependencias:** E11 (motor de reglas) y `D36`. No depende de la plataforma ni de servicios externos.
+
+Decisiones (`D36`, 2026-12-30):
+- **Alcance:** próxima acción sugerida, prioridad de leads y riesgo de oportunidades. La redacción asistida queda fuera. Si vuelve, se usaría Claude detrás de un adaptador, opcional por organización y sólo a pedido del usuario.
+- **Método:** reglas y estadísticas de la propia organización. El motivo siempre está a la vista y ningún dato sale del CRM.
+- **Acción:** el CRM sólo sugiere. Aceptar abre el alta de la actividad ya completada, y el usuario la confirma. Las reglas de E11 pueden reaccionar a `priority_changed` (leads) y `risk_flagged` (oportunidades).
+
+**Estado: terminada y aprobada (2026-12-30)**
+
+| Parte | Estado |
+|---|---|
+| Modelo: puntuación, prioridad y motivos en `Lead`; riesgo en `Opportunity`; umbrales en `OrgSettings.intelligence`; `SuggestionDismissal` con RLS ([modelo-datos.md §3.15](modelo-datos.md#315-automatizaciones-inteligentes)) | Hecho. Migración `20261230020000_e18_intelligence`, aplicada en la base de desarrollo |
+| Prioridad de leads: puntuación de 0 a 100 con sus motivos. Se recalcula con cada evento del lead o de sus actividades y una vez por día | Hecho. Prueba de integración |
+| Riesgo de oportunidades: cinco motivos con sus datos (días, mediana, veces, porcentaje) | Hecho. Prueba de integración del vencimiento de la fecha de cierre; los otros cuatro motivos, sin prueba propia |
+| Próxima acción sugerida: hasta tres por registro; aceptar o descartar | Hecho. Prueba de integración del descarte, el aislamiento y el vencimiento |
+| E11: disparadores `priority_changed` (con prioridad de destino) y `risk_flagged` | Hecho. Prueba de integración: una ejecución aunque el evento llegue repetido |
+| Filtros y orden: prioridad y puntuación en leads; "En riesgo" en oportunidades | Hecho. Sin prueba propia |
+| Web: prioridad en la ficha y en el listado del lead; aviso e insignia de riesgo; tarjeta "Próxima acción sugerida"; pestaña "Prioridad y riesgo" en Automatizaciones; editor de reglas | Hecho. Sin recorrido en el navegador |
+
+Reglas aplicadas que el plan no detallaba:
+- **Puntuación del lead:** parte de 40.
+  - Fuente: hasta ±20 según cómo convierte frente al promedio de la organización. Requiere 20 leads cerrados en el último año y se suaviza con pocos casos.
+  - Datos de contacto: +5 por email, +5 por teléfono y +5 por empresa.
+  - Contacto e interacción: +10 si ya fue contactado, +10 por una interacción en los últimos 7 días, -15 sin interacción durante el umbral de días y -10 si sigue sin contactar después de 3 días.
+  - Próxima actividad: +5 si tiene una programada.
+  - Prioridad: alta desde 70 y baja por debajo de 40. Un lead cerrado pierde la puntuación.
+- **Riesgo** (sólo en oportunidades abiertas):
+  - sin interacción durante el umbral de días (14 por defecto);
+  - fecha de cierre vencida;
+  - más de 1,5 veces la mediana de la etapa (con al menos 10 casos en el año);
+  - fecha de cierre postergada dos veces o más en 30 días;
+  - importe un 20 % menor en 30 días.
+- **Escritura y eventos:**
+  - La puntuación y el riesgo no cuentan como edición: no cambian `updatedAt` ni `version`, no emiten `*.updated` y no quedan en el historial.
+  - `lead.priority_changed` se emite sólo cuando la prioridad cambia. La primera puntuación de un lead con más de 24 h no lo emite, para no inundar E11 al ponerse en marcha.
+  - `opportunity.risk_flagged` se emite sólo al pasar a estar en riesgo.
+- **Próxima acción:**
+  - La actividad sugerida (primer contacto y próximo paso de la etapa) sale de lo que hizo la organización cuando hay al menos 10 casos. Si no los hay, se propone un tipo fijo y no se presenta como estadística.
+  - Descartar exige poder editar el registro y oculta la sugerencia para todos durante 14 días, o hasta que cambie su contexto.
+- **Umbrales:** se ven con `automations.view` y se editan con `automations.manage`. Los cambios quedan en auditoría (`settings.intelligence_updated`) y disparan el recálculo de la organización. No hay permisos nuevos.
+
+Pendientes y deuda que quedan registrados:
+- No hubo recorrido en el navegador.
+- La puntuación y el riesgo se calculan en el worker: la ficha los muestra recién en la siguiente consulta.
+- Quien ya guardó sus columnas del listado de leads no ve "Puntuación" hasta agregarla.
+- No se conserva el historial de puntuaciones. Si se quiere medir la calidad de la prioridad, hace falta un indicador definido.
+- Postergaciones e importe salen de la auditoría de los últimos 30 días. Si se acorta la retención, esos motivos pierden datos.
+
+
+### E19 — Evaluación de app nativa
+
+**Objetivo.** Decidir con datos si se justifica una aplicación nativa además de la PWA.
+**Dependencias:** `D43` y, para decidir, uso real en producción. No depende de la plataforma.
+
+Decisiones (`D43`, 2026-12-30):
+- **Alcance:** E19 prepara la evaluación y no la decide. Define los criterios con fichas exactas, mide el uso móvil de la PWA y arma el reporte. La decisión se toma cuando haya uso real.
+- **Medición:** agregada por organización, día, tipo de dispositivo, sistema, modo y acción. No identifica personas, registros ni navegadores, y no sale del CRM.
+- **Sin conexión:** E19 incluye la lectura sin conexión de `D17`, para evaluar la PWA tal como se aprobó.
+
+**Estado: terminada y aprobada (2026-12-30)**
+
+| Parte | Estado |
+|---|---|
+| Modelo: `UsageDaily` con RLS; `app_usage_report` (totales entre organizaciones, sin identificarlas) y `app_purge_usage` ([modelo-datos.md §3.16](modelo-datos.md#316-uso-de-la-pwa)) | Hecho. Migración `20261230030000_e19_usage`, aplicada en la base de desarrollo |
+| Medición en la web: un "activo" por día y navegador, fichas abiertas, Mi día, altas de actividades y leads, llamadas iniciadas, páginas vistas sin conexión e instalación. Se acumula en el navegador y se envía cada minuto, al salir de la pestaña y al volver la conexión | Hecho. La suma en la base se comprobó con una prueba temporal; el envío desde el navegador, no |
+| Indicadores U01–U06 ([indicadores.md §3.7](indicadores.md#37-uso-de-la-pwa-e19-d43)) y reporte `pnpm usage:report` (en texto o `--json`), con el resultado según los criterios | Hecho. Probado contra la base de desarrollo (sin datos: "Datos insuficientes") |
+| Lectura sin conexión (`D17`): el service worker guarda las páginas y los datos consultados y los muestra sin conexión, con el aviso "Sin conexión"; los cambios se rechazan con un mensaje | Hecho. Prueba unitaria del service worker (borrado al cambiar de sesión, `no-store`, vencimiento). Sin recorrido en un navegador |
+
+**Criterios propuestos** (a validar antes de decidir):
+1. **Datos suficientes:** al menos 8 semanas completas con datos y 5 organizaciones con uso. Si no se cumple, el resultado es "Datos insuficientes".
+2. **Relevancia:** U01 (participación móvil) de al menos 25 %. Si no se llega, se sigue con la PWA.
+3. **Brecha que la PWA no cubre.** Con relevancia y alguna de estas brechas, se evalúa una app nativa para esa brecha:
+   - U05 de 5 o más cada 100 días móviles. Indica necesidad de escribir sin conexión, que la PWA no ofrece (`S10`).
+   - U06 de 20 o más cada 100 días. Indica que el registro automático de llamadas, que sólo es posible en Android nativo, ahorraría trabajo.
+   - iOS con 40 % o más del uso móvil y U04 en iOS menor a 30 %. Indica que los avisos push no llegan porque en iOS exigen la PWA instalada.
+4. Con relevancia y sin brechas, se sigue con la PWA y se mejoran los flujos móviles.
+
+Lo que la PWA no puede hacer y una app nativa sí, para leer el reporte:
+- **Push:** en iOS sólo funciona con la PWA instalada (iOS 16.4 o posterior).
+- **Segundo plano:** no hay sincronización en segundo plano en iOS.
+- **Escritura sin conexión:** no está implementada (`S10`).
+- **Llamadas:** no hay acceso al registro de llamadas.
+- **Integración con el sistema:** no hay integración con contactos ni widgets.
+- **Lo que no es brecha:** ubicación, cámara para adjuntar y notificaciones en Android funcionan en la PWA.
+
+Reglas aplicadas que el plan no detallaba:
+- **Qué se guarda en el dispositivo:**
+  - Se guardan las páginas visitadas (hasta 60) y las respuestas JSON de la API (hasta 400), durante 7 días como máximo.
+  - Nunca se guardan respuestas `no-store` (las consultas en vivo de Desk y Commerce ahora lo declaran), archivos ni descargas, las rutas de sesión ni los contadores de uso.
+  - Se borra todo al iniciar o cerrar sesión y ante un 401. Así, otra persona en el mismo navegador no ve los datos de la anterior.
+- **Sin conexión:**
+  - Los cambios se rechazan al intentarlos, con el mensaje "Sin conexión: el cambio no se guardó"; los formularios no se deshabilitan.
+  - Una página que no se abrió antes muestra una página propia de "Sin conexión".
+- **Medición:**
+  - La fecha es la local del navegador. Se aceptan hasta 7 días de atraso; un lote con fechas fuera de ese rango se rechaza entero.
+  - Retención: 400 días.
+  - El reporte no muestra organizaciones, sólo cuántas tuvieron uso (máximo semanal).
+- **Registro del service worker:** ahora se registra al abrir el CRM, no sólo al activar el push.
+
+Dependencias que quedan registradas:
+- Si la plataforma ofrece analítica central, los mismos agregados se pueden enviar ahí. No hay contrato.
+
+Pendientes y deuda que quedan registrados:
+- No hubo recorrido en un navegador, ni en móvil ni sin conexión.
+- Los datos guardados en el dispositivo no se cifran; se borran al cambiar de sesión. Si una sesión expira sin que se abra el CRM, quedan hasta 7 días.
+- La decisión sobre la app nativa sigue abierta: se toma con el reporte cuando haya 8 semanas de uso real.
 
 ---
 

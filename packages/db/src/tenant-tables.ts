@@ -142,6 +142,13 @@ export const TENANT_MODELS_BY_ORGANIZATION_ID = new Set([
   'WhatsAppConversationLink',
   'WhatsAppMessage',
   'WhatsAppConsent',
+  // E17
+  'IdentityLink',
+  'SharedProjection',
+  // E18
+  'SuggestionDismissal',
+  // E19
+  'UsageDaily',
 ]);
 
 /** Modelo raíz cuya organización se inyecta por `id`. */
