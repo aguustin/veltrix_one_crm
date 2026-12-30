@@ -2,7 +2,7 @@
 
 Producto CRM del ecosistema Veltrix. La planificación completa (producto, UX/UI, arquitectura, datos, etapas, integración con la plataforma, indicadores y decisiones) está en [docs/](docs/README.md).
 
-Estado: **E6 — Catálogo y propuestas** terminada, pendiente de aprobación ([docs/implementacion.md](docs/implementacion.md#e6--catálogo-y-propuestas)).
+Estado: **plan completo**. Las etapas E0–E19 están terminadas y aprobadas (2026-12-30). El detalle de cada etapa, lo que quedó sin verificar y las dependencias de la plataforma están en [docs/implementacion.md](docs/implementacion.md).
 
 ## Arranque local (un comando)
 
@@ -57,13 +57,14 @@ En local no hay antivirus: los archivos se dan por limpios (`FILE_SCANNER=none`,
 | `pnpm test:integration`                                     | Pruebas de integración con Testcontainers: aislamiento RLS, outbox exactamente una vez, auditoría inmutable, contrato de plataforma y spike R03 |
 | `pnpm smoke`                                                | Prueba de humo de punta a punta contra `pnpm dev` en marcha (login, CSRF, refresco, logout, back-channel)                                       |
 | `pnpm boundaries`                                           | Reglas de límites entre módulos de la API                                                                                                       |
+| `pnpm --filter @crm/api usage:report`                       | Reporte de uso móvil de la PWA para decidir sobre una app nativa (E19). Acepta `--weeks 8` y `--json`                                           |
 | `pnpm run ci`                                               | Pipeline completo de CI, independiente del proveedor (`pnpm ci` es un comando reservado de pnpm)                                                |
 
 ## Estructura
 
 ```
 apps/
-  api/            NestJS (Fastify): entrypoints HTTP y worker; core (tenancy, outbox, colas), módulos audit, platform, settings
+  api/            NestJS (Fastify): entrypoints HTTP y worker; core (tenancy, outbox, colas) y módulos de dominio (clientes, leads, ventas, actividades, automatizaciones, integraciones…)
   web/            Next.js App Router + BFF (sesión OIDC en Redis, proxy /api, CSRF, back-channel logout)
 packages/
   db/             Prisma: esquema, migraciones con RLS, generador de datos sintéticos
